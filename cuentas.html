@@ -14,28 +14,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
-  <title>Enclocha 2 · Cuentas abiertas</title>
+  <title>Enclocha 2 · Cuentas y rondas</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body style="visibility:hidden">
   <header class="top">
-    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>💳 Cuentas abiertas</h1></div>
-    <div class="row"><span class="user-pill">👤 <span id="yo"></span></span><button class="link" data-qr-grande>📲 QR</button></div>
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>💳 Cuentas y rondas</h1></div>
+    <div class="row"><span class="user-pill">👤 <span id="yo"></span></span><button class="link" data-qr-grande>📲 QR</button><a href="/tomar">+ Nuevo</a></div>
   </header>
 
   <main class="menu">
+    <div class="chips" id="vistas" style="margin-bottom:10px"></div>
     <div class="row" style="margin-bottom:12px">
-      <input class="field" id="buscar" placeholder="🔍 Buscar por nombre..." style="flex:1" />
+      <input class="field" id="buscar" placeholder="🔍 Buscar por nombre o # de pedido..." style="flex:1" />
     </div>
     <div class="pausa" id="pausa" hidden></div>
     <div class="resumen" id="resumen"></div>
     <div id="lista"><div class="empty">Cargando...</div></div>
   </main>
 
-  <!-- Confirmar cobro -->
+  <!-- Cobrar -->
   <div class="modal" id="modalCobro">
     <div class="box">
-      <h3>Cobrar cuenta de <span id="mcNombre"></span></h3>
+      <h3>Cobrar a <span id="mcNombre"></span></h3>
       <div class="aviso-barra"><span class="monto" id="mcTotal"></span><br><span class="hint" id="mcDet"></span></div>
       <div class="g2">
         <button class="opt" data-metodo="efectivo">💵 Efectivo</button>
@@ -52,83 +53,154 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { pesos, vistaItem, agruparCuentas, normalizar } from '/catalog.js';
-    import { requerirSesion, puede, avisoHorario, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, dividirPago, pagoMixto, pedirComprobante, transferenciaDe } from '/sesion.js';
+    import { pesos, vistaItem, agruparCuentas, normalizar, txtRondas } from '/catalog.js';
+    import { requerirSesion, puede, avisoHorario, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, dividirPago, pagoMixto, pedirComprobante, transferenciaDe, pedirEfectivo, avisoVueltas, mostrarQRCliente, verRecibo, rondasRecibo, verArchivo, textoPago, sedeActual } from '/sesion.js';
+    import { jornadaDe, jornadaActual } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     await requerirSesion('cuentas');
 
     let cuentas = [];
+    let vista = 'abiertas';
     let aCobrar = null;
     const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-    const ESTADO = { nuevo: '🆕 Nuevo', preparando: '⏳ Preparando', encamino: '🛵 En camino', entregado: '✅ Entregado' };
+    const METODO = { efectivo: '💵 Efectivo', transferencia: '📲 Transferencia' };
 
-    function resumenItems(p) {
+    function itemsTxt(p) {
       return p.items.map(vistaItem).map((d) => d.esGranizado
-        ? `${d.cantidad}× 🍧 ${esc(d.tam)} (${d.sabores.map(esc).join(' + ')})`
-        : `${d.cantidad}× ${esc(d.icono || '')} ${esc(d.nombre)}`).join(', ');
+        ? `${d.cantidad}× 🍧 ${esc(d.tam)} (${d.sabores.map(esc).join(' + ')})${d.adicionales.length ? ' ➕ ' + d.adicionales.map(esc).join(', ') : ''}${d.aparte ? ' 🛍️' : ''}`
+        : `${d.cantidad}× ${esc(d.icono || '')} ${esc(d.nombre)}`).join(' · ') + (p.domicilio?.costo ? ` · 🛵 Domicilio ${pesos(p.domicilio.costo)}` : '');
     }
 
+    // ---------- Datos ----------
     const estado = { rev: null, pedidos: [] };
+    let comprobantes = {}; const yaPregunte = new Set();
     async function cargar() {
       try {
         if (!(await traerPedidos(estado))) return;
-        cuentas = agruparCuentas(estado.pedidos).filter((c) => c.abierta).sort((a, b) => a.desde - b.desde);
+        const H = jornadaActual();
+        // las de hoy (abiertas o pagadas) + las que quedaron sin pagar de antes
+        cuentas = agruparCuentas(estado.pedidos).filter((c) => c.rondas.length && (c.abierta || jornadaDe(c.ultimo) === H));
         render();
+        revisarComprobantes();
       } catch {}
     }
-
-    function render() {
-      const q = normalizar($('#buscar').value);
-      const lista = cuentas.filter((c) => !q || normalizar(c.cliente).includes(q));
-      $('#resumen').innerHTML = `
-        <div>Cuentas abiertas<b>${cuentas.length}</b></div>
-        <div>⏳ Total por cobrar<b>${pesos(cuentas.reduce((s, c) => s + c.pendiente, 0))}</b></div>`;
-
-      $('#lista').innerHTML = lista.map((c) => `
-        <div class="card cuenta">
-          <div class="head">
-            <div><span class="cli-big">👤 ${esc(c.cliente)}</span>
-              <div class="hint">Abierta desde ${hora(c.desde)} · ${c.abiertos.length} pedido${c.abiertos.length === 1 ? '' : 's'}</div></div>
-            <div class="monto-big">${pesos(c.pendiente)}</div>
-          </div>
-          ${c.abiertos.map((p) => `
-            <div class="cta-ped">
-              <div><b>#${p.numero}</b> · ${hora(p.creado)} · ${ESTADO[p.estado] || p.estado} · tomó ${esc(p.tomadoPor || '—')}
-                ${p.pago?.ahora ? `<span class="tag">💰 iba a pagar ya</span>` : ''}<br>
-                <span class="hint">${resumenItems(p)}</span></div>
-              <b>${pesos(p.total)}</b>
-            </div>`).join('')}
-          <div class="acts-cuenta">
-            ${puede('tomar') ? `<a class="btn alt" href="/tomar?cuenta=${c.id}">➕ Agregar algo más</a>` : ''}
-            ${puede('cobrar') ? `<button class="btn" data-cobrar="${c.id}">💰 Cobrar ${pesos(c.pendiente)}</button>` : ''}
-          </div>
-        </div>`).join('') || `<div class="card empty">${q ? 'No hay cuentas abiertas con ese nombre' : '🎉 No hay cuentas pendientes por cobrar'}</div>`;
+    async function revisarComprobantes() {
+      const ids = cuentas.flatMap((c) => c.pedidos).filter((p) => p.pago?.pagado && p.pago.metodo !== 'efectivo' && !yaPregunte.has(p.id)).map((p) => p.id);
+      if (!ids.length) return;
+      ids.forEach((id) => yaPregunte.add(id));
+      try { const r = await api(`/api/pedidos?r=comprobante&ids=${ids.join(',')}`); Object.assign(comprobantes, r.comprobantes); render(); } catch {}
     }
 
-    $('#buscar').addEventListener('input', render);
+    // ---------- Pintar ----------
+    const VISTAS = [['abiertas', '⏳ Por cobrar'], ['pagadas', '✅ Pagadas hoy'], ['todas', '📋 Todas']];
+    function render() {
+      const abiertas = cuentas.filter((c) => c.abierta), pagadas = cuentas.filter((c) => !c.abierta);
+      const n = { abiertas: abiertas.length, pagadas: pagadas.length, todas: cuentas.length };
+      $('#vistas').innerHTML = VISTAS.map(([id, t]) => `<button class="chip ${vista === id ? 'on' : ''}" data-vista="${id}">${t} <small>${n[id]}</small></button>`).join('');
+      const q = normalizar($('#buscar').value);
+      const base = vista === 'abiertas' ? abiertas : vista === 'pagadas' ? pagadas : cuentas;
+      const lista = base.filter((c) => !q || normalizar(c.cliente + ' ' + c.pedidos.map((p) => '#' + p.numero).join(' ')).includes(q))
+        .sort((a, b) => (vista === 'abiertas' ? a.desde - b.desde : b.ultimo - a.ultimo));
+      $('#resumen').innerHTML = `
+        <div>Por cobrar<b>${pesos(abiertas.reduce((s, c) => s + c.pendiente, 0))}</b></div>
+        <div>Cuentas abiertas<b>${abiertas.length}</b></div>
+        <div>Cobrado hoy<b>${pesos(cuentas.reduce((s, c) => s + c.pagado, 0))}</b></div>
+        <div>Personas hoy<b>${cuentas.length}</b></div>`;
+      $('#lista').innerHTML = lista.map(tarjeta).join('') || `<div class="card empty">${q ? 'No hay cuentas con ese nombre' : vista === 'abiertas' ? '🎉 No hay cuentas pendientes por cobrar' : 'Todavía no hay cuentas pagadas hoy'}</div>`;
+    }
 
-    $('#lista').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-cobrar]');
-      if (!b) return;
-      aCobrar = cuentas.find((c) => c.id === b.dataset.cobrar);
-      if (!aCobrar) return;
-      $('#mcNombre').textContent = aCobrar.cliente;
-      $('#mcTotal').textContent = pesos(aCobrar.pendiente);
-      $('#mcDet').textContent = `${aCobrar.abiertos.length} pedido(s): ` + aCobrar.abiertos.map((p) => '#' + p.numero).join(', ');
+    function estadoRonda(p) {
+      const pg = p.pago || {};
+      if (!pg.pagado) return `<span class="rd-est rd-pend">⏳ Pendiente${pg.ahora && pg.metodo ? ` · iba a pagar ${pg.metodo === 'mixto' ? '💵+📲' : METODO[pg.metodo]?.slice(0, 2)}` : ''}</span>`;
+      const m = textoPago(pg, p.total) || METODO[pg.metodo] || pg.metodo;
+      return `<span class="rd-est rd-ok">✅ ${m}${pg.pagaCon ? ` · pagó con ${pesos(pg.pagaCon)}, vueltas ${pesos(pg.vueltas || 0)}` : ''}</span>`;
+    }
+
+    function tarjeta(c) {
+      const dom = c.domicilio;
+      const comps = [...new Set(c.pedidos.map((p) => comprobantes[p.id]).filter(Boolean))];
+      const transfer = c.pedidos.some((p) => p.pago?.pagado && p.pago.metodo !== 'efectivo');
+      return `<div class="card cuenta ${c.abierta ? '' : 'pagada'}">
+        <div class="head">
+          <div><span class="cli-big">👤 ${esc(c.cliente)}</span>${dom ? ' <span class="dom-tag">🛵 DOMICILIO</span>' : ''}
+            <div class="hint">Desde ${hora(c.desde)} · ${txtRondas(c.rondas.length)} · ${pesos(c.total)} en total</div></div>
+          <div class="monto-big ${c.abierta ? '' : 'ok'}">${c.abierta ? pesos(c.pendiente) : '✅ Pagada'}${c.abierta && c.pagado ? `<small>ya pagó ${pesos(c.pagado)}</small>` : ''}</div>
+        </div>
+        <div class="rondas">${c.rondas.map(({ n, pedido: p }) => `
+          <div class="ronda ${p.pago?.pagado ? 'pagada' : ''}">
+            <div class="rd-cab"><b>Ronda ${n}</b> <span class="hint">${hora(p.creado)} · #${p.numero} · tomó ${esc(p.tomadoPor || '—')}</span><b class="rd-tot">${pesos(p.total)}</b></div>
+            <div class="rd-items">${itemsTxt(p)}</div>
+            <div class="rd-pie">${estadoRonda(p)}
+              <span class="rd-acc">${!p.pago?.pagado && puede('cancelar') && !dom ? `<button class="link-btn del-txt" data-cancelar="${p.id}">✕ Cancelar ronda</button>` : ''}${p.pago?.pagado && puede('cobrar') ? `<button class="link-btn" data-deshacer="${p.id}">↩ deshacer cobro</button>` : ''}</span></div>
+          </div>`).join('')}</div>
+        ${c.rondas.length > 1 ? `<div class="cta-totales"><span>Consumido <b>${pesos(c.total)}</b></span><span>Pagado <b>${pesos(c.pagado)}</b></span><span>Debe <b>${pesos(c.pendiente)}</b></span></div>` : ''}
+        <div class="acts-cuenta">
+          ${puede('tomar') && !dom ? `<a class="btn alt" href="/tomar?cuenta=${c.id}">➕ Ronda ${c.rondas.length + 1}</a>` : ''}
+          ${puede('cobrar') && c.abierta ? `<button class="btn" data-cobrar="${c.id}">💰 Cobrar ${pesos(c.pendiente)}</button>` : ''}
+        </div>
+        <div class="acts-mini">
+          <button class="mini" data-qrc="${c.id}">📱 QR del cliente</button>
+          <button class="mini" data-recibo="${c.id}">🧾 Comprobante</button>
+          ${comps.map((k, i) => `<button class="mini adj-on" data-vercomp="${esc(k)}">📎 Transferencia${comps.length > 1 ? ' ' + (i + 1) : ''}</button>`).join('')}
+          ${transfer && puede('cobrar', 'tomar') ? `<button class="mini" data-subircomp="${c.id}">📷 ${comps.length ? 'Otro comprobante' : 'Adjuntar comprobante'}</button>` : ''}
+        </div>
+      </div>`;
+    }
+
+    // ---------- Eventos ----------
+    $('#buscar').addEventListener('input', render);
+    $('#vistas').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b) { vista = b.dataset.vista; render(); } });
+
+    const confirmar = (b) => { if (b.classList.contains('confirmar')) return true; b.classList.add('confirmar'); const t = b.textContent; b.textContent = '¿Seguro? toca otra vez'; setTimeout(() => { b.classList.remove('confirmar'); b.textContent = t; }, 3000); return false; };
+    $('#lista').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const ds = b.dataset;
+      const cuentaDeBtn = (id) => cuentas.find((c) => c.id === id);
+      if (ds.cobrar) return abrirCobro(cuentaDeBtn(ds.cobrar));
+      if (ds.qrc) { const c = cuentaDeBtn(ds.qrc); return mostrarQRCliente(c.id, c.cliente); }
+      if (ds.recibo) { const c = cuentaDeBtn(ds.recibo); return verRecibo({ cliente: c.cliente, rondas: rondasRecibo(c.rondas), sede: sedeActual()?.nombre || '' }); }
+      if (ds.vercomp) { try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(ds.vercomp)}`), '📲 Comprobante de transferencia'); } catch (err) { toast(err.message, true); } return; }
+      if (ds.subircomp) {
+        const c = cuentaDeBtn(ds.subircomp);
+        const pagadas = c.pedidos.filter((p) => p.pago?.pagado && p.pago.metodo !== 'efectivo');
+        const monto = pagadas.reduce((t, p) => t + (p.pago.metodo === 'mixto' ? p.total - (p.pago.efectivo || 0) : p.total), 0);
+        if (await pedirComprobante({ ids: pagadas.map((p) => p.id), monto, nombre: c.cliente })) { pagadas.forEach((p) => yaPregunte.delete(p.id)); revisarComprobantes(); }
+        return;
+      }
+      if (ds.cancelar) {
+        if (!confirmar(b)) return;
+        try { await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ id: ds.cancelar, estado: 'cancelado' }) }); toast('Ronda cancelada · lo que gastó volvió al inventario'); } catch (err) { toast(err.message, true); }
+        estado.rev = null; return cargar();
+      }
+      if (ds.deshacer) {
+        if (!confirmar(b)) return;
+        try { await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ id: ds.deshacer, pago: { pagado: false } }) }); toast('Cobro deshecho: la ronda volvió a quedar pendiente'); } catch (err) { toast(err.message, true); }
+        estado.rev = null; return cargar();
+      }
+    });
+
+    // ---------- Cobrar ----------
+    function abrirCobro(c) {
+      aCobrar = c; if (!c) return;
+      $('#mcNombre').textContent = c.cliente;
+      $('#mcTotal').textContent = pesos(c.pendiente);
+      const rs = c.rondas.filter((r) => !r.pedido.pago?.pagado);
+      $('#mcDet').textContent = `${rs.length === 1 ? 'Ronda' : 'Rondas'} ${rs.map((r) => r.n).join(', ')} sin pagar` + (c.pagado ? ` · ya había pagado ${pesos(c.pagado)}` : '');
       $('#mcQR').innerHTML = ''; $('#mcConfirmar').hidden = true;
       document.querySelectorAll('#modalCobro [data-metodo]').forEach((x) => x.classList.remove('on'));
       $('#modalCobro').classList.add('show');
-    });
+    }
     $('#mcCancelar').addEventListener('click', () => $('#modalCobro').classList.remove('show'));
-    async function cobrar(metodo, partes) {
+    async function cobrar(metodo, partes, pagaCon) {
       $('#modalCobro').classList.remove('show');
       const c = aCobrar;
       try {
-        const r = await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ cobrarCuenta: c.id, ...(partes ? { partes } : { metodo }) }) });
-        toast(`✅ Cuenta de ${c.cliente} cobrada: ${pesos(r.total)}`);
+        const r = await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ cobrarCuenta: c.id, ...(partes ? { partes } : { metodo }), ...(pagaCon ? { pagaCon } : {}) }) });
+        toast(`✅ ${c.cliente}: cobrado ${pesos(r.total)}`);
+        if (r.vueltas) avisoVueltas(r.vueltas, r.efectivo + r.vueltas);
         const tr = transferenciaDe(metodo, partes, c.pendiente);
-        if (tr) await pedirComprobante({ ids: c.abiertos.map((x) => x.id), monto: tr, nombre: c.cliente });
+        if (tr) await pedirComprobante({ ids: r.ids || c.abiertos.map((x) => x.id), monto: tr, nombre: c.cliente });
       } catch (err) { toast(err.message, true); }
       estado.rev = null; cargar();
     }
@@ -136,7 +208,12 @@
       const b = e.target.closest('[data-metodo]');
       if (!b || !aCobrar) return;
       document.querySelectorAll('#modalCobro [data-metodo]').forEach((x) => x.classList.toggle('on', x === b));
-      if (b.dataset.metodo === 'efectivo') return cobrar('efectivo');
+      if (b.dataset.metodo === 'efectivo') {
+        $('#modalCobro').classList.remove('show');
+        const r = await pedirEfectivo({ total: aCobrar.pendiente, nombre: aCobrar.cliente });
+        if (!r) return $('#modalCobro').classList.add('show');
+        return cobrar('efectivo', null, r.pagaCon);
+      }
       if (b.dataset.metodo === 'dividir' || b.dataset.metodo === 'mixto') {
         $('#modalCobro').classList.remove('show');
         const partes = b.dataset.metodo === 'mixto' ? await pagoMixto({ total: aCobrar.pendiente, nombre: aCobrar.cliente }) : await dividirPago({ total: aCobrar.pendiente, nombre: aCobrar.cliente });

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+  <title>Enclocha 2 · Qué comprar</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>🔮 Qué comprar</h1></div>
+    <div class="row"><a href="/inventario">📦 Inventario</a><a href="/compras">🛒 Compras</a></div>
+  </header>
+
+  <main class="admin" style="max-width:1100px">
+    <div class="solo-print"><img src="/img/logo.png" alt="" style="height:50px;vertical-align:middle"> <b style="font-size:16pt">Enclocha 2 · Lista de compras sugerida</b></div>
+    <section class="card">
+      <div class="row" style="gap:14px;align-items:flex-start">
+        <div><span class="hint">¿Para cuántos días?</span><div class="chips" id="dias"></div></div>
+        <div><span class="hint">Colchón de seguridad</span><div class="chips" id="margen"></div></div>
+      </div>
+      <p class="hint" id="periodo" style="margin:10px 0 0"></p>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;gap:8px">
+        <h2 style="margin:0">🛒 Lista de compras sugerida</h2>
+        <div class="row" style="gap:8px"><button class="mini" id="copiar">📋 Copiar lista</button><button class="mini" id="imprimir">🖨️ Imprimir</button></div>
+      </div>
+      <p class="hint" style="margin:0 0 10px">Comprar = lo que se va a gastar en esas jornadas + el colchón − lo que ya hay, redondeado a como viene (bolsa, paquete, caja…). Toca un insumo para ver cuánto se gastó cada semana.</p>
+      <div id="lista"><div class="empty">Calculando...</div></div>
+    </section>
+
+    <section class="card" id="otrasCard" hidden>
+      <h2>🧊 Otras compras de siempre <span class="hint">(insumos sin inventario: promedio de las últimas semanas)</span></h2>
+      <div class="tabla-wrap"><table class="tabla" id="otras"></table></div>
+    </section>
+
+    <details class="card plegable" id="alcanzaCard">
+      <summary><h2 style="display:inline">✅ Lo que te alcanza</h2> <span class="hint" id="alcanzaN"></span></summary>
+      <div class="tabla-wrap"><table class="tabla" id="alcanza"></table></div>
+    </details>
+
+    <details class="card plegable">
+      <summary><h2 style="display:inline">ℹ️ ¿Cómo se calcula?</h2></summary>
+      <ul class="hint">
+        <li>Se mira cuánto se gastó de cada insumo <b>por jornada</b> en las últimas semanas (hasta 6). Las semanas más recientes pesan más.</li>
+        <li>Se multiplica por las <b>jornadas que vienen</b> en el periodo (cuenta festivos y los días marcados "no se trabaja").</li>
+        <li>Se le suma el colchón (por si se vende más) y se resta lo que hay hoy en el inventario.</li>
+        <li>Se redondea al empaque con el que lo compraste la última vez. El costo sale de la última compra (o del costo puesto a mano en Compras → Costos).</li>
+        <li>Para que acierte, el inventario tiene que estar al día: haz un <a href="/inventario">conteo físico</a> de vez en cuando.</li>
+      </ul>
+    </details>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { pesos, CATEGORIAS_COMPRA } from '/catalog.js';
+    import { requerirSesion, api, esc, toast } from '/sesion.js';
+    import { fechaCorta, nombreDia } from '/fechas.js';
+
+    const $ = (s) => document.querySelector(s);
+    await requerirSesion('inventario', 'inventario_config', 'compras', 'compras_editar');
+
+    const CAT = Object.fromEntries(CATEGORIAS_COMPRA.map((c) => [c.id, c]));
+    const DIAS = [[7, 'Próximos 7 días'], [14, 'Próximos 14 días']];
+    const MARGENES = [0, 10, 15, 25];
+    let dias = 7, margen = 15, datos = null;
+    try { const g = JSON.parse(localStorage.getItem('pronostico') || '{}'); dias = g.dias || 7; margen = g.margen ?? 15; } catch {}
+    const abiertos = new Set();
+    const fmt = (n) => Number(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 });
+
+    function pintarFiltros() {
+      $('#dias').innerHTML = DIAS.map(([d, t]) => `<button class="chip ${dias === d ? 'on' : ''}" data-d="${d}">${t}</button>`).join('');
+      $('#margen').innerHTML = MARGENES.map((m) => `<button class="chip ${margen === m ? 'on' : ''}" data-mg="${m}">${m ? '+' + m + '%' : 'Sin colchón'}</button>`).join('');
+    }
+
+    async function cargar() {
+      try { localStorage.setItem('pronostico', JSON.stringify({ dias, margen })); } catch {}
+      $('#lista').innerHTML = '<div class="empty">Calculando...</div>';
+      try { datos = await api(`/api/inventario?r=pronostico&dias=${dias}&margen=${margen}`); render(); }
+      catch (e) { toast(e.message, true); $('#lista').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    }
+
+    const cantTxt = (i) => i.empaque ? `<b>${i.empaque.cantidad} ${esc(i.empaque.nombre)}</b><br><span class="hint">= ${fmt(i.empaque.total)} ${esc(i.unidad)}</span>` : `<b>${fmt(Math.ceil(i.comprar * 100) / 100)} ${esc(i.unidad)}</b>`;
+    const cantPlano = (i) => i.empaque ? `${i.empaque.cantidad} ${i.empaque.nombre} (${fmt(i.empaque.total)} ${i.unidad})` : `${fmt(Math.ceil(i.comprar * 100) / 100)} ${i.unidad}`;
+
+    function render() {
+      const d = datos;
+      const jor = d.jornadas.map((x) => nombreDia(x).slice(0, 3)).join(', ');
+      $('#periodo').innerHTML = `📅 Del <b>${fechaCorta(d.desde)}</b> al <b>${fechaCorta(d.hasta)}</b> · <b>${d.jornadas.length} jornada${d.jornadas.length === 1 ? '' : 's'}</b>${jor ? ` (${jor})` : ''}`
+        + (d.semanasUsadas.length ? ` · basado en ${d.semanasUsadas.length} semana${d.semanasUsadas.length === 1 ? '' : 's'} de ventas${d.semanasUsadas.some((s) => s.enCurso) ? ' (incluye la de esta semana)' : ''}` : '');
+      const comprar = d.items.filter((i) => i.comprar > 0).sort((a, b) => (a.categoria || '').localeCompare(b.categoria || '') || a.nombre.localeCompare(b.nombre));
+      const conCosto = comprar.filter((i) => i.costo != null);
+      const costo = conCosto.reduce((t, i) => t + i.costo, 0) + d.otras.reduce((t, o) => t + o.valor, 0);
+      $('#kpis').innerHTML = `
+        <div class="kpi"><span>Insumos por comprar</span><b>${comprar.length}</b><small>${d.otras.length ? `+ ${d.otras.length} de siempre` : ''}</small></div>
+        <div class="kpi"><span>Costo estimado</span><b>${pesos(costo)}</b><small>${comprar.length - conCosto.length ? `${comprar.length - conCosto.length} sin costo conocido` : 'con precios de la última compra'}</small></div>
+        <div class="kpi"><span>Ventas esperadas</span><b>${pesos(d.ventaEsperada)}</b><small>${pesos(d.ventaPorJornada)} por jornada</small></div>`;
+
+      if (!d.semanasUsadas.length) {
+        $('#lista').innerHTML = `<div class="empty">Todavía no hay ventas suficientes para pronosticar. Cuando pase una semana vendiendo con el inventario al día, aquí sale la lista.${comprar.length ? '<br>Mientras tanto, esto está por debajo del mínimo:' : ''}</div>` + (comprar.length ? tabla(comprar) : '');
+      } else {
+        $('#lista').innerHTML = comprar.length ? tabla(comprar) : '<div class="empty">🎉 Con lo que hay te alcanza para el periodo. No hay que comprar nada.</div>';
+      }
+
+      $('#otrasCard').hidden = !d.otras.length;
+      $('#otras').innerHTML = d.otras.length ? `<thead><tr><th>Insumo</th><th class="num">Para el periodo</th><th class="num">Costo aprox.</th></tr></thead>
+        <tbody>${d.otras.map((o) => `<tr><td><b>${esc(o.insumo)}</b><br><span class="hint">${o.veces} compra${o.veces === 1 ? '' : 's'} en ${o.semanas} semana${o.semanas === 1 ? '' : 's'}</span></td><td class="num">${fmt(o.cantidad)} ${esc(o.unidad)}</td><td class="num">${pesos(o.valor)}</td></tr>`).join('')}</tbody>` : '';
+
+      const alcanza = d.items.filter((i) => i.comprar <= 0 && i.porJornada > 0).sort((a, b) => (a.diasAlcanza ?? 1e9) - (b.diasAlcanza ?? 1e9));
+      $('#alcanzaN').textContent = `(${alcanza.length})`;
+      $('#alcanza').innerHTML = alcanza.length ? `<thead><tr><th>Insumo</th><th class="num">Hay</th><th class="num">Se gasta por jornada</th><th class="num">Alcanza para</th></tr></thead>
+        <tbody>${alcanza.map((i) => `<tr><td>${esc(i.nombre)}</td><td class="num">${fmt(i.hay)} ${esc(i.unidad)}</td><td class="num">${fmt(i.porJornada)}</td><td class="num">${i.diasAlcanza} jornada${i.diasAlcanza === 1 ? '' : 's'}</td></tr>`).join('')}</tbody>` : '<tr><td class="empty">—</td></tr>';
+    }
+
+    function tabla(lista) {
+      let cat = null;
+      return `<div class="tabla-wrap"><table class="tabla pron"><thead><tr><th>Insumo</th><th class="num">Hay</th><th class="num">Se gasta por jornada</th><th class="num">Para el periodo</th><th class="num">Comprar</th><th class="num">Costo aprox.</th></tr></thead><tbody>
+        ${lista.map((i) => {
+          const sep = i.categoria !== cat ? ((cat = i.categoria), `<tr class="sep"><td colspan="6">${CAT[i.categoria]?.icono || '📦'} ${esc(CAT[i.categoria]?.nombre || 'Otros')}</td></tr>`) : '';
+          const max = Math.max(...i.semanal.map((s) => s.gastado), 1);
+          return sep + `<tr class="clic" data-i="${esc(i.id)}">
+            <td><b>${esc(i.nombre)}</b>${i.motivo === 'minimo' ? '<br><span class="hint">sin ventas que lo gasten · para llegar al mínimo</span>' : i.hay <= 0 ? '<br><span class="stock-tag agotado" style="display:inline">🔴 Agotado</span>' : i.diasAlcanza != null && i.diasAlcanza < datos.jornadas.length ? `<br><span class="hint">te alcanza para ${i.diasAlcanza} jornada${i.diasAlcanza === 1 ? '' : 's'}</span>` : ''}</td>
+            <td class="num">${fmt(i.hay)} ${esc(i.unidad)}</td>
+            <td class="num">${i.porJornada ? fmt(i.porJornada) : '—'}</td>
+            <td class="num">${i.necesita ? fmt(i.necesita) : '—'}</td>
+            <td class="num comprar">${cantTxt(i)}</td>
+            <td class="num">${i.costo != null ? pesos(i.costo) : '<span class="hint">sin costo</span>'}</td></tr>
+            ${abiertos.has(i.id) ? `<tr class="pron-det"><td colspan="6"><div class="barras-sem">${i.semanal.slice().reverse().map((s) => `<div title="${s.jornadas} jornadas"><i style="height:${Math.round((s.gastado / max) * 48) + 2}px"></i><b>${fmt(s.gastado)}</b><small>${fechaCorta(s.semana)}</small></div>`).join('')}</div><span class="hint">Gastado por semana (${esc(i.unidad)}).</span></td></tr>` : ''}`;
+        }).join('')}</tbody></table></div>`;
+    }
+
+    document.querySelector('main').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b?.dataset.d) { dias = Number(b.dataset.d); pintarFiltros(); return cargar(); }
+      if (b?.dataset.mg) { margen = Number(b.dataset.mg); pintarFiltros(); return cargar(); }
+      const tr = e.target.closest('tr.clic');
+      if (tr) { const id = tr.dataset.i; abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id); render(); }
+    });
+    $('#copiar').addEventListener('click', async () => {
+      if (!datos) return;
+      const l = datos.items.filter((i) => i.comprar > 0);
+      const txt = `🛒 Compras para ${fechaCorta(datos.desde)} – ${fechaCorta(datos.hasta)} (${datos.jornadas.length} jornadas)\n`
+        + l.map((i) => `• ${i.nombre}: ${cantPlano(i)}`).join('\n')
+        + (datos.otras.length ? '\n' + datos.otras.map((o) => `• ${o.insumo}: ${fmt(o.cantidad)} ${o.unidad}`).join('\n') : '');
+      try { await navigator.clipboard.writeText(txt); toast('📋 Lista copiada: pégala en WhatsApp'); } catch { toast('No se pudo copiar', true); }
+    });
+    $('#imprimir').addEventListener('click', () => window.print());
+
+    pintarFiltros(); cargar();
+  </script>
+</body>
+</html>

@@ -60,17 +60,28 @@
       <button class="btn ghost" id="mvCancelar">Cancelar</button>
     </div>
   </div>
+  <div class="modal" id="modalBorrar">
+    <div class="box">
+      <h3>🗑 Borrar venta</h3>
+      <p id="bvTxt" style="margin:0"></p>
+      <label class="sin-stock" style="margin:0"><input type="checkbox" id="bvDevolver" checked> 📦 Devolver al inventario lo que se gastó</label>
+      <p class="hint" style="margin:0">La venta sale de Ventas, Reportes y del cuadre de caja (el pedido queda cancelado). Si esa jornada ya tiene cierre, vuelve a guardarlo. <b>No se puede deshacer.</b></p>
+      <div class="error" id="bvError"></div>
+      <button class="btn" id="bvSi" style="background:#c3293f">Sí, borrar</button>
+      <button class="btn ghost" id="bvNo">Cancelar</button>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { esStiv, pesos, partesDe } from '/catalog.js';
-    import { requerirSesion, api, esc, toast, verArchivo } from '/sesion.js';
+    import { esStiv, pesos, partesDe, normalizar, txtRondas } from '/catalog.js';
+    import { requerirSesion, api, esc, toast, verArchivo, puede, verRecibo, pedirComprobante, sedeActual } from '/sesion.js';
     import { hoyCalendario, hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaHora, fechaLarga, jornadaDe, diaDe, nombreDia, textoHorario } from '/fechas.js';
-    import { normalizar } from '/catalog.js';
 
     const $ = (s) => document.querySelector(s);
     const yo = await requerirSesion('ventas');
     const stiv = esStiv(yo.usuario);
+    const puedeBorrar = puede('cancelar');
 
     const H = hoy();
     const PERIODOS = [
@@ -81,11 +92,31 @@
       ['mespasado', 'Mes pasado', sumarMeses(H, -1), finMes(sumarMeses(H, -1))],
     ];
     const METODOS = [['todos', 'Todos'], ['efectivo', '💵 Efectivo'], ['transferencia', '📲 Transferencia']];
-    let periodo = 'hoy', metodo = 'todos', ventas = [], comprobantes = {};
+    let periodo = 'hoy', metodo = 'todos', ventas = [], grupos = [], comprobantes = {};
+    const abiertos = new Set();
+    const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
     function pintarFiltros() {
       $('#periodos').innerHTML = PERIODOS.map(([id, n]) => `<button class="chip ${periodo === id ? 'on' : ''}" data-p="${id}">${n}</button>`).join('');
       $('#metodos').innerHTML = METODOS.map(([id, n]) => `<button class="chip ${metodo === id ? 'on' : ''}" data-m="${id}">${n}</button>`).join('');
+    }
+
+    // Todas las ventas de una persona (sus rondas) en un solo comprobante: se agrupan por cuenta
+    // (las ventas viejas, sin cuenta, por cliente + hora de cobro, que es igual en todo lo que se cobró junto).
+    function agrupar(lista) {
+      const m = new Map();
+      for (const v of [...lista].sort((a, b) => (a.cr || a.pa) - (b.cr || b.pa))) {
+        const k = v.cu || `${v.c}|${v.pa}`;
+        if (!m.has(k)) m.set(k, { k, c: v.c, ventas: [], total: 0, ef: 0, tr: 0, pa: 0 });
+        const g = m.get(k), pt = partesDe(v);
+        g.ventas.push(v); g.total += v.t; g.ef += pt.efectivo; g.tr += pt.transferencia; g.pa = Math.max(g.pa, v.pa);
+      }
+      for (const g of m.values()) {
+        g.comps = [...new Set(g.ventas.map((v) => comprobantes[v.id]).filter(Boolean))];
+        g.metodo = g.ef && g.tr ? 'mixto' : g.tr ? 'transferencia' : 'efectivo';
+        g.texto = normalizar(`${g.c} ${g.ventas.map((v) => `#${v.n} ${v.it.map((i) => i[0]).join(' ')} ${v.u} ${v.cb}`).join(' ')}`);
+      }
+      return [...m.values()].sort((a, b) => b.pa - a.pa);
     }
 
     async function cargar() {
@@ -94,52 +125,75 @@
       try {
         ({ ventas } = await api(`/api/ventas?desde=${desde}&hasta=${hasta}`));
         const conTr = ventas.filter((v) => v.m !== 'efectivo').map((v) => v.id);
-        comprobantes = conTr.length ? (await api(`/api/pedidos?r=comprobante&ids=${conTr.join(',')}`).catch(() => ({ comprobantes: {} }))).comprobantes : {};
-        ventas.sort((a, b) => b.pa - a.pa);
+        comprobantes = {};
+        for (let i = 0; i < conTr.length; i += 400) Object.assign(comprobantes, (await api(`/api/pedidos?r=comprobante&ids=${conTr.slice(i, i + 400).join(',')}`).catch(() => ({ comprobantes: {} }))).comprobantes);
+        grupos = agrupar(ventas);
         $('#titulo').textContent = desde === hasta ? `Jornada ${fechaLarga(desde)} · ${textoHorario(desde)}` : `Jornadas ${fechaLarga(desde)} → ${fechaLarga(hasta)}`;
         render();
       } catch (e) { toast(e.message, true); $('#tabla').innerHTML = ''; }
     }
 
-    const filtradas = () => {
+    const filtrados = () => {
       const q = normalizar($('#buscar').value);
-      return ventas.filter((v) => (metodo === 'todos' || v.m === metodo || (v.m === 'mixto' && partesDe(v)[metodo] > 0)) &&
-        (!q || normalizar(`${v.c} #${v.n} ${v.it.map((i) => i[0]).join(' ')} ${v.u} ${v.cb}`).includes(q)));
+      return grupos.filter((g) => (metodo === 'todos' || (metodo === 'efectivo' ? g.ef > 0 : g.tr > 0)) && (!q || g.texto.includes(q)));
     };
+    const ventasFiltradas = () => filtrados().flatMap((g) => g.ventas);
+
+    function etiquetaPago(g) {
+      if (g.metodo === 'efectivo') return `<span class="metodo m-efectivo"><i></i>Efectivo</span>`;
+      if (g.metodo === 'transferencia') return `<span class="metodo m-transferencia"><i></i>Transferencia</span>`;
+      return `<span class="metodo m-mixto"><i></i>💵 ${pesos(g.ef)} + 📲 ${pesos(g.tr)}</span>`;
+    }
+    function celdaComp(g) {
+      if (!g.tr) return '<span class="hint">—</span>';
+      return g.comps.map((k, i) => `<button class="mini adj-on" data-comp="${esc(k)}">📎${g.comps.length > 1 ? ' ' + (i + 1) : ''}</button>`).join(' ')
+        + (g.comps.length ? '' : `<span class="hint">sin foto</span>`) + ` <button class="mini" data-subir="${esc(g.k)}" title="Adjuntar la foto del comprobante">📷${g.comps.length ? '' : ' Adjuntar'}</button>`;
+    }
+    function detalle(g) {
+      return `<div class="vt-det">${g.ventas.map((v, i) => {
+        const pt = partesDe(v);
+        return `<div class="vt-ronda">
+          <div class="vt-rcab"><b>Ronda ${i + 1}</b> <span class="hint">${fechaHora(v.pa)}${jornadaDe(v.pa) !== diaDe(v.pa) ? ` (jornada del ${nombreDia(jornadaDe(v.pa))})` : ''} · #${v.n} · tomó ${esc(v.u)} · cobró ${esc(v.cb)}</span>
+            <span>${v.m === 'efectivo' ? '💵' : v.m === 'transferencia' ? '📲' : `💵 ${pesos(pt.efectivo)} + 📲 ${pesos(pt.transferencia)}`}${v.pc ? ` <span class="hint">· pagó con ${pesos(v.pc)}</span>` : ''}</span><b>${pesos(v.t)}</b></div>
+          <div class="hint">${v.it.map((x) => `${x[1]}× ${esc(x[0])}`).join(' · ')}${v.pt ? `<br>${v.pt.map(([m, x, q]) => `${esc(q)} ${m === 'e' ? '💵' : '📲'} ${pesos(x)}`).join(' · ')}` : ''}</div>
+          <div class="vt-acc">${stiv ? `<button class="mini" data-mover="${esc(v.id)}" data-pa="${v.pa}">📅 Cambiar día</button>` : ''}${puedeBorrar ? `<button class="mini del-txt" data-borrar="${esc(v.id)}" data-pa="${v.pa}">🗑 Borrar</button>` : ''}</div>
+        </div>`; }).join('')}
+        <div class="vt-acc"><button class="mini" data-recibo="${esc(g.k)}">🧾 Comprobante de ${esc(g.c)}</button>${puedeBorrar && g.ventas.length > 1 ? `<button class="mini del-txt" data-borrar-todo="${esc(g.k)}">🗑 Borrar todo (${g.ventas.length})</button>` : ''}</div></div>`;
+    }
 
     function render() {
-      const lista = filtradas();
-      const suma = (f) => lista.filter(f).reduce((s, v) => s + v.t, 0);
-      const total = suma(() => true);
-      const ef = lista.reduce((s, v) => s + partesDe(v).efectivo, 0), tr = lista.reduce((s, v) => s + partesDe(v).transferencia, 0);
+      const lista = filtrados();
+      const vs = lista.flatMap((g) => g.ventas);
+      const total = vs.reduce((s, v) => s + v.t, 0);
+      const ef = lista.reduce((s, g) => s + g.ef, 0), tr = lista.reduce((s, g) => s + g.tr, 0);
       const pct = (x) => (total ? Math.round((x / total) * 100) : 0) + '%';
       $('#kpis').innerHTML = `
-        <div class="kpi"><span>Total vendido</span><b>${pesos(total)}</b><small>${lista.length} venta${lista.length === 1 ? '' : 's'}</small></div>
+        <div class="kpi"><span>Total vendido</span><b>${pesos(total)}</b><small>${lista.length} persona${lista.length === 1 ? '' : 's'} · ${vs.length} ronda${vs.length === 1 ? '' : 's'}</small></div>
         <div class="kpi"><span class="metodo m-efectivo"><i></i>Efectivo</span><b>${pesos(ef)}</b><small>${pct(ef)}</small></div>
-        <div class="kpi"><span class="metodo m-transferencia"><i></i>Transferencia</span><b>${pesos(tr)}</b><small>${pct(tr)}</small></div>
-        <div class="kpi"><span>Ticket promedio</span><b>${pesos(lista.length ? Math.round(total / lista.length) : 0)}</b></div>`;
+        <div class="kpi"><span class="metodo m-transferencia"><i></i>Transferencia</span><b>${pesos(tr)}</b><small>${pct(tr)} · ${lista.filter((g) => g.tr && !g.comps.length).length} sin comprobante</small></div>
+        <div class="kpi"><span>Promedio por persona</span><b>${pesos(lista.length ? Math.round(total / lista.length) : 0)}</b></div>`;
 
       $('#tabla').innerHTML = lista.length ? `
-        <thead><tr><th>Pagado</th><th>#</th><th>Cliente</th><th>Productos</th><th>Método</th><th>Tomó / Cobró</th><th class="num">Total</th></tr></thead>
-        <tbody>${lista.map((v) => `<tr>
-          <td style="white-space:nowrap">${fechaHora(v.pa)}${jornadaDe(v.pa) !== diaDe(v.pa) ? `<br><span class="hint">↩ jornada del ${nombreDia(jornadaDe(v.pa))}</span>` : ''}${stiv ? `<br><button class="mini cambiar-dia" data-mover="${esc(v.id)}" data-pa="${v.pa}" title="Cambiar de día">📅 Cambiar día</button>` : ''}</td>
-          <td>#${v.n}</td>
-          <td><b>${esc(v.c)}</b></td>
-          <td>${v.it.map((i) => `${i[1]}× ${esc(i[0])}`).join('<br>')}</td>
-          <td><span class="metodo m-${v.m}"><i></i>${v.m === 'efectivo' ? 'Efectivo' : v.m === 'transferencia' ? 'Transferencia' : `Dividido: 💵 ${pesos(partesDe(v).efectivo)} + 📲 ${pesos(partesDe(v).transferencia)}`}</span>${v.pt ? `<br><span class="hint">${v.pt.map(([m, x, q]) => `${esc(q)} ${m === 'e' ? '💵' : '📲'} ${pesos(x)}`).join(' · ')}</span>` : ''}${comprobantes[v.id] ? ` <button class="mini adj-on" data-comp="${esc(comprobantes[v.id])}">📎</button>` : v.m !== 'efectivo' ? ' <span class="hint" title="Sin foto del comprobante">· sin comprobante</span>' : ''}</td>
-          <td class="hint">${esc(v.u)} / ${esc(v.cb)}</td>
-          <td class="num"><b>${pesos(v.t)}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td colspan="6"><b>Total</b></td><td class="num"><b>${pesos(total)}</b></td></tr></tfoot>`
+        <thead><tr><th>Último cobro</th><th>Persona</th><th>Rondas</th><th>Pagó</th><th>Comprobante</th><th class="num">Total</th></tr></thead>
+        <tbody>${lista.map((g) => `<tr class="clic vt-fila ${abiertos.has(g.k) ? 'abierta' : ''}" data-g="${esc(g.k)}">
+          <td style="white-space:nowrap">${fechaHora(g.pa)}</td>
+          <td><b>${esc(g.c)}</b> <span class="flecha-vt">${abiertos.has(g.k) ? '▴' : '▾'}</span></td>
+          <td>${txtRondas(g.ventas.length)}<br><span class="hint">${g.ventas.map((v) => '#' + v.n).join(' ')}</span></td>
+          <td>${etiquetaPago(g)}</td>
+          <td>${celdaComp(g)}</td>
+          <td class="num"><b>${pesos(g.total)}</b></td></tr>
+          ${abiertos.has(g.k) ? `<tr class="vt-det-fila"><td colspan="6">${detalle(g)}</td></tr>` : ''}`).join('')}</tbody>
+        <tfoot><tr><td colspan="5"><b>Total</b></td><td class="num"><b>${pesos(total)}</b></td></tr></tfoot>`
         : '<tr><td class="empty">No hay ventas en este periodo</td></tr>';
     }
 
-    // CSV con ; y BOM para que Excel en español lo abra bien
+    // CSV con ; y BOM para que Excel en español lo abra bien (una fila por ronda, con la persona)
     $('#descargar').addEventListener('click', () => {
-      const lista = filtradas();
+      const lista = ventasFiltradas();
       if (!lista.length) return toast('No hay ventas para descargar', true);
       const c = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
-      const filas = [['Jornada', 'Fecha pago', 'Pedido', 'Cliente', 'Productos', 'Método', 'Tomó', 'Cobró', 'Total']]
-        .concat(lista.map((v) => [jornadaDe(v.pa), fechaHora(v.pa), v.n, v.c, v.it.map((i) => `${i[1]}x ${i[0]}`).join(' | '), v.m === 'mixto' ? `mixto (efectivo ${partesDe(v).efectivo} + transferencia ${partesDe(v).transferencia})` : v.m, v.u, v.cb, v.t]));
+      const filas = [['Jornada', 'Fecha pago', 'Pedido', 'Cliente', 'Productos', 'Método', 'Efectivo', 'Transferencia', 'Pagó con', 'Tomó', 'Cobró', 'Total']]
+        .concat(lista.map((v) => [jornadaDe(v.pa), fechaHora(v.pa), v.n, v.c, v.it.map((i) => `${i[1]}x ${i[0]}`).join(' | '), v.m, partesDe(v).efectivo, partesDe(v).transferencia, v.pc || '', v.u, v.cb, v.t]));
       const csv = '﻿' + filas.map((f) => f.map(c).join(';')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -161,19 +215,43 @@
     });
     $('#aplicar').addEventListener('click', () => { periodo = ''; pintarFiltros(); cargar(); });
     $('#buscar').addEventListener('input', render);
-
     $('#desde').value = H; $('#hasta').value = H;
+
+    const grupo = (k) => grupos.find((g) => g.k === k);
+    const ventaDe = (b) => ventas.find((x) => x.id === b.dataset.mover && String(x.pa) === b.dataset.pa) || ventas.find((x) => x.id === b.dataset.borrar && String(x.pa) === b.dataset.pa);
+    $('#tabla').addEventListener('click', async (e) => {
+      const b = e.target.closest('button');
+      if (!b) { const tr = e.target.closest('tr.vt-fila'); if (tr) { const k = tr.dataset.g; abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k); render(); } return; }
+      const ds = b.dataset;
+      if (ds.comp) { try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(ds.comp)}`), '📲 Comprobante'); } catch (err) { toast(err.message, true); } return; }
+      if (ds.subir) {
+        const g = grupo(ds.subir), conTr = g.ventas.filter((v) => partesDe(v).transferencia > 0);
+        if (await pedirComprobante({ ids: conTr.map((v) => v.id), monto: g.tr, nombre: g.c })) cargar();
+        return;
+      }
+      if (ds.recibo) {
+        const g = grupo(ds.recibo);
+        const rondas = g.ventas.map((v, i) => {
+          const mismoCobro = g.ventas.filter((x) => x.pa === v.pa).reduce((t, x) => t + partesDe(x).efectivo, 0);
+          return { n: i + 1, numero: v.n, hora: v.cr || v.pa, total: v.t, pagado: true, metodo: v.m, efectivo: v.m === 'mixto' ? v.ef : undefined, pagaCon: v.pc, vueltas: v.pc ? v.pc - mismoCobro : 0, items: v.it.map((x) => [x[0], x[1], x[2]]) };
+        });
+        return verRecibo({ cliente: g.c, rondas, sede: sedeActual()?.nombre || '' });
+      }
+      if (ds.mover) return abrirMover(ventaDe(b));
+      if (ds.borrar) return abrirBorrar([ventaDe(b)]);
+      if (ds.borrarTodo) return abrirBorrar(grupo(ds.borrarTodo).ventas);
+    });
+
     // ---------- Cambiar de día una venta (solo Stiv) ----------
     let aMover = null;
-    $('#tabla').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-mover]'); if (!b) return;
-      const v = ventas.find((x) => x.id === b.dataset.mover && String(x.pa) === b.dataset.pa); if (!v) return;
+    function abrirMover(v) {
+      if (!v) return;
       aMover = v;
-      const d = new Date(v.pa), dia = d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), hora = d.toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
+      const d = new Date(v.pa), dia = d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), hh = d.toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
       $('#mvTxt').innerHTML = `#${v.n} · <b>${esc(v.c)}</b> · ${pesos(v.t)}<br><span class="hint">Ahora: ${fechaHora(v.pa)} (jornada del ${nombreDia(jornadaDe(v.pa))})</span>`;
-      $('#mvFecha').value = dia; $('#mvFecha').max = hoyCalendario(); $('#mvHora').value = hora; $('#mvError').textContent = '';
+      $('#mvFecha').value = dia; $('#mvFecha').max = hoyCalendario(); $('#mvHora').value = hh; $('#mvError').textContent = '';
       $('#modalMover').classList.add('show');
-    });
+    }
     $('#mvCancelar').addEventListener('click', () => $('#modalMover').classList.remove('show'));
     $('#mvGuardar').addEventListener('click', async () => {
       try {
@@ -181,7 +259,27 @@
         $('#modalMover').classList.remove('show'); toast(`✅ Venta #${aMover.n} pasada al ${$('#mvFecha').value.split('-').reverse().join('/')}`); cargar();
       } catch (err) { $('#mvError').textContent = err.message; }
     });
-    $('#tabla').addEventListener('click', async (e) => { const b = e.target.closest('[data-comp]'); if (!b) return; try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(b.dataset.comp)}`), '📲 Comprobante'); } catch (err) { toast(err.message, true); } });
+
+    // ---------- Borrar ventas ----------
+    let aBorrar = [];
+    function abrirBorrar(lista) {
+      aBorrar = lista.filter(Boolean); if (!aBorrar.length) return;
+      const t = aBorrar.reduce((s, v) => s + v.t, 0);
+      $('#bvTxt').innerHTML = aBorrar.length === 1 ? `#${aBorrar[0].n} · <b>${esc(aBorrar[0].c)}</b> · ${pesos(t)}<br><span class="hint">${aBorrar[0].it.map((x) => `${x[1]}× ${esc(x[0])}`).join(' · ')}</span>`
+        : `<b>${aBorrar.length} rondas de ${esc(aBorrar[0].c)}</b> · ${pesos(t)}<br><span class="hint">${aBorrar.map((v) => '#' + v.n).join(' ')}</span>`;
+      $('#bvDevolver').checked = true; $('#bvError').textContent = '';
+      $('#modalBorrar').classList.add('show');
+    }
+    $('#bvNo').addEventListener('click', () => $('#modalBorrar').classList.remove('show'));
+    $('#bvSi').addEventListener('click', async () => {
+      const btn = $('#bvSi'); btn.disabled = true;
+      try {
+        for (const v of aBorrar) await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ borrarVenta: { id: v.id, pa: v.pa, devolver: $('#bvDevolver').checked } }) });
+        $('#modalBorrar').classList.remove('show'); toast(`🗑 ${aBorrar.length === 1 ? 'Venta borrada' : aBorrar.length + ' ventas borradas'}`); cargar();
+      } catch (err) { $('#bvError').textContent = err.message; cargar(); }
+      finally { btn.disabled = false; }
+    });
+
     pintarFiltros(); cargar();
   </script>
 </body>

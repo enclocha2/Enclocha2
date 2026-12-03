@@ -79,6 +79,8 @@ export const publico = (u, roles) => ({
 // ---------- Sesión ----------
 const b64 = (s) => Buffer.from(s).toString('base64url');
 const hmac = (s) => crypto.createHmac('sha256', SECRETO).update(s).digest('base64url');
+// Clave del QR que ve el cliente (su cuenta): no se puede adivinar sin el secreto del servidor
+export const firmaCuenta = (id) => hmac('cuenta|' + id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16);
 export function firmar(u) {
   const datos = b64(JSON.stringify({ i: u.id, v: u.ver || 1, exp: Date.now() + DURACION * 1000 }));
   return `${datos}.${hmac(datos)}`;

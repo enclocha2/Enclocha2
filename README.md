@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v49)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v65)
 
 | Ruta | Qué es |
 |---|---|
@@ -230,3 +230,16 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v64 · Descuento al total del producto
 - El valor del descuento ahora es lo que se cobra en TOTAL por esa línea (todas sus unidades), no por unidad (`totalManual`). Si después se cambia la cantidad, el descuento se quita y hay que ponerlo de nuevo.
+
+## v65 · Rondas, QR del cliente, vueltas, borrar ventas y qué comprar
+- **Rondas**: todo lo que pide una persona en la jornada es su *cuenta*; cada vez que vuelve es una **ronda** (Ronda 1, 2, 3…). Se le puede agregar otra ronda aunque ya haya pagado las anteriores (si es de la jornada de hoy). En Tomar pedido salen las personas de hoy como botones ("👤 Juan R2 · debe $10.000") y al escribir el nombre sugiere "➕ Ronda N".
+- **Cobro al enviar** (quien tiene permiso de cobrar): 💵 Efectivo (pregunta *con cuánto paga* y muestra *cuánto devolver*), 📲 Transferencia (QR → ya transfirió), 💵+📲, o ⏳ Después (queda pendiente en su cuenta). Si la persona debía rondas anteriores, se puede cobrar todo junto. Quien no cobra solo envía y se cobra luego en Cuentas.
+- **Sin preparar/entregar en el local**: los pedidos del local quedan *entregados* al tomarlos. El flujo Preparar → Salió → Entregado es solo para domicilios. La pantalla **Pedidos ahora es 🛵 Domicilios** (solo salen los domicilios y solo ellos suenan). El rol "Preparación" ahora solo ve domicilios.
+- **💳 Cuentas y rondas** (antes Cuentas abiertas): pestañas *Por cobrar / Pagadas hoy / Todas*, cada persona con sus rondas (hora, # pedido, quién tomó, estado de pago, con cuánto pagó y vueltas), cancelar ronda, deshacer cobro, ➕ otra ronda, 📱 QR del cliente, 🧾 comprobante y 📷 adjuntar comprobante de transferencia.
+- **QR del cliente** (`/micuenta?c=…&t=…`): página pública que muestra sus rondas, cuánto lleva, cuánto pagó y cuánto debe (se actualiza sola cada 20 s; si debe, muestra el QR de pago). La clave `t` es una firma del servidor (`firmaCuenta` en auth.js), no se puede adivinar. El QR se dibuja sin internet con `qr.js`. Ruta: `GET /api/pedidos?r=qrcuenta&id=` y `GET /api/publico?cuenta=&t=`.
+- **Comprobante por persona**: un solo comprobante con todas sus rondas, separando lo pagado en efectivo y por transferencia (sin repetir), las vueltas y lo que falta. Se imprime o guarda en PDF.
+- **Ventas por persona**: la lista agrupa las rondas de cada persona en una fila (toca para ver el detalle). Los comprobantes de transferencia no se repiten; **📷 Adjuntar** sirve para subir la foto después de la venta.
+- **Borrar ventas** (permiso *Cancelar* + *Ver ventas*): 🗑 en cada ronda o "Borrar todo". Sale de ventas, reportes y cuadre; el pedido queda cancelado y, si se marca, lo gastado vuelve al inventario. `PATCH /api/pedidos { borrarVenta: { id, pa, devolver } }`.
+- **Bolsas ziploc**: se crea solo el ítem "Bolsas ziploc" (regla nueva *🛍️ Dulces aparte*). Al armar un granizado hay una casilla "🛍️ Dulces aparte": se descuenta una bolsa por granizado.
+- **🔮 Qué comprar** (`/pronostico`): calcula el gasto **por jornada** de cada insumo (últimas 6 semanas, las recientes pesan más), lo multiplica por las jornadas de los próximos 7 o 14 días (festivos y días "no se trabaja" incluidos), suma un colchón (0–25 %) y resta lo que hay. Redondea al empaque de la última compra y estima el costo. También muestra lo que alcanza, insumos sin inventario que se compran siempre (hielo, gas…) y las ventas esperadas. Botón para copiar la lista a WhatsApp. Las semanas cerradas se guardan en `inv:semanas` para no perderlas cuando se llenan los movimientos.
+- **Cierre de caja**: campo **"Efectivo que hay realmente en la caja"**. Se escribe directo o se cuentan billetes (opcional) y se llena solo. El cuadre usa ese valor (`efectivoReal`; si no se escribe, la suma del conteo).

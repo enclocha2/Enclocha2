@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a0b2e" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+  <title>Enclocha 2 · Mi cuenta</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="publico">
+  <main class="dom micuenta">
+    <div class="hero dom-hero">
+      <img src="/img/logo.png" alt="Enclocha 2 Granizados" />
+      <h1 id="titulo">Tu cuenta 🍧</h1>
+      <p class="hint" id="sede" hidden style="margin:2px 0 0"></p>
+    </div>
+    <section class="card mc-resumen" id="resumen"><div class="empty">Cargando...</div></section>
+    <section id="rondas"></section>
+    <section class="card mc-pago" id="pago" hidden></section>
+    <p class="hint" style="text-align:center" id="act"></p>
+  </main>
+
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const p = new URLSearchParams(location.search);
+    const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
+    const MET = { efectivo: '💵 Efectivo', transferencia: '📲 Transferencia', mixto: '💵 + 📲' };
+    const url = `/api/publico?cuenta=${encodeURIComponent(p.get('c') || '')}&t=${encodeURIComponent(p.get('t') || '')}${p.get('sede') ? '&sede=' + encodeURIComponent(p.get('sede')) : ''}`;
+
+    async function cargar() {
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'No se pudo cargar');
+        pintar(d);
+        $('#act').textContent = `Actualizado a las ${hora(d.ahora)} · se actualiza solo`;
+      } catch (e) {
+        $('#resumen').innerHTML = `<div class="empty">😕 ${esc(e.message)}</div>`;
+        $('#rondas').innerHTML = ''; $('#pago').hidden = true;
+      }
+    }
+    function pintar(d) {
+      $('#titulo').textContent = `Hola, ${d.cliente} 👋`;
+      if (d.sede && !d.sede.principal) { $('#sede').hidden = false; $('#sede').textContent = '🏢 ' + d.sede.nombre; }
+      $('#resumen').innerHTML = `
+        <div class="mc-kpis">
+          <div><span>Llevas</span><b>${pesos(d.total)}</b><small>${d.rondas.length} ronda${d.rondas.length === 1 ? '' : 's'}</small></div>
+          <div><span>Pagado</span><b>${pesos(d.pagado)}</b></div>
+          <div class="${d.pendiente ? 'debe' : 'ok'}"><span>${d.pendiente ? 'Te falta pagar' : 'Estás al día'}</span><b>${d.pendiente ? pesos(d.pendiente) : '✅'}</b></div>
+        </div>`;
+      $('#rondas').innerHTML = [...d.rondas].reverse().map((r) => `
+        <div class="card mc-ronda ${r.pagado ? 'pagada' : ''}">
+          <div class="rd-cab"><b>Ronda ${r.n}</b><span class="hint">${hora(r.hora)} · #${r.numero}</span><b class="rd-tot">${pesos(r.total)}</b></div>
+          ${r.items.map((i) => `<div class="mc-it"><span>${i.icono} ${i.cantidad}× ${esc(i.nombre)}</span><span>${pesos(i.subtotal)}</span></div>`).join('')}
+          <div class="rd-est ${r.pagado ? 'rd-ok' : 'rd-pend'}">${r.pagado ? `✅ Pagada · ${MET[r.metodo] || ''}` : '⏳ Sin pagar'}</div>
+        </div>`).join('');
+      $('#pago').hidden = !(d.pendiente && d.qr);
+      if (d.pendiente && d.qr) $('#pago').innerHTML = `<h2>📲 ¿Quieres pagar por transferencia?</h2><div class="qr-box"><img src="${d.qr}" alt="QR para transferir"><div class="qr-monto">${pesos(d.pendiente)}</div>${d.qrTexto ? `<div class="qr-texto">${esc(d.qrTexto)}</div>` : ''}</div><p class="hint">Cuando transfieras, muéstrale el comprobante a quien te atiende.</p>`;
+    }
+    cargar();
+    setInterval(() => { if (!document.hidden) cargar(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  </script>
+</body>
+</html>

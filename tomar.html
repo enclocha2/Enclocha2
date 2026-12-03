@@ -33,6 +33,7 @@
         <h2>👤 ¿Para quién es el pedido?</h2>
         <input class="field" id="cliente" maxlength="60" placeholder="Nombre de la persona" autocomplete="off" />
         <div id="sugCuentas"></div>
+        <div class="hoy-cuentas" id="hoyCuentas"></div>
         <div class="cuenta-banner" id="bannerCuenta" hidden></div>
         <div class="venta-fecha" id="fechaBox" hidden>
           <label class="sin-stock" style="margin:0"><input type="checkbox" id="fechaChk"> 📅 Es una venta de otro día</label>
@@ -70,6 +71,7 @@
         <div class="card" id="pasoToppings">
           <h2><span class="n">3</span> Toppings incluidos <span class="hint">(sin costo)</span></h2>
           <div id="incluidos"></div>
+          <label class="aparte-chk" id="aparteBox"><input type="checkbox" id="aparteChk"> 🛍️ <b>Dulces aparte</b> <small>(en bolsa ziploc)</small></label>
         </div>
 
         <details class="card plegable" id="cardAdicionales">
@@ -133,13 +135,15 @@
   <div class="modal" id="modalPago">
     <div class="box">
       <h3>💰 ¿Cómo paga <span id="mpNombre"></span>?</h3>
-      <div class="total" style="margin:0"><span>Total</span><span id="mpTotal"></span></div>
-      <p class="hint" style="margin:0">Un toque y el pedido se envía.</p>
+      <div class="hint" id="mpRonda" style="margin:-6px 0 0"></div>
+      <div class="total" style="margin:0"><span id="mpTotalLbl">Total</span><span id="mpTotal"></span></div>
+      <label class="toda-cuenta" id="mpTodaBox" hidden><input type="checkbox" id="mpToda" checked> <span id="mpTodaTxt"></span></label>
+      <p class="hint" style="margin:0" id="mpAyuda">Un toque y el pedido se envía.</p>
       <div class="pago-rapido">
-        <button class="opt" data-op="efectivo"><b>💵 Efectivo</b><span>paga ya</span></button>
+        <button class="opt" data-op="efectivo"><b>💵 Efectivo</b><span id="mpSubEf">paga ya</span></button>
         <button class="opt" data-op="transferencia"><b>📲 Transferencia</b><span>muestra el QR</span></button>
         <button class="opt" data-op="mixto"><b>💵+📲 Las dos</b><span>parte y parte</span></button>
-        <button class="opt" data-op="despues"><b>⏳ Después</b><span>cuenta abierta</span></button>
+        <button class="opt" data-op="despues"><b>⏳ Después</b><span id="mpSubDes">queda en su cuenta</span></button>
       </div>
       <div id="mpMetodo" hidden><div id="mpQR"></div></div>
       <div class="error" id="mpError"></div>
@@ -154,6 +158,7 @@
       <h3 id="okTitulo">✅ Pedido enviado</h3>
       <div class="aviso-barra" id="okAviso"></div>
       <div id="okQR"></div>
+      <div class="g2" id="okAcc"></div>
       <button class="btn" id="okNuevo">Tomar otro pedido</button>
       <a class="btn ghost" href="/" style="text-align:center;text-decoration:none">Volver al menú</a>
     </div>
@@ -163,8 +168,8 @@
 
   <script type="module">
     import { conPrecioManual, esStiv, vaParaLlevar, GRUPOS, METODOS_PAGO, SECCIONES, pesos, armarItem, agruparCuentas, normalizar, consumoDe, faltantes, textoFaltantes, recetaDe, htmlIncluidos, ajustarIncluidos, cambiarIncluido, conteoIncluido, itemBase } from '/catalog.js';
-    import { pagoMixto, requerirSesion, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, puede } from '/sesion.js';
-    import { hoy, hoyCalendario, sumarDias, fechaCorta } from '/fechas.js';
+    import { pagoMixto, requerirSesion, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, puede, pedirEfectivo, pedirComprobante, mostrarQRCliente, transferenciaDe } from '/sesion.js';
+    import { hoy, hoyCalendario, sumarDias, fechaCorta, jornadaDe, jornadaActual } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     const yo = await requerirSesion('tomar');
@@ -231,14 +236,15 @@
     const nuevo = () => ({
       tipo: 'granizado', tamano: null, sabores: [],
       incluidos: Object.fromEntries(GRUPOS.map((g) => [g.id, null])),
-      adicionales: {}, cantidad: 1, nota: '',
+      adicionales: {}, cantidad: 1, nota: '', dulcesAparte: false,
     });
 
     let item = nuevo();
     let carrito = [];
     let tab = 'granizados';
     let pago = { ahora: null, metodo: null };
-    let abiertas = [];       // cuentas abiertas (sin pagar)
+    let abiertas = [];       // cuentas a las que se les puede agregar otra ronda: sin pagar, o de la jornada de hoy
+    const puedeCobrar = puede('cobrar');
     let modoCuenta = null;   // cuenta a la que se le está agregando
 
     const cliente = () => $('#cliente').value.trim();
@@ -269,8 +275,17 @@
     async function cargarCuentas() {
       try {
         if (!(await traerPedidos(estadoPed)) && abiertas.length) return;
-        abiertas = agruparCuentas(estadoPed.pedidos).filter((c) => c.abierta).sort((a, b) => b.desde - a.desde);
+        const H = jornadaActual();
+        abiertas = agruparCuentas(estadoPed.pedidos).filter((c) => !c.domicilio && c.rondas.length && (c.abierta || jornadaDe(c.ultimo) === H)).sort((a, b) => b.ultimo - a.ultimo);
       } catch {}
+      renderHoy();
+    }
+    // Chips con las cuentas de hoy: un toque y se agrega otra ronda
+    function renderHoy() {
+      const box = $('#hoyCuentas');
+      if (modoCuenta || cliente()) { box.innerHTML = ''; return; }
+      const l = abiertas.slice(0, 10);
+      box.innerHTML = l.length ? `<span class="hint">O agrégale una ronda a alguien de hoy:</span><div class="chips">${l.map((c) => `<button type="button" class="chip cta-chip ${c.pendiente ? 'debe' : ''}" data-usar-cuenta="${c.id}">👤 ${esc(c.cliente)} <small>R${c.rondas.length}${c.pendiente ? ' · debe ' + pesos(c.pendiente) : ' · ✅'}</small></button>`).join('')}</div>` : '';
     }
 
     function renderSugerencias() {
@@ -280,9 +295,10 @@
       const encontradas = q.length >= 2 ? abiertas.filter((c) => normalizar(c.cliente).includes(q)).slice(0, 4) : [];
       box.innerHTML = encontradas.map((c) => `
         <div class="sug">
-          <span>💳 <b>${esc(c.cliente)}</b> tiene cuenta abierta · ${c.abiertos.length} pedido${c.abiertos.length === 1 ? '' : 's'} · <b>${pesos(c.pendiente)}</b></span>
-          <button data-usar-cuenta="${c.id}">➕ Agregar a su cuenta</button>
+          <span>💳 <b>${esc(c.cliente)}</b> ya pidió hoy · ${c.rondas.length} ronda${c.rondas.length === 1 ? '' : 's'} · ${c.pendiente ? `debe <b>${pesos(c.pendiente)}</b>` : '✅ todo pagado'}</span>
+          <button data-usar-cuenta="${c.id}">➕ Ronda ${c.rondas.length + 1}</button>
         </div>`).join('');
+      renderHoy();
     }
 
     function usarCuenta(c) {
@@ -291,9 +307,10 @@
       $('#cliente').disabled = true;
       $('#bannerCuenta').hidden = false;
       $('#bannerCuenta').innerHTML = `
-        <div>➕ <b>Agregando a la cuenta de ${esc(c.cliente)}</b><br>
-        <span class="hint">Ya lleva ${c.abiertos.length} pedido${c.abiertos.length === 1 ? '' : 's'} sin pagar · ${pesos(c.pendiente)}. Lo nuevo se suma a esa cuenta.</span></div>
+        <div>➕ <b>Ronda ${c.rondas.length + 1} de ${esc(c.cliente)}</b><br>
+        <span class="hint">Lleva ${c.rondas.length} ronda${c.rondas.length === 1 ? '' : 's'} · ${pesos(c.total)}${c.pendiente ? ` · debe <b>${pesos(c.pendiente)}</b>` : ' · todo pagado'}. Lo nuevo queda como otra ronda de su cuenta.</span></div>
         <button id="salirCuenta">Cancelar</button>`;
+      $('#fechaChk').checked = false; $('#fechaBox').classList.add('oculto-cuenta');
       $('#salirCuenta').onclick = () => salirCuenta(true);
       renderSugerencias(); render();
     }
@@ -303,6 +320,7 @@
       $('#cliente').disabled = false;
       if (limpiarNombre) $('#cliente').value = '';
       $('#bannerCuenta').hidden = true;
+      $('#fechaBox').classList.remove('oculto-cuenta');
       history.replaceState(null, '', '/tomar');
       renderSugerencias(); render();
     }
@@ -357,6 +375,11 @@
         : `<div class="grupo"><span class="lbl">🍺 Incluye 1 ${esc(pInc.nombre)}</span></div>`;
       $('#incluidos').innerHTML = (rc.dulces > 1 ? `<p class="hint" style="margin:0 0 8px">Esta presentación lleva <b>${rc.dulces} de cada dulce</b> (${rc.dulces * 4} en total). Repártelos como quiera el cliente.</p>` : '')
         + lineaProd + htmlIncluidos({ item, toppings, dulces: rc.dulces, agotado: (id) => agotado('topping', id), esc });
+
+      // dulces aparte: solo si lleva algún dulce
+      const llevaDulces = Object.values(item.incluidos).some((v) => Object.keys(conteoIncluido(v)).length) || Object.keys(item.adicionales).length > 0;
+      $('#aparteBox').hidden = !llevaDulces;
+      $('#aparteChk').checked = !!item.dulcesAparte && llevaDulces;
 
       $('#adicionales').innerHTML = toppings.map((t) => {
         const n = item.adicionales[t.id] || 0;
@@ -485,6 +508,7 @@
             ${a.sabores.map((s) => esc(s.nombre)).join(' + ')}<br>
             ${a.incluidos.length || a.producto ? 'Incluye: ' + [...a.incluidos.map((t) => (t.cantidad > 1 ? `${t.cantidad}× ` : '') + esc(t.nombre)), ...(a.producto ? ['🍺 ' + esc(a.producto.nombre)] : [])].join(', ') + '<br>' : 'Sin toppings<br>'}
             ${a.adicionales.length ? '<b>Adicionales:</b> ' + a.adicionales.map((x) => `${x.cantidad}× ${esc(x.nombre)}`).join(', ') + '<br>' : ''}
+            ${a.dulcesAparte ? '🛍️ Dulces aparte<br>' : ''}
             ${a.nota ? '📝 ' + esc(a.nota) : ''}${btnDesc(i, a)}
           </div><button class="x" data-del="${i}" title="Quitar">✕</button></div>`;
       }).join('') : '<div class="empty">Aún no hay productos</div>';
@@ -492,8 +516,8 @@
       $('#total').textContent = pesos(totalCarrito());
       $('#enviar').disabled = !carrito.length;
       $('#vaciar').hidden = !carrito.length;
-      $('#enviar').textContent = !carrito.length ? (modoCuenta ? 'Agregar a la cuenta' : 'Enviar pedido')
-        : modoCuenta ? `➕ Agregar a la cuenta de ${modoCuenta.cliente} (${unidades()})`
+      $('#enviar').textContent = !carrito.length ? (modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1}` : 'Enviar pedido')
+        : modoCuenta ? `➕ Enviar ronda ${modoCuenta.rondas.length + 1} de ${modoCuenta.cliente} (${unidades()})`
         : !cliente() ? 'Escribe el nombre arriba' : `Enviar pedido (${unidades()})`;
 
       const u = unidades();
@@ -504,7 +528,7 @@
       $('#bbAgregar').hidden = !agregarVisible;
       $('#bbAgregar').textContent = a ? `+ Agregar ${pesos(a.subtotal)}` : '+ Agregar';
       $('#bbEnviar').hidden = !u;
-      $('#bbEnviar').textContent = modoCuenta ? 'A la cuenta ➜' : 'Enviar ➜';
+      $('#bbEnviar').textContent = modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1} ➜` : 'Enviar ➜';
       $('#bbEnviar').classList.toggle('sec', agregarVisible);
       $('#bbCant').textContent = u ? `🧾 ${u} producto${u === 1 ? '' : 's'}${cliente() ? ' · ' + cliente() : ''}` : '🍧 Listo para agregar';
       $('#bbTotal').textContent = u ? pesos(totalCarrito()) : a ? `${a.tamanoNombre} · ${a.sabores.map((x) => x.nombre).join(' + ')}` : '';
@@ -579,7 +603,13 @@
     });
 
     $('#nota').addEventListener('input', (e) => { item.nota = e.target.value; });
+    $('#aparteChk').addEventListener('change', (e) => { item.dulcesAparte = e.target.checked; render(); });
     $('#cliente').addEventListener('input', () => { renderSugerencias(); renderCarrito(); if (tab === 'granizados') renderGranizado(); });
+    $('#hoyCuentas').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-usar-cuenta]');
+      const c = b && abiertas.find((x) => x.id === b.dataset.usarCuenta);
+      if (c) usarCuenta(c);
+    });
     $('#sugCuentas').addEventListener('click', (e) => {
       const b = e.target.closest('[data-usar-cuenta]');
       const c = b && abiertas.find((x) => x.id === b.dataset.usarCuenta);
@@ -603,6 +633,11 @@
     });
 
     // ---------- Envío + pago ----------
+    // Quien puede cobrar deja la ronda PAGADA al enviarla (efectivo con vueltas, transferencia o las dos).
+    // "Después" la deja pendiente en la cuenta de la persona (se cobra luego en Cuentas).
+    const pendienteAntes = () => (modoCuenta ? modoCuenta.pendiente : 0);
+    const todaLaCuenta = () => !!modoCuenta && pendienteAntes() > 0 && $('#mpToda').checked;
+    const totalCobro = () => totalCarrito() + (todaLaCuenta() ? pendienteAntes() : 0);
     $('#enviar').addEventListener('click', () => {
       if (!cliente()) {
         toast('Escribe el nombre de la persona del pedido', true);
@@ -610,24 +645,36 @@
         $('#cliente').focus();
         return;
       }
-      if (modoCuenta && !otroDia()) return enviarACuenta();
+      if (otroDia() && modoCuenta) return toast('Una venta de otro día no se agrega a una cuenta', true);
       if (otroDia() && !$('#fechaVenta').value) return toast('Escoge la fecha de la venta', true);
       pago = { ahora: null, metodo: null };
       $('#modalPago [data-op="despues"]').hidden = !!otroDia();
       $('#mpNombre').textContent = cliente();
-      $('#mpTotal').textContent = pesos(totalCarrito());
+      $('#mpRonda').textContent = modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1} · ya lleva ${pesos(modoCuenta.total)}` : '';
+      $('#mpTodaBox').hidden = !(modoCuenta && pendienteAntes() > 0 && puedeCobrar && !otroDia());
+      $('#mpToda').checked = true;
+      $('#mpTodaTxt').innerHTML = modoCuenta ? `Cobrar también lo que debe de antes (<b>${pesos(pendienteAntes())}</b>)` : '';
+      $('#mpAyuda').textContent = otroDia() ? 'La venta queda pagada y entregada en esa fecha.' : puedeCobrar ? 'Si paga ya, la ronda queda cobrada al enviarla.' : 'Un toque y el pedido se envía. Se cobra en la barra.';
+      $('#mpSubEf').textContent = puedeCobrar ? 'con cuánto paga' : 'paga en la barra';
       $('#mpError').textContent = '';
+      pintarTotalPago();
       renderPago();
       $('#toast').className = 'toast';
       $('#modalPago').classList.add('show');
     });
+    function pintarTotalPago() {
+      $('#mpTotalLbl').textContent = todaLaCuenta() ? 'Total a cobrar (ronda + lo de antes)' : modoCuenta ? 'Esta ronda' : 'Total';
+      $('#mpTotal').textContent = pesos(totalCobro());
+    }
+    $('#mpToda').addEventListener('change', () => { pintarTotalPago(); renderPago(); });
 
     function renderPago() {
       const op = pago.ahora === false ? 'despues' : pago.metodo;
       document.querySelectorAll('#modalPago [data-op]').forEach((b) => b.classList.toggle('on', b.dataset.op === op));
       $('#mpMetodo').hidden = pago.metodo !== 'transferencia';
       $('#mpConfirmar').hidden = pago.metodo !== 'transferencia';
-      if (pago.metodo === 'transferencia') leerQR().then((a) => { if (pago.metodo === 'transferencia') $('#mpQR').innerHTML = htmlQR(a, pesos(totalCarrito())); });
+      $('#mpConfirmar').textContent = puedeCobrar && !otroDia() ? '✅ Ya transfirió · enviar y cobrar' : 'Ya mostré el QR · enviar pedido';
+      if (pago.metodo === 'transferencia') leerQR().then((a) => { if (pago.metodo === 'transferencia') $('#mpQR').innerHTML = htmlQR(a, pesos(puedeCobrar ? totalCobro() : totalCarrito())); });
       else $('#mpQR').innerHTML = '';
       $('#mpConfirmar').disabled = pago.ahora === null || (pago.ahora && !pago.metodo);
     }
@@ -637,13 +684,23 @@
       if (!b) return;
       if (!b.dataset.op || $('#mpConfirmar').dataset.enviando) return;
       const op = b.dataset.op;
+      const cobrar = puedeCobrar && !otroDia();
+      const extra = cobrar ? { cobrar: true, ...(todaLaCuenta() ? { todaLaCuenta: true } : {}) } : {};
       if (op === 'mixto') {
-        const partes = await pagoMixto({ total: totalCarrito(), nombre: cliente() });
+        const partes = await pagoMixto({ total: cobrar ? totalCobro() : totalCarrito(), nombre: cliente() });
         if (!partes) return;
-        pago = { ahora: true, metodo: 'mixto', efectivo: partes[0].valor };
+        pago = { ahora: true, metodo: 'mixto', efectivo: partes[0].valor, ...extra, ...(cobrar ? { partes } : {}) };
         renderPago(); return $('#mpConfirmar').click();
       }
-      pago = op === 'despues' ? { ahora: false, metodo: null } : { ahora: true, metodo: op };
+      if (op === 'efectivo' && cobrar) {
+        $('#modalPago').classList.remove('show');
+        const r = await pedirEfectivo({ total: totalCobro(), nombre: cliente(), boton: 'Enviar y cobrar' });
+        $('#modalPago').classList.add('show');
+        if (!r) return;
+        pago = { ahora: true, metodo: 'efectivo', ...extra, ...(r.pagaCon ? { pagaCon: r.pagaCon } : {}) };
+        renderPago(); return $('#mpConfirmar').click();
+      }
+      pago = op === 'despues' ? { ahora: false, metodo: null } : { ahora: true, metodo: op, ...(op === 'transferencia' ? extra : {}) };
       renderPago();
       // efectivo o después: se envía de una; transferencia: primero se muestra el QR (en ventas de otro día no hace falta)
       if (op !== 'transferencia' || otroDia()) $('#mpConfirmar').click();
@@ -655,62 +712,70 @@
       if (btn.dataset.enviando) return;
       btn.dataset.enviando = '1'; btn.disabled = true; btn.textContent = 'Enviando...';
       $('#mpError').innerHTML = '<span class="hint">⏳ Enviando pedido...</span>';
+      const cuentaAntes = modoCuenta;
       try {
-        const { pedido } = await api('/api/pedidos', {
+        const r = await api('/api/pedidos', {
           method: 'POST',
-          body: JSON.stringify({ cliente: cliente(), items: carrito, pago, llevar, ...(otroDia() ? { fecha: $('#fechaVenta').value, hora: $('#horaVenta').value } : {}) }),
+          body: JSON.stringify({ cliente: cliente(), items: carrito, pago, llevar,
+            ...(modoCuenta ? { cuenta: modoCuenta.rondas.at(-1).pedido.id } : {}),
+            ...(otroDia() ? { fecha: $('#fechaVenta').value, hora: $('#horaVenta').value } : {}) }),
         });
+        const { pedido } = r;
         $('#modalPago').classList.remove('show');
         if (pedido.otroDia) { toast(`✅ Venta #${pedido.numero} registrada el ${fechaCorta($('#fechaVenta').value)} · ${pesos(pedido.total)} (pagada y entregada)`); }
-        else mostrarOk(pedido);
+        else mostrarOk(pedido, r, cuentaAntes);
         carrito = []; item = nuevo(); tab = 'granizados'; ponerLlevar(false);
-        $('#cliente').value = ''; $('#nota').value = '';
-        await cargarInv(); render(); renderSugerencias(); cargarCuentas();
+        $('#nota').value = '';
+        if (modoCuenta) salirCuenta(true); else $('#cliente').value = '';
+        await cargarInv(); render(); renderSugerencias(); estadoPed.rev = null; cargarCuentas();
+        // transferencia: la foto del comprobante (se puede dejar para después)
+        const tr = r.cobro ? transferenciaDe(pago.metodo === 'mixto' ? null : pago.metodo, pago.partes, r.cobro.total) : 0;
+        if (tr) pedirComprobante({ ids: r.cobro.ids, monto: tr, nombre: pedido.cliente });
       } catch (err) {
         $('#mpError').textContent = err.message;
         btn.disabled = false;
       } finally {
         delete btn.dataset.enviando;
-        btn.textContent = 'Ya mostré el QR · enviar pedido';
+        renderPago();
       }
     });
 
-    async function enviarACuenta() {
-      const btn = $('#enviar');
-      btn.disabled = true; btn.textContent = 'Agregando...';
-      try {
-        const ultimo = modoCuenta.abiertos[modoCuenta.abiertos.length - 1];
-        const r = await api('/api/pedidos', { method: 'POST', body: JSON.stringify({ cuenta: ultimo.id, items: carrito, llevar }) });
-        $('#okTitulo').textContent = `✅ Pedido #${r.pedido.numero} agregado a la cuenta`;
-        $('#okAviso').innerHTML = `Se sumó <b>${pesos(r.pedido.total)}</b> a la cuenta de
-          <span class="nom">${esc(r.pedido.cliente)}</span>
-          <span class="monto">Total por pagar: ${pesos(r.cuentaPendiente)}</span><br>
-          (${r.cuentaPedidos} pedidos). Paga en la barra con ese nombre.`;
-        $('#okQR').innerHTML = '';
-        $('#modalOk').classList.add('show');
-        carrito = []; item = nuevo(); tab = 'granizados'; $('#nota').value = ''; ponerLlevar(false);
-        await cargarInv(); salirCuenta(true);
-        cargarCuentas();
-      } catch (err) {
-        toast(err.message, true);
-        btn.disabled = false;
-        renderCarrito();
+    let ultimoOk = null;
+    function mostrarOk(p, r, cuentaAntes) {
+      ultimoOk = { cuenta: p.cuenta, cliente: p.cliente };
+      const ronda = p.ronda || 1;
+      const quien = `<span class="nom">${esc(p.cliente)}</span>`;
+      const cuentaTxt = r.rondas > 1 ? `<br><span class="hint">Lleva ${r.rondas} rondas · ${pesos(r.cuentaTotal)} en total${r.cuentaPendiente ? ` · debe ${pesos(r.cuentaPendiente)}` : ' · todo pagado ✅'}</span>` : '';
+      $('#okTitulo').textContent = ronda > 1 ? `✅ Ronda ${ronda} enviada · #${p.numero}` : `✅ Pedido #${p.numero} enviado`;
+      if (r.cobro) {
+        const m = METODOS_PAGO.find((x) => x.id === pago.metodo);
+        $('#okAviso').innerHTML = `💰 Cobrado ${quien}<span class="monto">${pesos(r.cobro.total)} · ${m ? m.icono + ' ' + m.nombre : '💵+📲'}</span>
+          ${r.cobro.vueltas ? `<div class="vueltas-grande">Pagó con ${pesos(r.cobro.efectivo + r.cobro.vueltas)}<br>↩️ Devolver <b>${pesos(r.cobro.vueltas)}</b></div>` : ''}${cuentaTxt}`;
+      } else if (r.errorCobro) {
+        $('#okAviso').innerHTML = `El pedido quedó, pero <b>no se pudo cobrar</b>: ${esc(r.errorCobro)}<br>Cóbralo en Cuentas. ${quien}`;
+      } else if (p.pago.ahora) {
+        const m = METODOS_PAGO.find((x) => x.id === p.pago.metodo);
+        $('#okAviso').innerHTML = `📢 Dile que se acerque a la barra a pagar con el nombre: ${quien}
+           <span class="monto">${pesos(p.total)} · ${m ? m.icono + ' ' + m.nombre : '💵+📲'}</span>${cuentaTxt}`;
+      } else {
+        $('#okAviso').innerHTML = `${ronda > 1 ? `La ronda ${ronda}` : 'El pedido'} de ${quien}
+           <span class="monto">${pesos(p.total)}</span>quedó pendiente en su cuenta${r.cuentaPendiente ? ` (debe <b>${pesos(r.cuentaPendiente)}</b>)` : ''}. Se cobra en Cuentas.${cuentaTxt}`;
       }
-    }
-
-    function mostrarOk(p) {
-      const m = METODOS_PAGO.find((x) => x.id === p.pago.metodo);
-      $('#okTitulo').textContent = `✅ Pedido #${p.numero} enviado`;
-      $('#okAviso').innerHTML = p.pago.ahora
-        ? `📢 Dile que se acerque a la barra a pagar con el nombre:
-           <span class="nom">${esc(p.cliente)}</span>
-           <span class="monto">${pesos(p.total)} · ${m.icono} ${m.nombre}</span>`
-        : `El pedido de <span class="nom">${esc(p.cliente)}</span>
-           <span class="monto">${pesos(p.total)}</span><br>quedó con pago pendiente. Cobra en la barra con ese nombre.`;
       $('#okQR').innerHTML = '';
-      if (p.pago.ahora && p.pago.metodo === 'transferencia') leerQR().then((a) => { $('#okQR').innerHTML = htmlQR(a, pesos(p.total)); });
+      if (!r.cobro && p.pago.ahora && p.pago.metodo === 'transferencia') leerQR().then((a) => { $('#okQR').innerHTML = htmlQR(a, pesos(p.total)); });
+      $('#okAcc').innerHTML = `<button type="button" class="btn ghost" data-ok="qr">📱 QR de su cuenta</button><button type="button" class="btn ghost" data-ok="otra">➕ Otra ronda</button>`;
       $('#modalOk').classList.add('show');
     }
+    $('#okAcc').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-ok]'); if (!b || !ultimoOk) return;
+      if (b.dataset.ok === 'qr') return mostrarQRCliente(ultimoOk.cuenta, ultimoOk.cliente);
+      if (b.dataset.ok === 'otra') {
+        $('#modalOk').classList.remove('show');
+        estadoPed.rev = null; await cargarCuentas();
+        const c = abiertas.find((x) => x.id === ultimoOk.cuenta);
+        if (c) { usarCuenta(c); window.scrollTo({ top: 0 }); }
+      }
+    });
     $('#okNuevo').addEventListener('click', () => {
       $('#modalOk').classList.remove('show');
       window.scrollTo({ top: 0 });

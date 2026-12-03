@@ -284,6 +284,8 @@ export function armarItem(raw, cfg) {
     tipo: 'granizado', tamano: tam.id, tamanoNombre: tam.nombre,
     sabores: sabores.map((s) => ({ id: s.id, nombre: s.nombre })),
     incluidos, adicionales, precioUnit, cantidad, nota, subtotal: precioUnit * cantidad,
+    // dulces aparte: van en una bolsa ziploc (se descuenta del inventario con la regla "aparte")
+    ...(raw.dulcesAparte && (incluidos.length || adicionales.length) ? { dulcesAparte: true } : {}),
     receta: { vaso: receta.vaso, vasos: receta.vasos, pitillos: receta.pitillos, litros: receta.litros || 0 }, ...(producto ? { producto } : {}),
   };
 }
@@ -293,7 +295,7 @@ export function vistaItem(it) {
   if (it.tipo === 'producto') return { ...it, esGranizado: false };
   if (it.tipo === 'granizado') {
     return {
-      esGranizado: true, cantidad: it.cantidad, nota: it.nota, subtotal: it.subtotal, descuento: it.descuento || 0,
+      esGranizado: true, cantidad: it.cantidad, nota: it.nota, subtotal: it.subtotal, descuento: it.descuento || 0, aparte: !!it.dulcesAparte,
       tam: it.tamanoNombre, sabores: it.sabores.map((s) => s.nombre),
       incluidos: [...it.incluidos.map((t) => (t.cantidad > 1 ? `${t.cantidad}× ${t.nombre}` : t.nombre)), ...(it.producto ? [`🍺 ${it.producto.nombre}`] : [])],
       adicionales: it.adicionales.map((a) => `${a.cantidad}× ${a.nombre}`),
@@ -328,9 +330,21 @@ export function agruparCuentas(pedidos) {
   for (const c of m.values()) {
     c.abiertos = c.pedidos.filter((p) => p.estado !== 'cancelado' && !p.pago?.pagado);
     c.abierta = c.abiertos.length > 0;
+    c.pagado = c.total - c.pendiente;
+    c.rondas = rondasDe(c);
+    c.ultimo = c.pedidos.reduce((t, p) => Math.max(t, p.creado), 0);
+    c.domicilio = c.pedidos.some((p) => p.tipo === 'domicilio');
   }
   return [...m.values()];
 }
+// Rondas de una cuenta: cada vez que la persona vuelve y pide algo más (en orden; sin cancelados)
+export function rondasDe(c) {
+  return c.pedidos.filter((p) => p.estado !== 'cancelado').sort((a, b) => a.creado - b.creado).map((p, i) => ({ n: i + 1, pedido: p }));
+}
+// "1 ronda" / "3 rondas"
+export const txtRondas = (n) => `${n} ronda${n === 1 ? '' : 's'}`;
+// Vueltas: con cuánto paga → cuánto hay que devolver
+export const vueltasDe = (total, pagaCon) => (pagaCon > total ? pagaCon - total : 0);
 
 // ---------- Compras de insumos ----------
 export const CATEGORIAS_COMPRA = [
@@ -359,6 +373,15 @@ export function asegurarMezclador(items, cfg) {
   const faltan = cfg.productos.filter((p) => llevaMezclador(p) && !(mez.reglas || []).some((r) => r.tipo === 'vendido' && r.id === p.id));
   if (!faltan.length) return null;
   return items.map((i) => (i.id === mez.id ? { ...i, reglas: [...(i.reglas || []), ...faltan.map((p) => ({ tipo: 'vendido', id: p.id, cantidad: 1 }))] } : i));
+}
+// Bolsas ziploc: se gastan cuando los dulces van aparte (una por granizado). Se crea sola si no existe.
+export function asegurarZiploc(items) {
+  if (items.some((i) => i.reglas?.some((r) => r.tipo === 'aparte'))) return null;
+  const ya = items.find((i) => /ziploc|ziplock/.test(normalizar(i.nombre)));
+  if (ya) return items.map((i) => (i === ya ? { ...i, reglas: [...(i.reglas || []), { tipo: 'aparte', id: null, cantidad: 1 }] } : i));
+  let id = 'bolsas-ziploc'; while (items.some((i) => i.id === id)) id += '-2';
+  return [...items, { id, nombre: 'Bolsas ziploc', categoria: 'desechables', unidad: 'und', minimo: 20, activo: true,
+    empaques: [{ nombre: 'paquete', unidades: 50 }], reglas: [{ tipo: 'aparte', id: null, cantidad: 1 }] }];
 }
 // Descuento: el valor que se escriba es lo que se cobra en TOTAL por ese producto (todas sus unidades), solo en ese pedido
 export function conPrecioManual(a, d) {
@@ -447,6 +470,8 @@ export function consumoDe(items, inventario, ctx = {}) {
         const rc = it.receta; // pedidos viejos no tienen receta: 1 vaso del tamaño y 1 pitillo
         if (r.tipo === 'producto' && it.producto?.inv === r.id) sumar(inv.id, q * k); // Coronita de la pecera, Corona de la nevera
         if (r.tipo === 'granizado') sumar(inv.id, q * k * (rc ? rc.pitillos : 1));
+        // bolsa ziploc: una por cada granizado que lleva los dulces aparte
+        if (r.tipo === 'aparte' && it.dulcesAparte) sumar(inv.id, q * k);
         if (r.tipo === 'tamano') {
           const n = (it.tamano === r.id && rc?.vaso !== it.tamano ? 1 : 0) + (rc && rc.vaso === r.id ? rc.vasos : 0);
           if (n) sumar(inv.id, q * k * n);

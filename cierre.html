@@ -44,13 +44,21 @@
 
     <!-- 2. Efectivo -->
     <section class="card">
-      <h2><span class="n">2</span> Cuenta el efectivo</h2>
+      <h2><span class="n">2</span> ¿Cuánto efectivo hay en la caja?</h2>
       <div class="row base-row">
         <label for="base">💼 Base con la que abrió la caja (sencillo)</label>
         <div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" id="base" inputmode="numeric"></div>
       </div>
-      <div class="denoms" id="denoms"></div>
-      <div class="total-contado"><span>Total contado en caja</span><b id="contado">$0</b></div>
+      <div class="row base-row efectivo-real">
+        <label for="efReal">💵 <b>Efectivo que hay realmente en la caja</b><br><small class="hint" id="efRealAyuda">Escríbelo, o cuenta los billetes abajo y se llena solo.</small></label>
+        <div class="precio grande"><span>$</span><input class="field" type="number" min="0" step="50" id="efReal" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <details class="plegable conteo-billetes" id="ayudaConteo">
+        <summary>🧮 Contar billetes y monedas <span class="hint">(opcional)</span></summary>
+        <div class="denoms" id="denoms"></div>
+        <div class="total-contado"><span>Total de los billetes y monedas</span><b id="contadoBilletes">$0</b></div>
+      </details>
+      <div class="total-contado"><span>Efectivo real en caja</span><b id="contado">$0</b></div>
     </section>
 
     <!-- 3. Gastos -->
@@ -117,7 +125,7 @@
     let jornada = new URLSearchParams(location.search).get('jornada') || hoy();
     let sis = null, cierre = null;
     let f = vacio();
-    function vacio() { return { base: 0, conteo: {}, gastos: [], transf: 0, baseSig: 0, notas: '' }; }
+    function vacio() { return { base: 0, conteo: {}, efReal: null, gastos: [], transf: 0, baseSig: 0, notas: '' }; }
 
     // ---------- Borrador local (por si se cierra la pestaña mientras cuentan) ----------
     const claveBorrador = () => `cierre-borrador-${jornada}`;
@@ -136,7 +144,7 @@
         sis = r.sistema; cierre = r.cierre;
         const borrador = leerBorrador();
         if (borrador) f = borrador;
-        else if (cierre) f = { base: cierre.base, conteo: { ...cierre.conteo }, gastos: cierre.gastos.map((g) => ({ ...g })), transf: cierre.transferenciasVerificadas, baseSig: cierre.baseSiguiente, notas: cierre.notas };
+        else if (cierre) f = { base: cierre.base, conteo: { ...cierre.conteo }, efReal: cierre.efectivoReal ?? null, gastos: cierre.gastos.map((g) => ({ ...g })), transf: cierre.transferenciasVerificadas, baseSig: cierre.baseSiguiente, notas: cierre.notas };
         else f = { ...vacio(), base: r.baseSugerida ?? 0, baseSig: r.baseSugerida ?? 0, transf: 0 };
 
         $('#estado').innerHTML = cierre
@@ -191,7 +199,9 @@
         : '<p class="hint">No hay otros gastos registrados.</p>');
     }
 
-    const contado = () => DENOMS.reduce((t, d) => t + d * (f.conteo[d] || 0), 0);
+    const sumaBilletes = () => DENOMS.reduce((t, d) => t + d * (f.conteo[d] || 0), 0);
+    // lo que hay realmente: lo escrito a mano o, si no se escribió, la suma del conteo de billetes
+    const contado = () => (f.efReal != null ? f.efReal : sumaBilletes());
     const totalGastos = () => f.gastos.reduce((t, g) => t + g.valor, 0);
 
     function signo(dif) {
@@ -204,6 +214,12 @@
       const esperado = f.base + sis.efectivo - g - cc;
       const dif = c - esperado, difT = f.transf - sis.transferencia;
       $('#contado').textContent = pesos(c);
+      const sb = sumaBilletes();
+      $('#contadoBilletes').textContent = pesos(sb);
+      if (document.activeElement !== $('#efReal')) $('#efReal').value = f.efReal != null ? f.efReal : sb || '';
+      $('#efRealAyuda').innerHTML = f.efReal != null
+        ? (sb && sb !== f.efReal ? `✍️ Escrito a mano · el conteo de billetes da ${pesos(sb)} <button type="button" class="link-btn" id="usarConteo">usar el conteo</button>` : '✍️ Escrito a mano')
+        : sb ? '🧮 Según el conteo de billetes y monedas' : 'Escríbelo, o cuenta los billetes abajo y se llena solo.';
       $('#cuadre').innerHTML = `
         <div class="cuadre-grid">
           <div class="cuadre-box">
@@ -214,7 +230,7 @@
               ${cc ? `<tr><td>− Compras y ahorro (del cajón)</td><td class="num">${pesos(cc)}</td></tr>` : ''}
               <tr><td>− Otros gastos de caja</td><td class="num">${pesos(g)}</td></tr>
               <tr class="t"><td>= Debería haber</td><td class="num">${pesos(esperado)}</td></tr>
-              <tr class="t"><td>Contado</td><td class="num">${pesos(c)}</td></tr>
+              <tr class="t"><td>Hay realmente en la caja</td><td class="num">${pesos(c)}</td></tr>
             </tbody></table>
             ${signo(dif)}
           </div>
@@ -235,6 +251,8 @@
       $('#transf').value = f.transf || '';
       $('#baseSig').value = f.baseSig || '';
       $('#notas').value = f.notas || '';
+      $('#efReal').value = f.efReal != null ? f.efReal : sumaBilletes() || '';
+      if (Object.keys(f.conteo).length) $('#ayudaConteo').open = true;
     }
 
     function pintarTodo() { pintarSistema(); pintarDenoms(); pintarGastos(); pintarCampos(); pintarCuadre(); }
@@ -265,8 +283,10 @@
         const d = b.dataset.den;
         f.conteo[d] = Math.max(0, (f.conteo[d] || 0) + Number(b.dataset.d));
         if (!f.conteo[d]) delete f.conteo[d];
+        f.efReal = null; // al contar billetes, el efectivo real sigue al conteo
         pintarDenoms(); cambio(); return;
       }
+      if (b?.id === 'usarConteo') { f.efReal = null; pintarCampos(); cambio(); return; }
       if (b?.dataset.delg !== undefined) { f.gastos.splice(Number(b.dataset.delg), 1); pintarGastos(); cambio(); return; }
       const tr = e.target.closest('tr.clic');
       if (tr) { jornada = tr.dataset.j; window.scrollTo({ top: 0, behavior: 'smooth' }); cargar(); }
@@ -275,12 +295,14 @@
       const el = e.target, v = Math.max(0, Math.round(Number(el.value) || 0));
       if (el.classList.contains('d-inp')) {
         if (v) f.conteo[el.dataset.den] = v; else delete f.conteo[el.dataset.den];
+        f.efReal = null;
         const den = el.closest('.denom');
         den.classList.toggle('has', !!v);
         den.querySelector('.d-sub').textContent = v ? pesos(v * el.dataset.den) : '';
         return cambio();
       }
       if (el.id === 'base') { f.base = v; return cambio(); }
+      if (el.id === 'efReal') { f.efReal = el.value === '' ? null : v; return cambio(); }
       if (el.id === 'transf') { f.transf = v; return cambio(); }
       if (el.id === 'baseSig') { f.baseSig = v; return cambio(); }
       if (el.id === 'notas') { f.notas = el.value; return guardarBorrador(); }
@@ -301,12 +323,12 @@
 
     $('#guardar').addEventListener('click', async () => {
       const c = contado();
-      if (!c && !confirm('No has contado efectivo (total $0). ¿Guardar el cierre así?')) return;
+      if (!c && !confirm('No has escrito cuánto efectivo hay (total $0). ¿Guardar el cierre así?')) return;
       if (cierre && !confirm(`Esta jornada ya fue cerrada por ${cierre.cerradoPor}. ¿Reemplazar el cierre?`)) return;
       const btn = $('#guardar'); btn.disabled = true; btn.textContent = 'Guardando...';
       try {
         await api('/api/cierre', { method: 'PUT', body: JSON.stringify({
-          jornada, base: f.base, conteo: f.conteo, gastos: f.gastos,
+          jornada, base: f.base, conteo: f.conteo, efectivoReal: f.efReal, gastos: f.gastos,
           transferenciasVerificadas: f.transf, baseSiguiente: f.baseSig, notas: f.notas,
         }) });
         borrarBorrador();

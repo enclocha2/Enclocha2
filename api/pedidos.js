@@ -1,14 +1,45 @@
 import { randomUUID } from 'node:crypto';
 import { conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe } from './_lib/store.js';
-import { sesion } from './_lib/auth.js';
+import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, sedeActual, SEDE_PRINCIPAL } from './_lib/store.js';
+import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
-import { hoyCalendario } from '../fechas.js';
+import { hoyCalendario, jornadaDe, jornadaActual } from '../fechas.js';
 
 class ErrorUsuario extends Error {}
 const leer = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {});
 const metodoValido = (m) => METODOS_PAGO.some((x) => x.id === m);
 const partesOk = (partes, total) => { try { return validarPartes(partes, total); } catch (e) { throw new ErrorUsuario(e.message); } };
+
+// Cobra una lista de pedidos (una ronda, o todo lo pendiente de una cuenta) de una sola vez.
+// pago = { metodo } o { partes } (pago dividido / mixto) y, si hay efectivo, pagaCon (con cuánto paga → vueltas).
+async function cobrarLista(abiertos, { metodo, partes, pagaCon }, usuario) {
+  const t = Date.now();
+  const total = abiertos.reduce((s, p) => s + p.total, 0);
+  const pts = partes ? partesOk(partes, total) : null;
+  if (!pts && !metodoValido(metodo)) throw new ErrorUsuario('Escoge efectivo o transferencia');
+  const reparto = pts ? repartirPago(pts, abiertos) : null;
+  const efectivo = pts ? pts.filter((x) => x.metodo === 'efectivo').reduce((s, x) => s + x.valor, 0) : metodo === 'efectivo' ? total : 0;
+  const pc = Math.round(Number(pagaCon) || 0);
+  if (pc && efectivo && pc < efectivo) throw new ErrorUsuario(`Paga con ${pc.toLocaleString('es-CO')} y el efectivo a cobrar es ${efectivo.toLocaleString('es-CO')}`);
+  const conVueltas = pc && efectivo ? pc : 0;
+  for (const [i, p] of abiertos.entries()) {
+    p.pago ||= { ahora: false, metodo: null, pagado: false };
+    const m = reparto ? reparto[i].metodo : metodo;
+    Object.assign(p.pago, { pagado: true, metodo: m, cobradoPor: usuario, pagadoEn: t });
+    if (m === 'mixto') p.pago.efectivo = reparto[i].efectivo; else delete p.pago.efectivo;
+    if (pts && i === 0) p.pago.partes = pts; else delete p.pago.partes; // el detalle de quién pagó qué queda en el primer pedido
+    // con cuánto pagó y las vueltas: en el primer pedido del cobro (así no se repite)
+    if (conVueltas && i === 0) Object.assign(p.pago, { pagaCon: conVueltas, vueltas: conVueltas - efectivo, cobroTotal: total });
+    else { delete p.pago.pagaCon; delete p.pago.vueltas; delete p.pago.cobroTotal; }
+    (p.historial ||= []).push({ accion: 'pagado', usuario, en: t, metodo: m, ...(pts && i === 0 ? { partes: pts } : {}), ...(conVueltas && i === 0 ? { pagaCon: conVueltas } : {}) });
+    p.actualizado = t;
+    await registrarVenta(p);
+    await guardar(p);
+  }
+  return { pagados: abiertos.length, total, efectivo, vueltas: conVueltas ? conVueltas - efectivo : 0, ids: abiertos.map((p) => p.id) };
+}
+// ¿Se le puede agregar otra ronda a esta cuenta? Si tiene algo sin pagar, o si es de la jornada de hoy (aunque ya haya pagado)
+const cuentaViva = (c) => c && (c.abierta || jornadaDe(c.ultimo) === jornadaActual());
 
 async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -21,6 +52,14 @@ async function handler(req, res) {
   try {
     // ---------- Comprobantes de transferencia ----------
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    // Link del QR para que el cliente vea su cuenta (rondas, lo que lleva y lo que debe)
+    if (q.r === 'qrcuenta' && req.method === 'GET') {
+      const id = String(q.id || '').slice(0, 60);
+      if (!id) throw new ErrorUsuario('Falta la cuenta');
+      const sd = sedeActual();
+      return res.status(200).json({ ruta: `/micuenta?c=${encodeURIComponent(id)}&t=${firmaCuenta(id)}${sd !== SEDE_PRINCIPAL ? `&sede=${encodeURIComponent(sd)}` : ''}` });
+    }
+
     if (q.r === 'comprobante') {
       if (req.method === 'GET') {
         if (q.ids) return res.status(200).json({ comprobantes: await comprobantesDe(String(q.ids).split(',').slice(0, 500)) });
@@ -49,7 +88,7 @@ async function handler(req, res) {
       if (revCliente != null && String(rev) === String(revCliente)) {
         return res.status(200).json({ sinCambios: true, rev });
       }
-      const pedidos = await listar();
+      const pedidos = await listar(250); // una jornada completa (rondas de todas las cuentas)
       return res.status(200).json({ pedidos, rev, usuario, persistente: usandoRedis, ahora: Date.now() });
     }
 
@@ -59,13 +98,20 @@ async function handler(req, res) {
       const body = leer(req);
 
       // ¿Se agrega a una cuenta abierta?
-      let cuenta = null;
+      // Una "cuenta" es todo lo que pide una persona en la jornada; cada vez que vuelve es una RONDA nueva.
+      // Se le puede agregar otra ronda aunque ya haya pagado las anteriores (si es de hoy).
+      let cuenta = null, rondaN = 1, abiertosCuenta = [];
       let cliente = String(body.cliente || '').slice(0, 60).trim();
       if (body.cuenta) {
         const base = await obtener(String(body.cuenta));
-        if (!base || base.estado === 'cancelado' || base.pago?.pagado) throw new ErrorUsuario('Esa cuenta ya está cerrada o pagada');
-        cuenta = cuentaDe(base);
+        if (!base || base.estado === 'cancelado') throw new ErrorUsuario('Esa cuenta ya no existe');
+        if (base.tipo === 'domicilio') throw new ErrorUsuario('A un domicilio no se le agregan rondas');
+        const c = agruparCuentas(await listar(300)).find((x) => x.id === cuentaDe(base));
+        if (!cuentaViva(c)) throw new ErrorUsuario('Esa cuenta es de otra jornada y ya está pagada: ábrele una nueva');
+        cuenta = c.id;
         cliente = base.cliente;
+        rondaN = c.rondas.length + 1;
+        abiertosCuenta = c.abiertos;
       }
       if (!cliente) throw new ErrorUsuario('Escribe el nombre de la persona del pedido');
 
@@ -77,9 +123,12 @@ async function handler(req, res) {
       if (items.length === 0) throw new ErrorUsuario('El pedido está vacío');
       if (items.length > 60) throw new ErrorUsuario('Demasiados productos en un pedido');
 
-      const ahora = !cuenta && !!body.pago?.ahora;
+      // ¿Se cobra ya mismo? (quien tiene permiso de cobrar): la ronda queda pagada al enviarla
+      const cobrarYa = !!body.pago?.cobrar && !body.fecha;
+      if (cobrarYa && !yo.puede('cobrar')) return prohibido('No tienes permiso para cobrar');
+      const ahora = !!body.pago?.ahora || cobrarYa;
       const metodo = ahora && (metodoValido(body.pago?.metodo) || body.pago?.metodo === 'mixto') ? body.pago.metodo : null;
-      if (ahora && !metodo) throw new ErrorUsuario('Escoge efectivo o transferencia');
+      if (ahora && !metodo && !body.fecha) throw new ErrorUsuario('Escoge efectivo o transferencia');
       const efectivoMixto = metodo === 'mixto' ? Math.round(Number(body.pago.efectivo) || 0) : null;
 
       // Inventario: si algo está agotado o no alcanza, no se deja tomar el pedido
@@ -99,10 +148,12 @@ async function handler(req, res) {
         cuenta: cuenta || id,
         agregadoACuenta: !!cuenta,
         numero: await siguienteNumero(),
+        ronda: rondaN,
         cliente,
         items,
         total: items.reduce((s, i) => s + i.subtotal, 0),
-        estado: 'nuevo',
+        // en el local no hay "preparar / entregar": queda entregado de una (ese flujo es solo para domicilios)
+        estado: 'entregado',
         pago: { ahora, metodo, pagado: false, ...(metodo === 'mixto' ? { efectivo: efectivoMixto } : {}) },
         tomadoPor: usuario,
         creado: t,
@@ -132,12 +183,21 @@ async function handler(req, res) {
         await registrarVenta(pedido);
       }
       await guardar(pedido);
-      await moverStock(pedido.inventario, { tipo: 'venta', pedido: pedido.numero, cliente, usuario });
+      await moverStock(pedido.inventario, { tipo: 'venta', pedido: pedido.numero, cliente, usuario, ...(body.fecha ? { en: pedido.creado } : {}) });
       const resp = { pedido };
-      if (cuenta) {
-        const c = agruparCuentas(await listar(300)).find((x) => x.id === cuenta);
-        resp.cuentaPendiente = c?.pendiente ?? pedido.total;
-        resp.cuentaPedidos = c?.abiertos.length ?? 1;
+      // Cobro inmediato: esta ronda (o, si se pide, todo lo pendiente de la cuenta)
+      if (cobrarYa) {
+        const lista = body.pago.todaLaCuenta ? [...abiertosCuenta, pedido] : [pedido];
+        const partes = metodo === 'mixto' ? (Array.isArray(body.pago.partes) ? body.pago.partes : [{ metodo: 'efectivo', valor: efectivoMixto, quien: cliente }, { metodo: 'transferencia', valor: lista.reduce((s, p) => s + p.total, 0) - efectivoMixto, quien: cliente }]) : null;
+        try { resp.cobro = await cobrarLista(lista, { metodo, partes, pagaCon: body.pago.pagaCon }, usuario); }
+        catch (e) { resp.errorCobro = e.message; } // el pedido sí quedó; el cobro se hace luego en Cuentas
+      }
+      if (cuenta || cobrarYa) {
+        const c = agruparCuentas(await listar(300)).find((x) => x.id === pedido.cuenta);
+        resp.cuentaPendiente = c?.pendiente ?? 0;
+        resp.cuentaPedidos = c?.abiertos.length ?? 0;
+        resp.rondas = c?.rondas.length ?? 1;
+        resp.cuentaTotal = c?.total ?? pedido.total;
       }
       return res.status(201).json(resp);
     }
@@ -170,25 +230,38 @@ async function handler(req, res) {
       if (body.cobrarCuenta) {
         if (!body.partes && !metodoValido(body.metodo)) throw new ErrorUsuario('Escoge efectivo o transferencia');
         const todos = await listar(300);
-        const abiertos = todos.filter((p) => cuentaDe(p) === body.cobrarCuenta && p.estado !== 'cancelado' && !p.pago?.pagado);
+        // solo algunas rondas (ids) o todo lo pendiente de la cuenta
+        const soloIds = Array.isArray(body.ids) && body.ids.length ? new Set(body.ids.map(String)) : null;
+        const abiertos = todos.filter((p) => cuentaDe(p) === body.cobrarCuenta && p.estado !== 'cancelado' && !p.pago?.pagado && (!soloIds || soloIds.has(p.id)))
+          .sort((a, b) => a.creado - b.creado);
         if (!abiertos.length) throw new ErrorUsuario('Esa cuenta ya está pagada');
+        return res.status(200).json(await cobrarLista(abiertos, { metodo: body.metodo, partes: body.partes, pagaCon: body.pagaCon }, usuario));
+      }
+
+      // Borrar una venta (sale de ventas, reportes y cuadre). El pedido queda cancelado y, si se pide, lo que gastó vuelve al inventario.
+      if (body.borrarVenta) {
+        if (!yo.puede('cancelar') || !yo.puede('ventas')) return prohibido('No tienes permiso para borrar ventas');
+        const { id, pa } = body.borrarVenta;
+        const v = await borrarVentaRegistro(Number(pa), String(id));
+        if (!v) throw new ErrorUsuario('No se encontró esa venta (recarga la página)');
+        const p = await obtener(String(id));
         const t = Date.now();
-        // Pago dividido: cada persona paga su parte en efectivo o transferencia
-        const total = abiertos.reduce((s, p) => s + p.total, 0);
-        const partes = body.partes ? partesOk(body.partes, total) : null;
-        const reparto = partes ? repartirPago(partes, abiertos) : null;
-        for (const [i, p] of abiertos.entries()) {
-          p.pago ||= { ahora: false, metodo: null, pagado: false };
-          const metodo = reparto ? reparto[i].metodo : body.metodo;
-          Object.assign(p.pago, { pagado: true, metodo, cobradoPor: usuario, pagadoEn: t });
-          if (metodo === 'mixto') p.pago.efectivo = reparto[i].efectivo; else delete p.pago.efectivo;
-          if (partes && i === 0) p.pago.partes = partes; // el detalle de quién pagó qué queda en el primer pedido
-          (p.historial ||= []).push({ accion: 'pagado', usuario, en: t, metodo, ...(partes && i === 0 ? { partes } : {}) });
+        if (p) {
+          if (p.pago) { delete p.pago.registro; p.pago.pagado = false; }
+          p.estado = 'cancelado';
+          p.ventaBorrada = { por: usuario, en: t, valor: v.t };
+          (p.historial ||= []).push({ accion: 'venta-borrada', usuario, en: t });
+          if (body.borrarVenta.devolver !== false) {
+            if (p.prestamo && !p.devuelto) { await moverPrestados(invertir(p.prestamo)); p.devuelto = t; }
+            if (p.inventario && !p.inventarioDevuelto) {
+              await moverStock(invertir(p.inventario), { tipo: 'cancelado', pedido: p.numero, cliente: p.cliente, usuario, nota: 'Venta borrada' });
+              p.inventarioDevuelto = true;
+            }
+          }
           p.actualizado = t;
-          await registrarVenta(p);
           await guardar(p);
         }
-        return res.status(200).json({ pagados: abiertos.length, total: abiertos.reduce((s, p) => s + p.total, 0) });
+        return res.status(200).json({ ok: true, venta: v, pedido: !!p });
       }
 
       const pedido = await obtener(body.id);
@@ -226,18 +299,13 @@ async function handler(req, res) {
       if (body.pago !== undefined) {
         pedido.pago ||= { ahora: false, metodo: null, pagado: false };
         if (body.pago.pagado) {
-          const partes = body.pago.partes ? partesOk(body.pago.partes, pedido.total) : null;
-          if (!partes && !metodoValido(body.pago.metodo)) throw new ErrorUsuario('Escoge efectivo o transferencia');
           if (pedido.pago.pagado) await anularVenta(pedido);
-          const r = partes ? repartirPago(partes, [pedido])[0] : { metodo: body.pago.metodo };
-          Object.assign(pedido.pago, { pagado: true, metodo: r.metodo, cobradoPor: usuario, pagadoEn: t });
-          if (r.metodo === 'mixto') pedido.pago.efectivo = r.efectivo; else delete pedido.pago.efectivo;
-          if (partes) pedido.pago.partes = partes; else delete pedido.pago.partes;
-          pedido.historial.push({ accion: 'pagado', usuario, en: t, metodo: r.metodo, ...(partes ? { partes } : {}) });
-          await registrarVenta(pedido);
+          const r = await cobrarLista([pedido], { metodo: body.pago.metodo, partes: body.pago.partes, pagaCon: body.pago.pagaCon }, usuario);
+          return res.status(200).json({ pedido, cobro: r });
         } else {
           await anularVenta(pedido);
           Object.assign(pedido.pago, { pagado: false, cobradoPor: null, pagadoEn: null });
+          delete pedido.pago.pagaCon; delete pedido.pago.vueltas; delete pedido.pago.cobroTotal;
           pedido.historial.push({ accion: 'pago-deshecho', usuario, en: t });
         }
       }

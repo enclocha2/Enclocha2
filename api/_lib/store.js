@@ -130,7 +130,8 @@ function nombreItem(i) {
 
 function resumenVenta(p) {
   return {
-    id: p.id, n: p.numero, c: p.cliente, t: p.total, m: p.pago.metodo,
+    id: p.id, n: p.numero, c: p.cliente, t: p.total, m: p.pago.metodo, cu: p.cuenta || p.id,
+    ...(p.pago.pagaCon ? { pc: p.pago.pagaCon } : {}),
     ...(p.pago.metodo === 'mixto' ? { ef: p.pago.efectivo || 0 } : {}),
     ...(p.pago.partes?.length ? { pt: p.pago.partes.map((x) => [x.metodo === 'efectivo' ? 'e' : 't', x.valor, x.quien || '']) } : {}),
     pa: p.pago.pagadoEn, cr: p.creado, u: p.tomadoPor || '', cb: p.pago.cobradoPor || '',
@@ -384,7 +385,7 @@ export async function leerStock() {
 export async function moverStock(deltas, mov) {
   const ids = Object.keys(deltas).filter((k) => deltas[k]);
   if (!ids.length) return;
-  const registro = { ...mov, deltas, en: Date.now() };
+  const registro = { ...mov, deltas, en: mov?.en || Date.now() };
   if (redis) {
     const pl = redis.pipeline();
     for (const id of ids) pl.hincrbyfloat(K('inv:stock'), id, deltas[id]);
@@ -566,12 +567,37 @@ export async function quitarCompraAhorro(id) {
 export async function leerAhorroMeta() { const m = redis ? await redis.get(K('ahorro:meta')) : M().ahorroMeta; return m && typeof m === 'object' ? m : null; }
 export async function guardarAhorroMeta(m) { if (redis) { if (m) await redis.set(K('ahorro:meta'), m); else await redis.del(K('ahorro:meta')); } else M().ahorroMeta = m; return m; }
 
-// Cambia de fecha una venta ya registrada (busca el registro por hora de pago + id y lo vuelve a sumar en el día nuevo)
-export async function moverVenta(pa, id, nuevoPa) {
+// Busca el registro de una venta por hora de pago + id del pedido (devuelve el texto guardado o null)
+async function buscarVenta(pa, id) {
   const l = redis ? await redis.zrange(K('ventas'), pa, pa, { byScore: true }) : M().ventas.filter((x) => x.score === pa).map((x) => x.member);
   const raw = l.find((x) => (typeof x === 'string' ? JSON.parse(x) : x).id === id);
   if (!raw) return null;
-  const member = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  return typeof raw === 'string' ? raw : JSON.stringify(raw);
+}
+// Borra una venta registrada (sale de ventas, reportes y del cuadre). Devuelve la venta borrada o null.
+export async function borrarVentaRegistro(pa, id) {
+  const member = await buscarVenta(pa, id);
+  if (!member) return null;
+  await anularVenta({ pago: { registro: member } });
+  return JSON.parse(member);
+}
+
+// ---------- Consumo del inventario por semana (para pronosticar las compras) ----------
+// "inv:semanas": semana (lunes AAAA-MM-DD) → { idItem: cantidad gastada en ventas }. Solo semanas completas.
+export async function leerSemanas() {
+  const h = redis ? (await redis.hgetall(K('inv:semanas'))) || {} : M().semanas || {};
+  return Object.fromEntries(Object.entries(h).map(([k, v]) => [k, typeof v === 'string' ? JSON.parse(v) : v]));
+}
+export async function guardarSemanas(o) {
+  const campos = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)]));
+  if (!Object.keys(campos).length) return;
+  if (redis) await redis.hset(K('inv:semanas'), campos); else Object.assign((M().semanas ||= {}), o);
+}
+
+// Cambia de fecha una venta ya registrada (busca el registro por hora de pago + id y lo vuelve a sumar en el día nuevo)
+export async function moverVenta(pa, id, nuevoPa) {
+  const member = await buscarVenta(pa, id);
+  if (!member) return null;
   await anularVenta({ pago: { registro: member } });
   const v = { ...JSON.parse(member), pa: nuevoPa };
   const nuevo = JSON.stringify(v), dia = diaBogota(nuevoPa);

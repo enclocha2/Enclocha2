@@ -20,7 +20,7 @@
 <body style="visibility:hidden">
   <header class="top">
     <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>📦 Inventario</h1></div>
-    <div class="row"><a href="/compras">🛒 Compras</a></div>
+    <div class="row"><a href="/pronostico">🔮 Qué comprar</a><a href="/compras">🛒 Compras</a></div>
   </header>
 
   <main class="admin" style="max-width:1100px">
@@ -156,6 +156,7 @@
     // ---------- Nombres de reglas ----------
     function nombreRegla(r) {
       if (r.tipo === 'granizado') return '🍧 Cada granizado';
+      if (r.tipo === 'aparte') return '🛍️ Cada granizado con los dulces aparte';
       if (r.tipo === 'vendido') return '🛒 Cada vez que se vende ' + (cfg?.productos.find((p) => p.id === r.id)?.nombre || r.id);
       if (r.tipo === 'producto') return '🍺 ' + (cfg?.productos.find((p) => p.id === r.id)?.nombre || r.id);
       if (r.tipo === 'tamano') return '🥤 Granizado ' + (cfg?.tamanos.find((t) => t.id === r.id)?.nombre || r.id);
@@ -633,10 +634,11 @@
             <option value="tamano" ${r.tipo === 'tamano' ? 'selected' : ''}>🥤 Granizado de tamaño</option>
             <option value="topping" ${r.tipo === 'topping' ? 'selected' : ''}>🍬 Topping</option>
             <option value="granizado" ${r.tipo === 'granizado' ? 'selected' : ''}>🍧 Cualquier granizado</option>
+            <option value="aparte" ${r.tipo === 'aparte' ? 'selected' : ''}>🛍️ Dulces aparte (bolsa ziploc)</option>
             <option value="tapa" ${r.tipo === 'tapa' ? 'selected' : ''}>🧢 Tapa (para llevar/domicilio)</option>
             <option value="sabor" ${r.tipo === 'sabor' ? 'selected' : ''}>🧊 Base del sabor (litros)</option>
           </select>
-          ${r.tipo !== 'granizado' ? `<select class="field" data-rk="${k}" data-rc="id">${opcionesRegla(r.tipo, r.id)}</select>` : '<span style="flex:1"></span>'}
+          ${!['granizado', 'aparte'].includes(r.tipo) ? `<select class="field" data-rk="${k}" data-rc="id">${opcionesRegla(r.tipo, r.id)}</select>` : '<span style="flex:1"></span>'}
           <span class="hint">×</span><input class="field dia" type="number" min="0" step="any" data-rk="${k}" data-rc="cantidad" value="${r.cantidad}">
           <button class="del" data-rdel="${k}">🗑</button>
         </div>`).join('') || '<p class="hint">Sin reglas: este ítem solo cambia con compras y movimientos manuales.</p>';
@@ -644,7 +646,7 @@
     $('#mrLista').addEventListener('change', (e) => {
       const el = e.target, r = enReglas.reglas[el.dataset.rk];
       if (!r) return;
-      if (el.dataset.rc === 'tipo') { r.tipo = el.value; r.id = el.value === 'granizado' ? null : (opcionesRegla(el.value).match(/value="([^"]+)"/) || [])[1]; pintarReglas(); }
+      if (el.dataset.rc === 'tipo') { r.tipo = el.value; r.id = ['granizado', 'aparte'].includes(el.value) ? null : (opcionesRegla(el.value).match(/value="([^"]+)"/) || [])[1]; pintarReglas(); }
       else r[el.dataset.rc] = el.dataset.rc === 'cantidad' ? Number(el.value) || 1 : el.value;
       marcar();
     });

@@ -61,7 +61,10 @@ async function handler(req, res) {
       const s = await sistema(b.jornada);
       const conteo = {};
       for (const d of DENOMINACIONES) { const n = entero(b.conteo?.[d], 100000); if (n) conteo[d] = n; }
-      const contado = Object.entries(conteo).reduce((t, [d, n]) => t + Number(d) * n, 0);
+      const contadoBilletes = Object.entries(conteo).reduce((t, [d, n]) => t + Number(d) * n, 0);
+      // Efectivo que hay realmente en la caja: lo que se escribe (o, si no se escribe, la suma del conteo de billetes)
+      const efectivoReal = b.efectivoReal === '' || b.efectivoReal == null ? null : entero(b.efectivoReal);
+      const contado = efectivoReal ?? contadoBilletes;
       const gastos = (Array.isArray(b.gastos) ? b.gastos : []).slice(0, 50)
         .map((g) => ({ concepto: txt(g.concepto, 80) || 'Gasto', valor: entero(g.valor) })).filter((g) => g.valor > 0);
       const totalGastos = gastos.reduce((t, g) => t + g.valor, 0);
@@ -74,7 +77,7 @@ async function handler(req, res) {
       const cierre = {
         jornada: b.jornada,
         sistema: s,
-        base, conteo, contado, gastos, totalGastos,
+        base, conteo, contadoBilletes, efectivoReal, contado, gastos, totalGastos,
         esperadoEfectivo, difEfectivo: contado - esperadoEfectivo,
         transferenciasVerificadas, difTransferencias: transferenciasVerificadas - s.transferencia,
         baseSiguiente, retiro: contado - baseSiguiente,

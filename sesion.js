@@ -88,7 +88,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasCerrados, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '64';
+export const VERSION = '65';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -158,8 +158,8 @@ export const SECCIONES_NAV = [
   { grupo: 'Operación', items: [
     { href: '/', ico: '🏠', txt: 'Inicio', principal: true },
     { href: '/tomar', ico: '🧾', txt: 'Tomar pedido', corto: 'Tomar', principal: true, perm: ['tomar'] },
-    { href: '/pedidos', ico: '📋', txt: 'Pedidos', principal: true, perm: ['pedidos', 'cobrar'] },
-    { href: '/cuentas', ico: '💳', txt: 'Cuentas abiertas', corto: 'Cuentas', principal: true, perm: ['cuentas'] },
+    { href: '/cuentas', ico: '💳', txt: 'Cuentas y rondas', corto: 'Cuentas', principal: true, perm: ['cuentas'] },
+    { href: '/pedidos', ico: '🛵', txt: 'Domicilios', principal: true, perm: ['pedidos', 'cobrar'] },
   ] },
   { grupo: 'Caja y dinero', items: [
     { href: '/cierre', ico: '🔒', txt: 'Cierre de caja', perm: ['cierre'] },
@@ -174,9 +174,10 @@ export const SECCIONES_NAV = [
   ] },
   { grupo: 'Negocio', items: [
     { href: '/inventario', ico: '📦', txt: 'Inventario', perm: ['inventario', 'inventario_config'] },
+    { href: '/pronostico', ico: '🔮', txt: 'Qué comprar', perm: ['inventario', 'inventario_config', 'compras', 'compras_editar'] },
     { href: '/productos#productos', ico: '🛠️', txt: 'Productos y precios', perm: ['productos'] },
     { href: '/productos#sabores', ico: '🍧', txt: 'Sabores', perm: ['productos'] },
-    { href: '/productos#domicilios', ico: '🛵', txt: 'Domicilios', perm: ['configuracion'] },
+    { href: '/productos#domicilios', ico: '⚙️', txt: 'Config. domicilios', perm: ['configuracion'] },
     { href: '/productos#qr', ico: '📲', txt: 'QR de pago', perm: ['configuracion'] },
     { href: '/usuarios', ico: '👥', txt: 'Usuarios y roles', perm: ['usuarios'] },
     { href: '/usuarios#sedes', ico: '🏢', txt: 'Sedes', perm: ['sedes'] },
@@ -395,8 +396,10 @@ export function dividirPago({ total, nombre = '' }) {
 export function textoPago(pg, total) {
   if (pg?.metodo !== 'mixto' && !pg?.partes?.length) return null;
   const ef = pg.metodo === 'mixto' ? pg.efectivo || 0 : pg.metodo === 'efectivo' ? total : 0;
-  const det = pg.partes?.length ? ' · ' + pg.partes.map((x) => `${x.quien}: ${x.metodo === 'efectivo' ? '💵' : '📲'} ${$p(x.valor)}`).join(', ') : '';
-  return `➗ Dividido: 💵 ${$p(ef)} + 📲 ${$p(total - ef)}${det}`;
+  // una sola persona (parte en efectivo y parte por transferencia): sin repetir el detalle
+  const varias = pg.partes?.length && new Set(pg.partes.map((x) => x.quien)).size > 1;
+  const det = varias ? ' · ' + pg.partes.map((x) => `${x.quien}: ${x.metodo === 'efectivo' ? '💵' : '📲'} ${$p(x.valor)}`).join(', ') : '';
+  return `${varias ? '➗ Dividido: ' : ''}💵 ${$p(ef)} + 📲 ${$p(total - ef)}${det}`;
 }
 
 // ---------- Archivos (fotos de facturas y comprobantes) ----------
@@ -530,3 +533,124 @@ export function pedirComprobante({ ids, monto, nombre = '' }) {
   });
 }
 export const transferenciaDe = (metodo, partes, total) => partes ? partes.filter((x) => x.metodo === 'transferencia').reduce((t, x) => t + x.valor, 0) : metodo === 'transferencia' ? total : 0;
+
+// ---------- Efectivo: ¿con cuánto paga? → cuánto hay que devolver ----------
+// Devuelve { pagaCon } (0 = no se anotó / pagó exacto) o null si se cancela.
+export function pedirEfectivo({ total, nombre = '', titulo = '💵 Cobrar en efectivo', boton = 'Cobrar', valor = 0 }) {
+  return new Promise((resolver) => {
+    const m = document.createElement('div');
+    m.className = 'modal show modal-efectivo';
+    // billetes que tiene sentido ofrecer: el total exacto y los primeros valores "redondos" por encima
+    const sig = (v) => [2000, 5000, 10000, 20000, 50000, 100000].map((b) => Math.ceil(total / b) * b).filter((x) => x > total);
+    const rapidos = [...new Set([...sig(), 50000, 100000].filter((x) => x > total))].sort((a, b) => a - b).slice(0, 5);
+    m.innerHTML = `<div class="box">
+      <h3>${titulo}${nombre ? ' · ' + esc(nombre) : ''}</h3>
+      <div class="total" style="margin:0"><span>Total a cobrar</span><span>${$p(total)}</span></div>
+      <label class="campo"><span>¿Con cuánto paga?</span><div class="precio"><span>$</span><input class="field" id="efCon" type="number" inputmode="numeric" min="0" step="50" placeholder="${total}"></div></label>
+      <div class="chips" id="efRap"><button type="button" class="chip" data-v="${total}">✔ Exacto</button>${rapidos.map((v) => `<button type="button" class="chip" data-v="${v}">${$p(v)}</button>`).join('')}</div>
+      <div class="vueltas" id="efVueltas"></div>
+      <button type="button" class="btn" id="efOk">${boton}</button>
+      <button type="button" class="btn ghost" id="efNo">Volver</button>
+    </div>`;
+    document.body.appendChild(m);
+    const q = (x) => m.querySelector(x);
+    const cerrar = (r) => { m.remove(); resolver(r); };
+    const valor = () => Math.max(0, Math.round(Number(q('#efCon').value) || 0));
+    function pintar() {
+      const v = valor();
+      q('#efRap').querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === v));
+      if (!v) { q('#efVueltas').innerHTML = '<span class="hint">Si no escribes nada, se cobra el valor exacto.</span>'; q('#efOk').disabled = false; return; }
+      if (v < total) { q('#efVueltas').innerHTML = `<span class="falta">Faltan ${$p(total - v)}</span>`; q('#efOk').disabled = true; return; }
+      q('#efOk').disabled = false;
+      q('#efVueltas').innerHTML = v === total ? '<span class="ok">✅ Pagó exacto · no hay vueltas</span>' : `<span>Paga con <b>${$p(v)}</b></span><span class="devolver">↩️ Devolver <b>${$p(v - total)}</b></span>`;
+    }
+    q('#efCon').addEventListener('input', pintar);
+    q('#efCon').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !q('#efOk').disabled) q('#efOk').click(); });
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.v) { q('#efCon').value = b.dataset.v; return pintar(); }
+      if (b.id === 'efNo') return cerrar(null);
+      if (b.id === 'efOk' && !b.disabled) return cerrar({ pagaCon: valor() > total ? valor() : 0 });
+    });
+    if (valor > total) q('#efCon').value = valor;
+    pintar(); setTimeout(() => q('#efCon').focus(), 50);
+  });
+}
+// Aviso grande con las vueltas (después de cobrar)
+export function avisoVueltas(vueltas, pagaCon) {
+  if (!(vueltas > 0)) return;
+  const m = document.createElement('div');
+  m.className = 'modal show';
+  m.innerHTML = `<div class="box" style="text-align:center"><div class="hint">Pagó con ${$p(pagaCon)}</div>
+    <div class="vueltas-grande">↩️ Devolver<br><b>${$p(vueltas)}</b></div><button type="button" class="btn">Listo</button></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('button')) m.remove(); });
+}
+
+// ---------- QR para que el cliente vea su cuenta ----------
+export async function mostrarQRCliente(cuenta, nombre = '') {
+  let ruta;
+  try { ({ ruta } = await api(`/api/pedidos?r=qrcuenta&id=${encodeURIComponent(cuenta)}`)); } catch (e) { toast(e.message, true); return; }
+  const url = location.origin + ruta;
+  const { qrSVG } = await import('/qr.js');
+  const m = document.createElement('div');
+  m.className = 'modal show';
+  const msg = `Hola${nombre ? ' ' + nombre : ''} 👋 Aquí puedes ver lo que llevas pedido en Enclocha 2: ${url}`;
+  m.innerHTML = `<div class="box qr-cliente">
+    <h3>📱 Cuenta de ${esc(nombre || 'cliente')}</h3>
+    <p class="hint" style="margin:0">Que escanee este código con la cámara: verá sus rondas, cuánto lleva y cuánto debe (se actualiza solo).</p>
+    <div class="qr-svg">${qrSVG(url, { tam: 260 })}</div>
+    <div class="g2"><button type="button" class="btn ghost" id="qcCopiar">📋 Copiar link</button><a class="btn ghost" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">💬 WhatsApp</a></div>
+    <a class="hint" href="${esc(url)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(url)}</a>
+    <button type="button" class="btn" id="qcCerrar">Listo</button>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', async (e) => {
+    if (e.target === m || e.target.id === 'qcCerrar') return m.remove();
+    if (e.target.id === 'qcCopiar') { try { await navigator.clipboard.writeText(url); toast('📋 Link copiado'); } catch { toast(url); } }
+  });
+}
+
+// ---------- Comprobante de consumo (uno por persona, con todas sus rondas) ----------
+// datos = { cliente, rondas: [{ n, numero, hora, items: [[nombre, cantidad, subtotal]], total, pagado, metodo, efectivo, pagaCon, vueltas }] }
+// Separa lo pagado en efectivo y por transferencia (una sola vez cada uno) y lo que falta por pagar.
+export function verRecibo({ cliente, rondas, titulo = 'Comprobante de consumo', sede = '' }) {
+  const ef = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'efectivo' ? r.total : r.metodo === 'mixto' ? r.efectivo || 0 : 0), 0);
+  const tr = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'transferencia' ? r.total : r.metodo === 'mixto' ? r.total - (r.efectivo || 0) : 0), 0);
+  const pend = rondas.filter((r) => !r.pagado).reduce((t, r) => t + r.total, 0);
+  const total = rondas.reduce((t, r) => t + r.total, 0);
+  const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  const fecha = rondas.length ? new Date(rondas[0].hora).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const metodoTxt = (r) => !r.pagado ? '⏳ Pendiente' : r.metodo === 'efectivo' ? '💵 Efectivo' : r.metodo === 'transferencia' ? '📲 Transferencia' : `💵 ${$p(r.efectivo || 0)} + 📲 ${$p(r.total - (r.efectivo || 0))}`;
+  const vueltas = rondas.filter((r) => r.pagaCon);
+  const m = document.createElement('div');
+  m.className = 'modal show modal-recibo';
+  m.innerHTML = `<div class="box recibo">
+    <div class="rc-cab"><img src="/img/logo.png" alt=""><div><b>Enclocha 2 Granizados</b>${sede ? `<br><small>${esc(sede)}</small>` : ''}<br><small>${esc(titulo)}</small></div></div>
+    <div class="rc-cli"><span>👤 <b>${esc(cliente)}</b></span><span>${esc(fecha)}</span></div>
+    ${rondas.map((r) => `<div class="rc-ronda">
+      <div class="rc-rt"><b>Ronda ${r.n}</b><span>${hora(r.hora)}${r.numero ? ` · #${r.numero}` : ''} · ${metodoTxt(r)}</span></div>
+      ${r.items.map(([n, c, st]) => `<div class="rc-it"><span>${c}× ${esc(n)}</span><span>${$p(st)}</span></div>`).join('')}
+      <div class="rc-it rc-sub"><span>Subtotal ronda ${r.n}</span><span>${$p(r.total)}</span></div></div>`).join('')}
+    <div class="rc-tot">
+      <div><span>Total consumido</span><b>${$p(total)}</b></div>
+      ${ef ? `<div><span>💵 Pagado en efectivo</span><b>${$p(ef)}</b></div>` : ''}
+      ${tr ? `<div><span>📲 Pagado por transferencia</span><b>${$p(tr)}</b></div>` : ''}
+      ${vueltas.map((r) => `<div class="hint"><span>Pagó con ${$p(r.pagaCon)}</span><span>vueltas ${$p(r.vueltas || 0)}</span></div>`).join('')}
+      ${pend ? `<div class="rc-pend"><span>⏳ Falta por pagar</span><b>${$p(pend)}</b></div>` : '<div class="rc-ok">✅ Todo pagado</div>'}
+    </div>
+    <div class="rc-acc"><button type="button" class="btn" id="rcImp">🖨️ Imprimir / PDF</button><button type="button" class="btn ghost" id="rcCerrar">Cerrar</button></div>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => {
+    if (e.target === m || e.target.id === 'rcCerrar') return m.remove();
+    if (e.target.id === 'rcImp') { document.body.classList.add('imprime-recibo'); window.print(); setTimeout(() => document.body.classList.remove('imprime-recibo'), 500); }
+  });
+}
+// Rondas de una cuenta (pedidos) en el formato del comprobante
+export const rondasRecibo = (rondas) => rondas.map(({ n, pedido: p }) => ({
+  n, numero: p.numero, hora: p.creado, total: p.total, pagado: !!p.pago?.pagado, metodo: p.pago?.metodo, efectivo: p.pago?.efectivo,
+  pagaCon: p.pago?.pagaCon, vueltas: p.pago?.vueltas,
+  items: [...p.items.map((i) => [i.tipo === 'producto' ? i.nombre : `Granizado ${i.tamanoNombre || ''}${i.sabores?.length ? ' (' + i.sabores.map((x) => x.nombre || x).join(' + ') + ')' : ''}`, i.cantidad || 1, i.subtotal || 0]),
+    ...(p.domicilio?.costo ? [['Domicilio', 1, p.domicilio.costo]] : [])],
+}));

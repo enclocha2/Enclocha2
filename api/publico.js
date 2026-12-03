@@ -3,11 +3,12 @@
 // GET  /api/publico?seguir=ID&t=TOKEN → estado de un pedido
 // POST /api/publico            → crear pedido a domicilio
 import { randomUUID, randomBytes } from 'node:crypto';
-import { armarItem, consumoDe, SECCIONES, faltantes, distanciaKm, tarifaPorKm, coordValida, itemBase, recetaDe, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { configActual, siguienteNumero, guardar, obtener, leerAjustes, leerInventario, moverStock, limitar, leerStock, leerPrestados, moverPrestados, leerDiasCerrados } from './_lib/store.js';
+import { agruparCuentas, cuentaDe, vistaItem, armarItem, consumoDe, SECCIONES, faltantes, distanciaKm, tarifaPorKm, coordValida, itemBase, recetaDe, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
+import { listar, configActual, siguienteNumero, guardar, obtener, leerAjustes, leerInventario, moverStock, limitar, leerStock, leerPrestados, moverPrestados, leerDiasCerrados } from './_lib/store.js';
 import { horarioDe, jornadaActual, horaJornada, textoHorario, hoy } from '../fechas.js';
 import { DOM_DEFECTO } from './ajustes.js';
 import { conSede, sedesCache } from './_lib/sede.js';
+import { firmaCuenta } from './_lib/auth.js';
 import { sedeActual } from './_lib/store.js';
 const nombreSede = async () => { const s = (await sedesCache()).find((x) => x.id === sedeActual()); return s ? { id: s.id, nombre: s.nombre, direccion: s.direccion || '', principal: !!s.principal } : null; };
 
@@ -58,6 +59,26 @@ async function handler(req, res) {
       if (!(await limitar(`cot:${ip(req)}`, 60, 600))) return res.status(429).json({ error: 'Demasiadas consultas, espera un momento' });
       const c = cotizar(dom, { ubicacion: q.lat ? { lat: q.lat, lng: q.lng } : null, zona: q.zona });
       return res.status(c.error ? 400 : 200).json(c);
+    }
+
+    // GET ?cuenta=ID&t=CLAVE → lo que lleva pedido una persona (QR de su cuenta): rondas, total, pagado y lo que debe
+    if (req.method === 'GET' && q.cuenta) {
+      if (!(await limitar(`cta:${ip(req)}`, 240, 600))) return res.status(429).json({ error: 'Demasiadas consultas, espera un momento' });
+      const id = String(q.cuenta).slice(0, 60);
+      if (!q.t || String(q.t) !== firmaCuenta(id)) return res.status(404).json({ error: 'No encontramos esta cuenta' });
+      const c = agruparCuentas((await listar(300)).filter((p) => cuentaDe(p) === id))[0];
+      if (!c) return res.status(404).json({ error: 'Esta cuenta ya no está disponible' });
+      const detalle = (i) => { const d = vistaItem(i); return d.esGranizado ? `${d.tam} · ${d.sabores.join(' + ')}${d.adicionales.length ? ' · ➕ ' + d.adicionales.join(', ') : ''}` : d.nombre; };
+      return res.status(200).json({
+        cliente: c.cliente, desde: c.desde, total: c.total, pagado: c.pagado, pendiente: c.pendiente,
+        rondas: c.rondas.map(({ n, pedido: p }) => ({
+          n, numero: p.numero, hora: p.creado, total: p.total, pagado: !!p.pago?.pagado,
+          metodo: p.pago?.pagado ? p.pago.metodo : null,
+          items: p.items.map((i) => ({ icono: i.tipo === 'producto' ? i.icono || '🛒' : '🍧', cantidad: i.cantidad || 1, nombre: detalle(i), subtotal: i.subtotal || 0 })),
+        })),
+        qr: c.pendiente ? ajustes.qr || null : null, qrTexto: c.pendiente ? ajustes.qrTexto || '' : '',
+        sede: await nombreSede(), ahora: Date.now(),
+      });
     }
 
     if (req.method === 'GET' && q.seguir) {

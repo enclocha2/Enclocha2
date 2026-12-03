@@ -1347,3 +1347,115 @@ tr.sin-costo td:first-child b { color: #ffd166; }
 .cambiar-dia { margin-top: 4px; font-size: .75rem; padding: 3px 8px; }
 .link-btn { background: none; border: 0; padding: 2px 0; color: #33e1ff; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .tag-desc { display: inline-block; font-size: .76rem; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(255, 209, 102, .16); color: #ffd166; }
+
+/* =====================================================================
+   v65 · Rondas, cobro con vueltas, QR del cliente, comprobantes, pronóstico
+   ===================================================================== */
+.acciones { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.oculto-cuenta { display: none !important; }
+.del-txt { color: #ff8fa3 !important; }
+.link-btn.confirmar, .mini.confirmar { color: #fff !important; background: var(--danger); border-radius: 8px; padding: 2px 8px; text-decoration: none; }
+
+/* Tomar pedido: cuentas de hoy y dulces aparte */
+.hoy-cuentas { margin-top: 10px; display: grid; gap: 6px; }
+.hoy-cuentas:empty { display: none; }
+.cta-chip small { opacity: .8; font-weight: 600; }
+.cta-chip.debe { border-color: rgba(255, 176, 32, .6); }
+.aparte-chk { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; cursor: pointer; }
+.aparte-chk[hidden] { display: none; }
+.aparte-chk input { width: 20px; height: 20px; accent-color: var(--brand); }
+.toda-cuenta { display: flex; gap: 8px; align-items: center; background: rgba(255, 176, 32, .12); border: 1px solid rgba(255, 176, 32, .4); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.toda-cuenta[hidden] { display: none; }
+.toda-cuenta input { width: 20px; height: 20px; accent-color: var(--warn); }
+
+/* Efectivo: con cuánto paga y vueltas */
+.vueltas { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; align-items: center; min-height: 28px; font-size: 1rem; }
+.vueltas .devolver { font-size: 1.25rem; color: var(--ok); }
+.vueltas .falta { color: #ff8fa3; font-weight: 800; }
+.vueltas .ok { color: var(--ok); font-weight: 800; }
+.vueltas-grande { margin: 10px 0 0; font-size: 1.05rem; color: var(--ink); }
+.vueltas-grande b { display: block; font-size: 2.4rem; line-height: 1.1; color: var(--ok); text-shadow: 0 0 18px rgba(34, 211, 138, .45); }
+
+/* QR del cliente */
+.qr-cliente { text-align: center; }
+.qr-cliente .qr-svg { background: #fff; border-radius: 16px; padding: 10px; justify-self: center; line-height: 0; }
+.qr-cliente .qr-svg svg { width: min(260px, 70vw); height: auto; }
+
+/* Cuentas y rondas */
+.cuenta.pagada { opacity: .92; border-color: rgba(34, 211, 138, .35); }
+.monto-big { text-align: right; }
+.monto-big small { display: block; font-size: .75rem; color: var(--muted); font-weight: 700; }
+.monto-big.ok { color: var(--ok); font-size: 1.1rem; }
+.rondas { display: grid; gap: 8px; margin: 4px 0 6px; }
+.ronda { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 12px; padding: 8px 10px; background: rgba(255, 255, 255, .02); }
+.ronda.pagada { border-left-color: var(--ok); }
+.rd-cab { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rd-cab .rd-tot { margin-left: auto; }
+.rd-items { font-size: .9rem; margin: 3px 0; }
+.rd-pie { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rd-est { font-size: .8rem; font-weight: 800; }
+.rd-est.rd-ok { color: var(--ok); }
+.rd-est.rd-pend { color: #ffcf70; }
+.rd-acc { display: flex; gap: 12px; }
+.cta-totales { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: .88rem; padding: 8px 0; border-top: 1px dashed var(--line); }
+.acts-mini { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+/* Comprobante de consumo (uno por persona) */
+.modal-recibo .box.recibo { max-width: 460px; gap: 10px; }
+.rc-cab { display: flex; gap: 10px; align-items: center; }
+.rc-cab img { height: 48px; }
+.rc-cli { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: .9rem; border-bottom: 1px dashed var(--line); padding-bottom: 8px; }
+.rc-ronda { border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.rc-rt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: .9rem; }
+.rc-rt span { color: var(--muted); font-size: .82rem; }
+.rc-it { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; }
+.rc-sub { color: var(--muted); font-weight: 700; }
+.rc-tot { display: grid; gap: 4px; }
+.rc-tot > div { display: flex; justify-content: space-between; gap: 8px; }
+.rc-pend b { color: #ffcf70; }
+.rc-ok { color: var(--ok); font-weight: 800; text-align: center; }
+.rc-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media print {
+  body.imprime-recibo > *:not(.modal-recibo) { display: none !important; }
+  body.imprime-recibo .modal-recibo { position: static; background: none !important; backdrop-filter: none; padding: 0; display: block; }
+  body.imprime-recibo .modal-recibo .box { background: #fff !important; border: 0 !important; box-shadow: none !important; max-height: none; max-width: 80mm; margin: 0 auto; }
+  body.imprime-recibo .rc-acc { display: none !important; }
+}
+
+/* Ventas por persona */
+.vt-fila td { vertical-align: top; }
+.vt-fila.abierta { background: rgba(255, 63, 209, .06); }
+.flecha-vt { color: var(--cyan); font-size: .8rem; }
+.vt-det { display: grid; gap: 8px; padding: 4px 0; }
+.vt-ronda { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.vt-rcab { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.vt-rcab > b:last-child { margin-left: auto; }
+.vt-acc { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* Cierre: efectivo real */
+.efectivo-real { background: rgba(34, 211, 138, .08); border: 1px solid rgba(34, 211, 138, .35); border-radius: 14px; padding: 10px 12px; }
+.precio.grande .field { font-size: 1.25rem; font-weight: 800; }
+.conteo-billetes { margin: 10px 0; }
+.conteo-billetes > summary { font-weight: 800; }
+
+/* Mi cuenta (cliente) */
+.micuenta .mc-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.mc-kpis > div { background: var(--card-2); border-radius: 14px; padding: 10px 6px; display: grid; }
+.mc-kpis span { font-size: .78rem; color: var(--muted); font-weight: 700; }
+.mc-kpis b { font-size: 1.3rem; }
+.mc-kpis .debe b { color: #ffcf70; }
+.mc-kpis .ok b { color: var(--ok); }
+.mc-ronda { border-left: 4px solid var(--warn); }
+.mc-ronda.pagada { border-left-color: var(--ok); }
+.mc-it { display: flex; justify-content: space-between; gap: 8px; font-size: .92rem; padding: 3px 0; }
+.mc-pago { text-align: center; }
+
+/* Pronóstico de compras */
+.pron tr.sep td { background: var(--card-2); font-weight: 800; }
+.pron td.comprar { color: var(--ok); }
+.pron tr.clic { cursor: pointer; }
+.barras-sem { display: flex; gap: 10px; align-items: flex-end; overflow-x: auto; padding: 4px 0; }
+.barras-sem > div { display: grid; justify-items: center; gap: 2px; min-width: 56px; font-size: .75rem; }
+.barras-sem i { width: 22px; border-radius: 6px 6px 2px 2px; background: var(--grad-ice); display: block; }
+.barras-sem small { color: var(--muted); }
+.conteo-billetes > summary { display: flex; gap: 8px; align-items: center; justify-content: flex-start; text-align: left; }
