@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v66)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v67)
 
 | Ruta | Qué es |
 |---|---|
@@ -250,3 +250,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Fuera de servicio se puede seguir cobrando lo pendiente, hacer el cierre, ver ventas/reportes y registrar ventas de otro día.
 - Se guarda en la llave compartida `dias:abiertos` (la lista vieja `dias:cerrados` ya no se usa). El pronóstico de compras cuenta las jornadas del horario más las activadas a mano.
 - Domicilios: con la jornada activada y "solo en horario", atiende en el horario normal; si se activó un día sin horario (ej. martes), atiende todo el día.
+
+## v67 · Ventas: productos juntos, quitar uno por uno y comparación
+- Cada persona sale en una fila con **todos sus productos juntos** (sin importar la ronda). Al tocarla se ve la lista con el valor de cada producto; los cobros (#, hora, quién cobró) quedan en un desplegable.
+- **🗑 en cada producto**: se escoge cuántos quitar (ej. 1 de las 3 Aguila). Se descuenta de la venta, reportes y cuadre (primero del efectivo, luego de la transferencia) y, si se marca, vuelve al inventario. Si una venta queda sin productos, se borra. `PATCH /api/pedidos { quitarItem: { id, pa, nombre, cantidad, devolver } }`.
+- En lugar de "Promedio por persona" sale **📈 la comparación con los mismos días**: un día se compara con el mismo día de la semana anterior (sábado vs sábado) y el promedio de los 4 anteriores; un rango (semana, mes) con el mismo rango corrido semanas completas atrás, para que coincidan los días de la semana.

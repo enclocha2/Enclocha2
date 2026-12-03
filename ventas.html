@@ -71,12 +71,24 @@
       <button class="btn ghost" id="bvNo">Cancelar</button>
     </div>
   </div>
+  <div class="modal" id="modalQuitar">
+    <div class="box">
+      <h3>🗑 Quitar producto de la venta</h3>
+      <p id="qiTxt" style="margin:0"></p>
+      <div class="row" style="justify-content:space-between"><span>¿Cuántos quitar?</span><div class="qty has" id="qiCant"></div></div>
+      <label class="sin-stock" style="margin:0"><input type="checkbox" id="qiDevolver" checked> 📦 Devolver al inventario</label>
+      <p class="hint" style="margin:0">Se descuenta de la venta, de los reportes y del cuadre (primero del efectivo). Si esa jornada ya tiene cierre, vuelve a guardarlo.</p>
+      <div class="error" id="qiError"></div>
+      <button class="btn" id="qiSi" style="background:#c3293f">Quitar</button>
+      <button class="btn ghost" id="qiNo">Cancelar</button>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 
   <script type="module">
     import { esStiv, pesos, partesDe, normalizar } from '/catalog.js';
     import { requerirSesion, api, esc, toast, verArchivo, puede, verRecibo, pedirComprobante, sedeActual } from '/sesion.js';
-    import { hoyCalendario, hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaHora, fechaLarga, jornadaDe, diaDe, nombreDia, textoHorario } from '/fechas.js';
+    import { hoyCalendario, hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaHora, fechaLarga, fechaCorta, jornadaDe, diaDe, nombreDia, textoHorario, diasEntre } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     const yo = await requerirSesion('ventas');
@@ -117,6 +129,34 @@
         g.texto = normalizar(`${g.c} ${g.ventas.map((v) => `#${v.n} ${v.it.map((i) => i[0]).join(' ')} ${v.u} ${v.cb}`).join(' ')}`);
       }
       return [...m.values()].sort((a, b) => b.pa - a.pa);
+    }
+
+    // ---------- Comparación con los mismos días de la semana anterior ----------
+    // Un día → el mismo día de la semana pasada (sábado vs sábado) y el promedio de los 4 anteriores.
+    // Un rango → el mismo rango corrido semanas completas atrás (para que coincidan los días de la semana).
+    let resumenDias = null;
+    const sumaDias = (d, h) => diasEntre(d, h).reduce((t, x) => t + (resumenDias?.[x]?.total || 0), 0);
+    function htmlComparar() {
+      if (!resumenDias) return '<span>Comparado con antes</span><b>…</b>';
+      const d = $('#desde').value, h = $('#hasta').value;
+      if (!d || !h || h < d) return '';
+      const len = diasEntre(d, h).length, corre = Math.ceil(len / 7) * 7;
+      const pd = sumarDias(d, -corre), ph = sumarDias(h, -corre);
+      const actual = sumaDias(d, h), antes = sumaDias(pd, ph);
+      const dia = (x) => `${nombreDia(x).slice(0, 3).toLowerCase()} ${fechaCorta(x)}`;
+      const lbl = len === 1 ? `vs ${dia(pd)}` : `vs ${fechaCorta(pd)} – ${fechaCorta(ph)}`;
+      const pct = antes ? Math.round(((actual - antes) / antes) * 100) : null;
+      const flecha = pct === null ? '' : pct > 0 ? `<em class="sube">▲ ${pct}%</em>` : pct < 0 ? `<em class="baja">▼ ${-pct}%</em>` : '<em>= igual</em>';
+      let extra = '';
+      if (len === 1) { // promedio de los 4 mismos días anteriores (los que tuvieron ventas)
+        const prev = [1, 2, 3, 4].map((k) => resumenDias[sumarDias(d, -7 * k)]?.total || 0).filter(Boolean);
+        if (prev.length) { const prom = Math.round(prev.reduce((a, b) => a + b, 0) / prev.length); extra = ` · promedio de ${prev.length} ${nombreDia(d).toLowerCase()}${prev.length === 1 ? '' : 's'} antes: ${pesos(prom)}`; }
+      }
+      return `<span>📈 ${esc(lbl)}</span><b>${pesos(antes)} ${flecha}</b><small>${antes ? `${actual >= antes ? 'Van ' + pesos(actual - antes) + ' más' : 'Van ' + pesos(antes - actual) + ' menos'}` : len === 1 ? 'Ese día no hubo ventas' : 'En esos días no hubo ventas'}${extra}</small>`;
+    }
+    async function cargarResumen() {
+      try { resumenDias = (await api('/api/ventas?resumen=1')).dias; } catch { resumenDias = {}; }
+      const k = $('#kpiComp'); if (k) k.innerHTML = htmlComparar();
     }
 
     async function cargar() {
@@ -161,7 +201,7 @@
     function detalle(g) {
       const prods = productosDe(g);
       return `<div class="vt-det">
-        <div class="vt-prods">${prods.map((x) => `<div class="vt-prod"><span><b>${x.cant}×</b> ${esc(x.nombre)}</span><span>${pesos(x.sub)}</span></div>`).join('')}
+        <div class="vt-prods">${prods.map((x) => `<div class="vt-prod"><span><b>${x.cant}×</b> ${esc(x.nombre)}</span><span>${pesos(x.sub)}${puedeBorrar && x.nombre !== 'Domicilio' ? ` <button class="mini del-txt" data-quitar="${esc(g.k)}" data-nombre="${esc(x.nombre)}" title="Quitar este producto">🗑</button>` : ''}</span></div>`).join('')}
           <div class="vt-prod vt-prod-tot"><span>Total</span><span>${pesos(g.total)}</span></div></div>
         <details class="plegable vt-pedidos"><summary class="hint">Ver los ${g.ventas.length} cobro${g.ventas.length === 1 ? '' : 's'} (#, hora, quién cobró)${puedeBorrar || stiv ? ' · borrar o cambiar día' : ''}</summary>
         ${g.ventas.map((v) => {
@@ -183,7 +223,7 @@
         <div class="kpi"><span>Total vendido</span><b>${pesos(total)}</b><small>${lista.length} persona${lista.length === 1 ? '' : 's'}</small></div>
         <div class="kpi"><span class="metodo m-efectivo"><i></i>Efectivo</span><b>${pesos(ef)}</b><small>${pct(ef)}</small></div>
         <div class="kpi"><span class="metodo m-transferencia"><i></i>Transferencia</span><b>${pesos(tr)}</b><small>${pct(tr)} · ${lista.filter((g) => g.tr && !g.comps.length).length} sin comprobante</small></div>
-        <div class="kpi"><span>Promedio por persona</span><b>${pesos(lista.length ? Math.round(total / lista.length) : 0)}</b></div>`;
+        <div class="kpi kpi-comp" id="kpiComp">${htmlComparar()}</div>`;
 
       $('#tabla').innerHTML = lista.length ? `
         <thead><tr><th>Último cobro</th><th>Persona</th><th>Productos</th><th>Pagó</th><th>Comprobante</th><th class="num">Total</th></tr></thead>
@@ -249,6 +289,7 @@
         });
         return verRecibo({ cliente: g.c, rondas, sede: sedeActual()?.nombre || '' });
       }
+      if (ds.quitar) return abrirQuitar(grupo(ds.quitar), ds.nombre);
       if (ds.mover) return abrirMover(ventaDe(b));
       if (ds.borrar) return abrirBorrar([ventaDe(b)]);
       if (ds.borrarTodo) return abrirBorrar(grupo(ds.borrarTodo).ventas);
@@ -292,7 +333,47 @@
       finally { btn.disabled = false; }
     });
 
-    pintarFiltros(); cargar();
+    // ---------- Quitar un producto (uno por uno) ----------
+    let aQuitar = null;
+    function abrirQuitar(g, nombre) {
+      const con = g.ventas.filter((v) => v.it.some((x) => x[0] === nombre)).sort((a, b) => b.pa - a.pa); // primero lo más reciente
+      const max = con.reduce((t, v) => t + v.it.filter((x) => x[0] === nombre).reduce((s, x) => s + x[1], 0), 0);
+      if (!max) return;
+      aQuitar = { g, nombre, con, max, cant: 1 };
+      pintarQuitar();
+      $('#qiDevolver').checked = true; $('#qiError').textContent = '';
+      $('#modalQuitar').classList.add('show');
+    }
+    function pintarQuitar() {
+      const { g, nombre, max, cant, con } = aQuitar;
+      const unit = con.flatMap((v) => v.it.filter((x) => x[0] === nombre)).reduce((t, x) => t + x[2], 0) / max;
+      $('#qiTxt').innerHTML = `<b>${esc(nombre)}</b> de la venta de <b>${esc(g.c)}</b><br><span class="hint">Tiene ${max} · ${pesos(Math.round(unit))} c/u</span>`;
+      $('#qiCant').innerHTML = `<button type="button" data-qd="-1" ${cant <= 1 ? 'disabled' : ''}>−</button><b>${cant}</b><button type="button" data-qd="1" ${cant >= max ? 'disabled' : ''}>+</button>`;
+      $('#qiSi').textContent = `Quitar ${cant} (−${pesos(Math.round(unit * cant))})`;
+    }
+    $('#qiCant').addEventListener('click', (e) => { const b = e.target.closest('[data-qd]'); if (!b) return; aQuitar.cant = Math.min(aQuitar.max, Math.max(1, aQuitar.cant + Number(b.dataset.qd))); pintarQuitar(); });
+    $('#qiNo').addEventListener('click', () => $('#modalQuitar').classList.remove('show'));
+    $('#qiSi').addEventListener('click', async () => {
+      const btn = $('#qiSi'); btn.disabled = true;
+      try {
+        let falta = aQuitar.cant;
+        for (const v of aQuitar.con) {
+          if (falta <= 0) break;
+          const hay = v.it.filter((x) => x[0] === aQuitar.nombre).reduce((s, x) => s + x[1], 0);
+          let q = Math.min(falta, hay);
+          falta -= q;
+          // un pedido puede tener la misma línea dos veces (ej. dos granizados de 12 oz distintos): se quita hasta completar
+          while (q > 0) {
+            const r = await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ quitarItem: { id: v.id, pa: v.pa, nombre: aQuitar.nombre, cantidad: q, devolver: $('#qiDevolver').checked } }) });
+            q -= r.quitado; if (!r.quitado || !r.total) break;
+          }
+        }
+        $('#modalQuitar').classList.remove('show'); toast(`🗑 Quitado: ${aQuitar.cant}× ${aQuitar.nombre}`);
+      } catch (err) { $('#qiError').textContent = err.message; }
+      finally { btn.disabled = false; cargar(); cargarResumen(); }
+    });
+
+    pintarFiltros(); cargar(); cargarResumen();
   </script>
 </body>
 </html>

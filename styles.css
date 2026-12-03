@@ -1473,3 +1473,8 @@ tr.sin-costo td:first-child b { color: #ffd166; }
 .vt-ped { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: .88rem; }
 .vt-ped .vt-acc { margin: 0; }
 .vt-pedidos > summary { display: flex; gap: 6px; justify-content: flex-start; text-align: left; }
+
+.kpi-comp em { font-style: normal; font-size: .85rem; font-weight: 800; margin-left: 4px; }
+.kpi-comp em.sube { color: var(--ok); }
+.kpi-comp em.baja { color: #ff8fa3; }
+.vt-prod .mini { padding: 1px 6px; margin-left: 6px; }

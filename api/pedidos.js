@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
+import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
 import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
 import { hoyCalendario, jornadaDe, jornadaActual } from '../fechas.js';
@@ -238,6 +238,73 @@ async function handler(req, res) {
           .sort((a, b) => a.creado - b.creado);
         if (!abiertos.length) throw new ErrorUsuario('Esa cuenta ya está pagada');
         return res.status(200).json(await cobrarLista(abiertos, { metodo: body.metodo, partes: body.partes, pagaCon: body.pagaCon }, usuario));
+      }
+
+      // Quitar uno o varios de un producto de una venta ya cobrada (ej. 1 de las 3 Aguila).
+      // { quitarItem: { id, pa, nombre, cantidad, devolver } }. Lo que se quita se descuenta del pago
+      // (primero del efectivo, luego de la transferencia) y, si se pide, vuelve al inventario.
+      if (body.quitarItem) {
+        if (!yo.puede('cancelar') || !yo.puede('ventas')) return prohibido('No tienes permiso para borrar ventas');
+        const { id, pa, nombre } = body.quitarItem;
+        const quitar = Math.max(1, Math.floor(Number(body.quitarItem.cantidad) || 1));
+        const member = await buscarVenta(Number(pa), String(id));
+        if (!member) throw new ErrorUsuario('No se encontró esa venta (recarga la página)');
+        const v = JSON.parse(member);
+        if (nombre === 'Domicilio') throw new ErrorUsuario('El valor del domicilio no se quita por aquí');
+        const t = Date.now();
+        // nuevo pago: lo quitado sale primero del efectivo
+        const repartir = (ef, total, quitado) => { const e = Math.max(0, ef - quitado); return { ef: Math.min(e, total), tr: total - Math.min(e, total) }; };
+        const metodoDe = (ef, total) => (total === 0 || ef === total ? 'efectivo' : ef === 0 ? 'transferencia' : 'mixto');
+        const p = await obtener(String(id));
+        if (p) {
+          const idx = p.items.findIndex((i) => nombreItem(i)[0] === nombre);
+          if (idx < 0) throw new ErrorUsuario('Ese producto ya no está en la venta');
+          const it = p.items[idx], q = it.cantidad || 1, n = Math.min(quitar, q);
+          const unit = (it.subtotal || 0) / q, valor = Math.round(unit * n);
+          // inventario de lo quitado
+          const inventario = await leerInventario();
+          const cons = sinReutilizables(consumoDe([{ ...it, cantidad: n }], inventario, { llevar: !!p.llevar }), inventario);
+          if (body.quitarItem.devolver !== false && !p.inventarioDevuelto && Object.keys(cons).length) {
+            await moverStock(invertir(cons), { tipo: 'cancelado', pedido: p.numero, cliente: p.cliente, usuario, nota: `Quitado de la venta: ${n}× ${nombre}` });
+            if (p.inventario) for (const [k, d] of Object.entries(cons)) { p.inventario[k] = Math.round(((p.inventario[k] || 0) - d) * 1000) / 1000; if (!p.inventario[k]) delete p.inventario[k]; }
+          }
+          if (n >= q) p.items.splice(idx, 1);
+          else p.items[idx] = { ...it, cantidad: q - n, subtotal: (it.subtotal || 0) - valor, ...(it.subtotalOriginal != null ? { subtotalOriginal: Math.round((it.subtotalOriginal / q) * (q - n)) } : {}) };
+          if (!p.items.length) { // no quedó nada: se borra la venta completa
+            await anularVenta({ pago: { registro: member } });
+            if (p.pago) { delete p.pago.registro; p.pago.pagado = false; }
+            p.estado = 'cancelado'; p.ventaBorrada = { por: usuario, en: t, valor: v.t };
+          } else {
+            const totalViejo = p.total;
+            p.total = p.items.reduce((s, i) => s + (i.subtotal || 0), 0) + (p.domicilio?.costo || 0);
+            const efViejo = p.pago.metodo === 'efectivo' ? totalViejo : p.pago.metodo === 'mixto' ? p.pago.efectivo || 0 : 0;
+            const r = repartir(efViejo, p.total, totalViejo - p.total);
+            p.pago.metodo = metodoDe(r.ef, p.total);
+            if (p.pago.metodo === 'mixto') p.pago.efectivo = r.ef; else delete p.pago.efectivo;
+            if (p.pago.partes) p.pago.partes = [{ metodo: 'efectivo', valor: r.ef, quien: p.cliente }, { metodo: 'transferencia', valor: r.tr, quien: p.cliente }].filter((x) => x.valor > 0);
+            await anularVenta({ pago: { registro: member } });
+            delete p.pago.registro;
+            await registrarVenta(p);
+          }
+          (p.historial ||= []).push({ accion: 'producto-quitado', usuario, en: t, nombre, cantidad: n, valor });
+          p.actualizado = t;
+          await guardar(p);
+          return res.status(200).json({ ok: true, quitado: n, valor, total: p.items.length ? p.total : 0 });
+        }
+        // El pedido ya no existe (más de 120 días): se corrige solo el registro de la venta
+        const k = v.it.findIndex((x) => x[0] === nombre);
+        if (k < 0) throw new ErrorUsuario('Ese producto ya no está en la venta');
+        const [, q, sub] = v.it[k], n = Math.min(quitar, q), valor = Math.round((sub / q) * n);
+        if (n >= q) v.it.splice(k, 1); else v.it[k] = [v.it[k][0], q - n, sub - valor, v.it[k][3]];
+        if (!v.it.length) { await borrarVentaRegistro(Number(pa), String(id)); return res.status(200).json({ ok: true, quitado: n, valor, total: 0 }); }
+        const efViejo = v.m === 'efectivo' ? v.t : v.m === 'mixto' ? v.ef || 0 : 0;
+        v.t -= valor;
+        const r = repartir(efViejo, v.t, valor);
+        v.m = metodoDe(r.ef, v.t);
+        if (v.m === 'mixto') v.ef = r.ef; else delete v.ef;
+        if (v.pt) v.pt = [['e', r.ef, v.c], ['t', r.tr, v.c]].filter((x) => x[1] > 0);
+        await reemplazarVenta(member, v);
+        return res.status(200).json({ ok: true, quitado: n, valor, total: v.t });
       }
 
       // Borrar una venta (sale de ventas, reportes y cuadre). El pedido queda cancelado y, si se pide, lo que gastó vuelve al inventario.

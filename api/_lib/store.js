@@ -123,7 +123,7 @@ export async function configActual() {
 // El día de una venta es su JORNADA (ver fechas.js): lo vendido de 12 a 6 a. m. cuenta para el día anterior.
 export const diaBogota = jornadaDe;
 
-function nombreItem(i) {
+export function nombreItem(i) {
   if (i.tipo === 'producto') return [i.nombre, i.categoria || 'Otros'];
   return [`Granizado ${i.tamanoNombre || i.tamano + ' oz'}`, 'Granizados'];
 }
@@ -582,11 +582,23 @@ export async function leerAhorroMeta() { const m = redis ? await redis.get(K('ah
 export async function guardarAhorroMeta(m) { if (redis) { if (m) await redis.set(K('ahorro:meta'), m); else await redis.del(K('ahorro:meta')); } else M().ahorroMeta = m; return m; }
 
 // Busca el registro de una venta por hora de pago + id del pedido (devuelve el texto guardado o null)
-async function buscarVenta(pa, id) {
+export async function buscarVenta(pa, id) {
   const l = redis ? await redis.zrange(K('ventas'), pa, pa, { byScore: true }) : M().ventas.filter((x) => x.score === pa).map((x) => x.member);
   const raw = l.find((x) => (typeof x === 'string' ? JSON.parse(x) : x).id === id);
   if (!raw) return null;
   return typeof raw === 'string' ? raw : JSON.stringify(raw);
+}
+// Cambia una venta registrada por otra (misma hora de pago): sirve cuando se quita un producto de una venta vieja
+export async function reemplazarVenta(member, v) {
+  await anularVenta({ pago: { registro: member } });
+  const nuevo = JSON.stringify(v), dia = diaBogota(v.pa);
+  if (redis) {
+    const pl = redis.pipeline();
+    pl.zadd(K('ventas'), { score: v.pa, member: nuevo });
+    for (const [c, x] of camposResumen(v)) pl.hincrby(K('ventas:resumen'), `${dia}|${c}`, x);
+    await pl.exec();
+  } else { M().ventas.push({ score: v.pa, member: nuevo }); sumarResumen(dia, v, 1); }
+  return nuevo;
 }
 // Borra una venta registrada (sale de ventas, reportes y del cuadre). Devuelve la venta borrada o null.
 export async function borrarVentaRegistro(pa, id) {
