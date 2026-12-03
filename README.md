@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v71)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v72)
 
 | Ruta | Qué es |
 |---|---|
@@ -275,3 +275,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **📚 Histórico de meses** (menú → Caja y dinero, permiso reportes): escribir el **total de ventas y de compras** de meses anteriores (separar efectivo/transferencia es opcional). Tabla con todos los meses (📱 app / ✍️ a mano), ventas − compras y cuánto subió o bajó cada mes. Si un mes ya tiene datos en la app, se usan los de la app. Lo escrito sale también en Reportes. Antes estaba escondido al final de Reportes → Mensual.
 - Nuevo en el API: `ventasTotal` / `comprasTotal` (lo no separado queda en `ventasSin` / `comprasSin`).
 - Stiv puede activar "📦 vender aunque no haya inventario" a otros desde **Tomar pedido → 👥 Activar a otros** y ahora también desde **Usuarios → 📦 Vender sin inventario…**.
+
+## v72 · Arreglo
+- Tomar pedido no cargaba tamaños ni sabores con el usuario Stiv (error al conectar el botón "👥 Activar a otros"). Arreglado.

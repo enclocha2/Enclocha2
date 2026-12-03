@@ -570,7 +570,8 @@
       $('#sinStockFila').hidden = false; $('#sinStockChk').checked = true; $('#sinStockChk').disabled = true;
       $('#sinStockQuien').textContent = '(activado por Stiv)';
     }
-    const abrirSinStockOtros = () => abrirSinStockOtrosComun(ajSinStock);
+    // (declaración de función: se puede usar desde arriba, antes de esta línea)
+    function abrirSinStockOtros() { return abrirSinStockOtrosComun(ajSinStock); }
     // ---------- Venta de otro día (quien puede configurar, o Stiv) ----------
     const otroDia = () => !$('#fechaBox').hidden && $('#fechaChk').checked;
     if (puede('configuracion') || esStiv(yo.usuario)) {
