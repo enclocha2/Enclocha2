@@ -85,19 +85,11 @@ export const textoHorario = (s) => {
 // La app solo consulta sola desde la hora de abrir hasta 2 h después de cerrar
 // (para cobros tarde y el cierre de caja). Fuera de eso no gasta nada.
 export const MARGEN_ANTES = 0, MARGEN_DESPUES = 2;
-// Días que se decidió no trabajar (aunque sean de jornada): la app no consulta nada esos días
-export const diasCerrados = new Set();
-export const fijarDiasCerrados = (l) => { diasCerrados.clear(); for (const d of l || []) diasCerrados.add(d); };
-export const cerradoHoy = (t = Date.now()) => diasCerrados.has(jornadaDe(t));
-export function enHorarioOperacion(t = Date.now()) {
-  const j = jornadaDe(t), h = horarioDe(j);
-  if (diasCerrados.has(j)) return false;
-  if (!h) return false;
-  const x = horaJornada(t) + new Date(t).getMinutes() / 60; // hora con minutos (0-5 a. m. = 24-29)
-  return x >= h.abre - MARGEN_ANTES && x < h.cierra + MARGEN_DESPUES;
-}
-export function textoPausa() {
-  if (diasCerrados.has(jornadaActual())) return 'Hoy no se trabaja';
-  const h = horarioDe(jornadaActual());
-  return h ? `Hoy se activa a las ${textoHora(h.abre - MARGEN_ANTES)}` : 'Hoy no hay jornada';
-}
+// La plataforma está SIEMPRE fuera de servicio. Solo funciona en las jornadas que se activan con el botón
+// "✅ Hoy se trabaja" (Inicio). Una jornada activada funciona completa (hasta las 6 a. m. del día siguiente).
+export const diasAbiertos = new Set();
+export const fijarDiasAbiertos = (l) => { diasAbiertos.clear(); for (const d of l || []) diasAbiertos.add(d); };
+export const abiertoHoy = (t = Date.now()) => diasAbiertos.has(jornadaDe(t));
+export const cerradoHoy = (t = Date.now()) => !abiertoHoy(t);
+export const enHorarioOperacion = (t = Date.now()) => abiertoHoy(t);
+export const textoPausa = () => 'Fuera de servicio hasta que se active la jornada';

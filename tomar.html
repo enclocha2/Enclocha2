@@ -169,10 +169,28 @@
   <script type="module">
     import { conPrecioManual, esStiv, vaParaLlevar, GRUPOS, METODOS_PAGO, SECCIONES, pesos, armarItem, agruparCuentas, normalizar, consumoDe, faltantes, textoFaltantes, recetaDe, htmlIncluidos, ajustarIncluidos, cambiarIncluido, conteoIncluido, itemBase } from '/catalog.js';
     import { pagoMixto, requerirSesion, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, puede, pedirEfectivo, pedirComprobante, mostrarQRCliente, transferenciaDe } from '/sesion.js';
-    import { hoy, hoyCalendario, sumarDias, fechaCorta, jornadaDe, jornadaActual } from '/fechas.js';
+    import { hoy, hoyCalendario, sumarDias, fechaCorta, jornadaDe, jornadaActual, cerradoHoy, fijarDiasAbiertos } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     const yo = await requerirSesion('tomar');
+
+    // ---------- Fuera de servicio: sin activar la jornada no se toman pedidos ----------
+    if (cerradoHoy()) {
+      const permiso = puede('configuracion', 'cierre'), otroDiaOk = puede('configuracion') || esStiv(yo.usuario);
+      const m = document.createElement('div');
+      m.className = 'modal show fuera-servicio';
+      m.innerHTML = `<div class="box"><div class="grande">🚫</div><h3>La plataforma está fuera de servicio</h3>
+        <p class="hint" style="margin:0">Para tomar pedidos hay que activar la jornada de hoy.</p>
+        ${permiso ? '<button class="btn" id="fsHoy">✅ Hoy se trabaja</button>' : '<p style="margin:0">Pídele a un administrador que la active.</p>'}
+        ${otroDiaOk ? '<button class="btn ghost" id="fsOtro">📅 Solo voy a registrar una venta de otro día</button>' : ''}
+        <a class="btn ghost" href="/" style="text-align:center;text-decoration:none">Volver al inicio</a></div>`;
+      document.body.appendChild(m);
+      m.querySelector('#fsHoy')?.addEventListener('click', async () => {
+        try { const r = await api('/api/ajustes?r=dias', { method: 'PUT', body: JSON.stringify({ dia: hoy(), abierto: true }) }); fijarDiasAbiertos(r.dias); location.reload(); }
+        catch (e) { toast(e.message, true); }
+      });
+      m.querySelector('#fsOtro')?.addEventListener('click', () => { m.remove(); const c = document.querySelector('#fechaChk'); if (c) { c.checked = true; c.dispatchEvent(new Event('change')); } });
+    }
 
     let cfg;
     try { ({ config: cfg } = await api('/api/catalogo')); }

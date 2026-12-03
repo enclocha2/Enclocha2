@@ -113,7 +113,7 @@
 
   <script type="module">
     import { GRUPOS, SECCIONES, pesos, armarItem, recetaDe, htmlIncluidos, ajustarIncluidos, cambiarIncluido } from '/catalog.js';
-    import { enHorarioOperacion } from '/fechas.js';
+    import { enHorarioOperacion, fijarDiasAbiertos } from '/fechas.js';
     // Link de una sede: /domicilio?sede=<id> (sin ?sede = sede principal)
     const SEDE = new URLSearchParams(location.search).get('sede') || '';
     const LS_PED = 'dom-pedido' + (SEDE ? ':' + SEDE : '');
@@ -135,6 +135,7 @@
     async function cargar() {
       const r = await fetch(conSede('/api/publico'), { cache: 'no-store' });
       info = await r.json();
+      fijarDiasAbiertos(info.diasAbiertos);
       // cfg mínimo para armarItem
       cfg = { tamanos: info.menu.tamanos, sabores: info.menu.sabores, toppings: info.menu.toppings, productos: info.menu.productos || [], categorias: [] };
       if (info.sede && !info.sede.principal) { $('#sedeNombre').hidden = false; $('#sedeNombre').textContent = `🏢 ${info.sede.nombre}${info.sede.direccion ? ' · ' + info.sede.direccion : ''}`; }

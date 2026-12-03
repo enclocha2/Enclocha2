@@ -1152,6 +1152,10 @@ img, svg, video, canvas, iframe { max-width: 100%; }
 .dia-libre { margin: 0 0 16px; }
 .dl-estado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
 .dl-estado.no { border-color: rgba(255, 90, 120, .5); background: rgba(255, 90, 120, .1); }
+.dl-estado.si { border-color: rgba(34, 211, 138, .5); background: rgba(34, 211, 138, .1); }
+.dl-estado .btn-hoy { font-size: 1.1rem !important; padding: 12px 20px !important; background: linear-gradient(120deg, #10b981, #22d38a) !important; color: #06281b !important; }
+.fuera-servicio .box { text-align: center; }
+.fuera-servicio .grande { font-size: 3rem; }
 .mini-btn { width: auto !important; padding: 8px 14px !important; font-size: .9rem !important; margin: 0 !important; }
 .dl-otros { margin-top: 8px; font-size: .9rem; }
 .dl-otros summary { cursor: pointer; color: var(--muted); }

@@ -3,9 +3,9 @@
 //  · Consumo: sale de los movimientos de venta del inventario (y de las semanas ya guardadas en "inv:semanas",
 //    porque los movimientos solo guardan los últimos 3000).
 //  · Se calcula el gasto POR JORNADA de cada insumo (las semanas recientes pesan más) y se multiplica por las
-//    jornadas que vienen (cuenta festivos y días marcados "no se trabaja").
+//    jornadas que vienen (cuenta festivos y días activados a mano).
 //  · Comprar = lo que se va a gastar + margen de seguridad − lo que ya hay. Se redondea al empaque.
-import { leerInventario, leerStock, leerPrestados, listarMovs, leerSemanas, guardarSemanas, comprasEntre, leerCostosManual, leerDiasCerrados, leerResumen } from './store.js';
+import { leerInventario, leerStock, leerPrestados, listarMovs, leerSemanas, guardarSemanas, comprasEntre, leerCostosManual, leerDiasAbiertos, leerResumen } from './store.js';
 import { configActual } from './store.js';
 import { stockDisponible, baseInactiva, normalizar } from '../../catalog.js';
 import { jornadaDe, jornadaActual, inicioSemana, sumarDias, inicioJornada, horarioDe, hoy } from '../../fechas.js';
@@ -30,8 +30,8 @@ function semanasDeMovs(movs) {
 export async function pronostico(q) {
   const dias = Math.min(31, Math.max(1, Math.round(Number(q.dias) || 7)));
   const margen = Math.min(100, Math.max(0, Math.round(Number(q.margen ?? 15))));
-  const [items, stockRaw, prestados, movs, guardadas, cerrados, cfg, costosManual, resumen] = await Promise.all([
-    leerInventario(), leerStock(), leerPrestados(), listarMovs(MAX_MOVS), leerSemanas(), leerDiasCerrados(), configActual(), leerCostosManual(), leerResumen(),
+  const [items, stockRaw, prestados, movs, guardadas, abiertos, cfg, costosManual, resumen] = await Promise.all([
+    leerInventario(), leerStock(), leerPrestados(), listarMovs(MAX_MOVS), leerSemanas(), leerDiasAbiertos(), configActual(), leerCostosManual(), leerResumen(),
   ]);
   const stock = stockDisponible(stockRaw, items, prestados);
   const H = jornadaActual(), semActual = inicioSemana(H);
@@ -54,7 +54,8 @@ export async function pronostico(q) {
 
   // 2) Jornadas que vienen (desde la de hoy)
   const periodo = Array.from({ length: dias }, (_, i) => sumarDias(H, i));
-  const jornadasPeriodo = periodo.filter((d) => horarioDe(d) && !cerrados.includes(d));
+  // las del horario (jue–dom y festivos) más las que ya se activaron a mano
+  const jornadasPeriodo = periodo.filter((d) => horarioDe(d) || abiertos.includes(d));
 
   // 3) Costo por unidad: última compra (6 meses) ÷ lo que entró al inventario, o el costo puesto a mano
   const hace = (n) => sumarDias(hoy(), -n);

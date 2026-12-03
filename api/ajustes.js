@@ -1,6 +1,6 @@
 import { sesion } from './_lib/auth.js';
 import { esStiv } from '../catalog.js';
-import { leerAjustes, guardarAjustes, leerDiasCerrados, guardarDiasCerrados } from './_lib/store.js';
+import { leerAjustes, guardarAjustes, leerDiasAbiertos, guardarDiasAbiertos } from './_lib/store.js';
 import { conSede } from './_lib/sede.js';
 
 export const DOM_DEFECTO = { activo: false, soloEnHorario: true, minimo: 0, mensaje: '', whatsapp: '', local: null, tarifas: [], zonas: [] };
@@ -13,16 +13,16 @@ async function handler(req, res) {
   const usuario = yo.usuario;
 
   try {
-    // Días que no se trabaja: { dia: 'AAAA-MM-DD', cerrado: true|false }
+    // Jornadas que se trabajan (sin activar, todo está fuera de servicio): { dia: 'AAAA-MM-DD', abierto: true|false }
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
     if (q.r === 'dias') {
-      if (req.method === 'GET') return res.status(200).json({ dias: await leerDiasCerrados() });
+      if (req.method === 'GET') return res.status(200).json({ dias: await leerDiasAbiertos() });
       if (req.method === 'PUT') {
-        if (!yo.puede('configuracion', 'cierre')) return res.status(403).json({ error: 'No tienes permiso para cerrar días' });
+        if (!yo.puede('configuracion', 'cierre')) return res.status(403).json({ error: 'No tienes permiso para activar o cerrar la jornada' });
         const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
         if (!/^\d{4}-\d{2}-\d{2}$/.test(b.dia || '')) return res.status(400).json({ error: 'Fecha no válida' });
-        const l = await leerDiasCerrados();
-        return res.status(200).json({ dias: await guardarDiasCerrados(b.cerrado ? [...l, b.dia] : l.filter((d) => d !== b.dia)) });
+        const l = await leerDiasAbiertos();
+        return res.status(200).json({ dias: await guardarDiasAbiertos(b.abierto ? [...l, b.dia] : l.filter((d) => d !== b.dia)) });
       }
     }
 

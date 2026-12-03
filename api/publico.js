@@ -4,7 +4,7 @@
 // POST /api/publico            → crear pedido a domicilio
 import { randomUUID, randomBytes } from 'node:crypto';
 import { agruparCuentas, cuentaDe, vistaItem, armarItem, consumoDe, SECCIONES, faltantes, distanciaKm, tarifaPorKm, coordValida, itemBase, recetaDe, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { listar, configActual, siguienteNumero, guardar, obtener, leerAjustes, leerInventario, moverStock, limitar, leerStock, leerPrestados, moverPrestados, leerDiasCerrados } from './_lib/store.js';
+import { listar, configActual, siguienteNumero, guardar, obtener, leerAjustes, leerInventario, moverStock, limitar, leerStock, leerPrestados, moverPrestados, leerDiasAbiertos } from './_lib/store.js';
 import { horarioDe, jornadaActual, horaJornada, textoHorario, hoy } from '../fechas.js';
 import { DOM_DEFECTO } from './ajustes.js';
 import { conSede, sedesCache } from './_lib/sede.js';
@@ -37,13 +37,15 @@ function cotizar(dom, { ubicacion, zona }) {
 }
 const configurado = (dom) => (dom.local && dom.tarifas?.length) || dom.zonas?.length;
 
-function estadoAbierto(dom, cerrados = []) {
-  if (dom.activo && cerrados.includes(jornadaActual())) return { abierto: false, motivo: dom.mensajeCerrado || 'Hoy no estamos atendiendo. ¡Te esperamos en la próxima jornada!' };
+function estadoAbierto(dom, abiertos = []) {
+  // sin activar la jornada ("Hoy se trabaja"), no se reciben domicilios
+  if (dom.activo && !abiertos.includes(jornadaActual())) return { abierto: false, motivo: dom.mensajeCerrado || 'Hoy no estamos atendiendo. ¡Te esperamos en la próxima jornada!' };
   if (!dom.activo) return { abierto: false, motivo: dom.mensaje || 'Por ahora no estamos recibiendo domicilios.' };
   if (!configurado(dom)) return { abierto: false, motivo: 'Estamos configurando los domicilios. Vuelve pronto.' };
   if (!dom.soloEnHorario) return { abierto: true };
   const j = jornadaActual(), h = horarioDe(j), ahora = horaJornada(Date.now());
-  if (h && ahora >= h.abre && ahora < h.cierra) return { abierto: true, horario: textoHorario(j) };
+  if (!h) return { abierto: true }; // día sin horario programado pero activado a mano
+  if (ahora >= h.abre && ahora < h.cierra) return { abierto: true, horario: textoHorario(j) };
   return { abierto: false, motivo: 'Estamos cerrados en este momento. Atendemos jueves a domingo y lunes festivos desde las 4:00 p. m.' };
 }
 
@@ -102,7 +104,7 @@ async function handler(req, res) {
         toppings: cfg.toppings.filter((t) => t.activo && agotado('topping', t.id)).map((t) => t.id),
       };
       return res.status(200).json({
-        ...estadoAbierto(dom, await leerDiasCerrados()),
+        ...estadoAbierto(dom, await leerDiasAbiertos()), diasAbiertos: (await leerDiasAbiertos()).filter((d) => d >= jornadaActual()),
         // las cervezas que van incluidas (Coronita de la pecera, Corona de la nevera)
         menu: { tamanos, sabores: cfg.sabores.filter((s) => s.activo), toppings: cfg.toppings.filter((t) => t.activo),
           productos: cfg.productos.filter((p) => tamanos.some((t) => recetaDe(t, cfg).producto === p.id)).map(({ id, nombre, categoria, usa, sinInventario }) => ({ id, nombre, categoria, activo: true, precio: 1, ...(usa ? { usa } : {}), ...(sinInventario ? { sinInventario } : {}) })) },
@@ -122,7 +124,7 @@ async function handler(req, res) {
       const b = leer(req);
       if (b.web) return res.status(201).json({ ok: true }); // campo trampa para robots
       if (!(await limitar(`dom:${ip(req)}`, 5, 1800))) return res.status(429).json({ error: 'Ya enviaste varios pedidos. Si necesitas algo más, escríbenos.' });
-      const est = estadoAbierto(dom, await leerDiasCerrados());
+      const est = estadoAbierto(dom, await leerDiasAbiertos());
       if (!est.abierto) return res.status(400).json({ error: est.motivo });
 
       const cliente = txt(b.cliente, 60);

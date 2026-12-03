@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, sedeActual, SEDE_PRINCIPAL } from './_lib/store.js';
+import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
 import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
 import { hoyCalendario, jornadaDe, jornadaActual } from '../fechas.js';
@@ -96,6 +96,8 @@ async function handler(req, res) {
     if (req.method === 'POST') {
       if (!yo.puede('tomar')) return prohibido('No tienes permiso para tomar pedidos');
       const body = leer(req);
+      // Fuera de servicio: sin activar la jornada ("✅ Hoy se trabaja") no se toman pedidos (sí se registran ventas de otro día)
+      if (!body.fecha && !(await jornadaAbierta())) throw new ErrorUsuario('La plataforma está fuera de servicio. Actívala en Inicio → "✅ Hoy se trabaja".');
 
       // ¿Se agrega a una cuenta abierta?
       // Una "cuenta" es todo lo que pide una persona en la jornada; cada vez que vuelve es una RONDA nueva.

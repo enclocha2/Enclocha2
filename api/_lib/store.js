@@ -453,7 +453,21 @@ export async function guardarPresupuestoBase(p) {
   return p;
 }
 
-// ---------- Días que no se trabaja (para todas las sedes) ----------
+// ---------- Jornadas activadas con "Hoy se trabaja" (para todas las sedes) ----------
+// Sin activar, la plataforma está fuera de servicio. Se guardan desde ayer en adelante.
+export async function leerDiasAbiertos() {
+  const l = redis ? await redis.get('dias:abiertos') : mem.diasAbiertos;
+  return Array.isArray(l) ? l : [];
+}
+export async function guardarDiasAbiertos(lista) {
+  const desde = jornadaDe(Date.now() - 86400000);
+  const l = [...new Set(lista)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= desde).sort().slice(0, 60);
+  if (redis) await redis.set('dias:abiertos', l); else mem.diasAbiertos = l;
+  return l;
+}
+export const jornadaAbierta = async (j = jornadaDe(Date.now())) => (await leerDiasAbiertos()).includes(j);
+
+// ---------- Días que no se trabaja (versión anterior, ya no se usa) ----------
 export async function leerDiasCerrados() {
   const l = redis ? await redis.get('dias:cerrados') : mem.diasCerrados;
   return Array.isArray(l) ? l : [];

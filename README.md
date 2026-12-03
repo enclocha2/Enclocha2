@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v65)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v66)
 
 | Ruta | Qué es |
 |---|---|
@@ -243,3 +243,10 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Bolsas ziploc**: se crea solo el ítem "Bolsas ziploc" (regla nueva *🛍️ Dulces aparte*). Al armar un granizado hay una casilla "🛍️ Dulces aparte": se descuenta una bolsa por granizado.
 - **🔮 Qué comprar** (`/pronostico`): calcula el gasto **por jornada** de cada insumo (últimas 6 semanas, las recientes pesan más), lo multiplica por las jornadas de los próximos 7 o 14 días (festivos y días "no se trabaja" incluidos), suma un colchón (0–25 %) y resta lo que hay. Redondea al empaque de la última compra y estima el costo. También muestra lo que alcanza, insumos sin inventario que se compran siempre (hielo, gas…) y las ventas esperadas. Botón para copiar la lista a WhatsApp. Las semanas cerradas se guardan en `inv:semanas` para no perderlas cuando se llenan los movimientos.
 - **Cierre de caja**: campo **"Efectivo que hay realmente en la caja"**. Se escribe directo o se cuentan billetes (opcional) y se llena solo. El cuadre usa ese valor (`efectivoReal`; si no se escribe, la suma del conteo).
+
+## v66 · Siempre fuera de servicio hasta "✅ Hoy se trabaja"
+- La plataforma arranca **siempre fuera de servicio**: no consulta nada sola, las pantallas no muestran pedidos, Tomar pedido sale bloqueado (el servidor también lo rechaza) y la página de domicilios dice cerrado.
+- En **Inicio** está el botón **"✅ Hoy se trabaja"** (permiso de *configuración* o *cierre*; también sale en Tomar pedido). Activa la jornada de hoy para todas las sedes hasta las 6 a. m. del día siguiente, sin importar el horario. "🚫 Cerrar por hoy" la vuelve a apagar. En "Dejar activado otro día" se pueden activar días por adelantado.
+- Fuera de servicio se puede seguir cobrando lo pendiente, hacer el cierre, ver ventas/reportes y registrar ventas de otro día.
+- Se guarda en la llave compartida `dias:abiertos` (la lista vieja `dias:cerrados` ya no se usa). El pronóstico de compras cuenta las jornadas del horario más las activadas a mano.
+- Domicilios: con la jornada activada y "solo en horario", atiende en el horario normal; si se activó un día sin horario (ej. martes), atiende todo el día.

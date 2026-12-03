@@ -17,7 +17,7 @@ export async function requerirSesion(...permisosPagina) {
     if (r.status === 401) { irALogin(); return new Promise(() => {}); }
     const data = await r.json();
     yoActual = data;
-    fijarDiasCerrados(data.diasCerrados); // días que no se trabaja: no se consulta nada
+    fijarDiasAbiertos(data.diasAbiertos); // solo las jornadas activadas funcionan; el resto, fuera de servicio
     if (permisosPagina.length && !puede(...permisosPagina)) {
       document.body.style.visibility = 'visible';
       montarNav(data);
@@ -86,19 +86,17 @@ export function cadaTanto(fn, ms) {
   setInterval(() => { if (!document.hidden && enHorarioOperacion()) fn(); }, ms);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && enHorarioOperacion()) fn(); });
 }
-import { enHorarioOperacion, textoPausa, fijarDiasCerrados, cerradoHoy } from '/fechas.js';
+import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '65';
+export const VERSION = '66';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
 export function avisoHorario(contenedor, alRevisar) {
   const pintar = () => {
     const fuera = !enHorarioOperacion();
-    contenedor.hidden = !fuera;
-    if (fuera && cerradoHoy()) contenedor.innerHTML = `<span>🚫 Hoy no se trabaja · la app está fuera de servicio y no consulta nada. Para reactivarla: Inicio → "✅ Sí se trabaja hoy".</span>`;
-    else if (fuera) contenedor.innerHTML = `<span>🌙 Fuera de horario · la actualización automática está en pausa (${textoPausa()}).</span>
-      <button type="button" class="mini">🔄 Revisar ahora</button>`;
+    contenedor.hidden = !fuera || /^\/(index)?$/.test(location.pathname); // en Inicio ya está el botón "Hoy se trabaja"
+    if (fuera) contenedor.innerHTML = `<span>🚫 <b>Fuera de servicio</b> · la plataforma no funciona hasta que se active la jornada. ${puede('configuracion', 'cierre') ? '<a href="/">Ir a Inicio → "✅ Hoy se trabaja"</a>' : 'Pídele a un administrador que active la jornada.'}</span>`;
     contenedor.querySelector('button')?.addEventListener('click', alRevisar);
   };
   pintar();
