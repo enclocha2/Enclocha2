@@ -74,7 +74,7 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { esStiv, pesos, partesDe, normalizar, txtRondas } from '/catalog.js';
+    import { esStiv, pesos, partesDe, normalizar } from '/catalog.js';
     import { requerirSesion, api, esc, toast, verArchivo, puede, verRecibo, pedirComprobante, sedeActual } from '/sesion.js';
     import { hoyCalendario, hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaHora, fechaLarga, jornadaDe, diaDe, nombreDia, textoHorario } from '/fechas.js';
 
@@ -139,6 +139,15 @@
     };
     const ventasFiltradas = () => filtrados().flatMap((g) => g.ventas);
 
+    // Todos los productos de la persona juntos (sin importar en qué ronda los pidió)
+    function productosDe(g) {
+      const m = new Map();
+      for (const v of g.ventas) for (const [nombre, cant, sub] of v.it) {
+        const x = m.get(nombre) || { nombre, cant: 0, sub: 0 };
+        x.cant += cant; x.sub += sub; m.set(nombre, x);
+      }
+      return [...m.values()].sort((a, b) => b.cant - a.cant || a.nombre.localeCompare(b.nombre));
+    }
     function etiquetaPago(g) {
       if (g.metodo === 'efectivo') return `<span class="metodo m-efectivo"><i></i>Efectivo</span>`;
       if (g.metodo === 'transferencia') return `<span class="metodo m-transferencia"><i></i>Transferencia</span>`;
@@ -150,15 +159,18 @@
         + (g.comps.length ? '' : `<span class="hint">sin foto</span>`) + ` <button class="mini" data-subir="${esc(g.k)}" title="Adjuntar la foto del comprobante">📷${g.comps.length ? '' : ' Adjuntar'}</button>`;
     }
     function detalle(g) {
-      return `<div class="vt-det">${g.ventas.map((v, i) => {
-        const pt = partesDe(v);
-        return `<div class="vt-ronda">
-          <div class="vt-rcab"><b>Ronda ${i + 1}</b> <span class="hint">${fechaHora(v.pa)}${jornadaDe(v.pa) !== diaDe(v.pa) ? ` (jornada del ${nombreDia(jornadaDe(v.pa))})` : ''} · #${v.n} · tomó ${esc(v.u)} · cobró ${esc(v.cb)}</span>
-            <span>${v.m === 'efectivo' ? '💵' : v.m === 'transferencia' ? '📲' : `💵 ${pesos(pt.efectivo)} + 📲 ${pesos(pt.transferencia)}`}${v.pc ? ` <span class="hint">· pagó con ${pesos(v.pc)}</span>` : ''}</span><b>${pesos(v.t)}</b></div>
-          <div class="hint">${v.it.map((x) => `${x[1]}× ${esc(x[0])}`).join(' · ')}${v.pt ? `<br>${v.pt.map(([m, x, q]) => `${esc(q)} ${m === 'e' ? '💵' : '📲'} ${pesos(x)}`).join(' · ')}` : ''}</div>
-          <div class="vt-acc">${stiv ? `<button class="mini" data-mover="${esc(v.id)}" data-pa="${v.pa}">📅 Cambiar día</button>` : ''}${puedeBorrar ? `<button class="mini del-txt" data-borrar="${esc(v.id)}" data-pa="${v.pa}">🗑 Borrar</button>` : ''}</div>
-        </div>`; }).join('')}
-        <div class="vt-acc"><button class="mini" data-recibo="${esc(g.k)}">🧾 Comprobante de ${esc(g.c)}</button>${puedeBorrar && g.ventas.length > 1 ? `<button class="mini del-txt" data-borrar-todo="${esc(g.k)}">🗑 Borrar todo (${g.ventas.length})</button>` : ''}</div></div>`;
+      const prods = productosDe(g);
+      return `<div class="vt-det">
+        <div class="vt-prods">${prods.map((x) => `<div class="vt-prod"><span><b>${x.cant}×</b> ${esc(x.nombre)}</span><span>${pesos(x.sub)}</span></div>`).join('')}
+          <div class="vt-prod vt-prod-tot"><span>Total</span><span>${pesos(g.total)}</span></div></div>
+        <details class="plegable vt-pedidos"><summary class="hint">Ver los ${g.ventas.length} cobro${g.ventas.length === 1 ? '' : 's'} (#, hora, quién cobró)${puedeBorrar || stiv ? ' · borrar o cambiar día' : ''}</summary>
+        ${g.ventas.map((v) => {
+          const pt = partesDe(v);
+          return `<div class="vt-ped"><span><b>#${v.n}</b> <span class="hint">${fechaHora(v.pa)}${jornadaDe(v.pa) !== diaDe(v.pa) ? ` (jornada del ${nombreDia(jornadaDe(v.pa))})` : ''} · cobró ${esc(v.cb)}</span></span>
+            <span>${v.m === 'efectivo' ? '💵' : v.m === 'transferencia' ? '📲' : `💵 ${pesos(pt.efectivo)} + 📲 ${pesos(pt.transferencia)}`}${v.pc ? ` <span class="hint">pagó con ${pesos(v.pc)}</span>` : ''} <b>${pesos(v.t)}</b></span>
+            <span class="vt-acc">${stiv ? `<button class="mini" data-mover="${esc(v.id)}" data-pa="${v.pa}">📅</button>` : ''}${puedeBorrar ? `<button class="mini del-txt" data-borrar="${esc(v.id)}" data-pa="${v.pa}" title="Borrar este cobro">🗑</button>` : ''}</span></div>`; }).join('')}
+        </details>
+        <div class="vt-acc"><button class="mini" data-recibo="${esc(g.k)}">🧾 Comprobante de ${esc(g.c)}</button>${puedeBorrar && g.ventas.length > 1 ? `<button class="mini del-txt" data-borrar-todo="${esc(g.k)}">🗑 Borrar todo</button>` : ''}</div></div>`;
     }
 
     function render() {
@@ -168,17 +180,17 @@
       const ef = lista.reduce((s, g) => s + g.ef, 0), tr = lista.reduce((s, g) => s + g.tr, 0);
       const pct = (x) => (total ? Math.round((x / total) * 100) : 0) + '%';
       $('#kpis').innerHTML = `
-        <div class="kpi"><span>Total vendido</span><b>${pesos(total)}</b><small>${lista.length} persona${lista.length === 1 ? '' : 's'} · ${vs.length} ronda${vs.length === 1 ? '' : 's'}</small></div>
+        <div class="kpi"><span>Total vendido</span><b>${pesos(total)}</b><small>${lista.length} persona${lista.length === 1 ? '' : 's'}</small></div>
         <div class="kpi"><span class="metodo m-efectivo"><i></i>Efectivo</span><b>${pesos(ef)}</b><small>${pct(ef)}</small></div>
         <div class="kpi"><span class="metodo m-transferencia"><i></i>Transferencia</span><b>${pesos(tr)}</b><small>${pct(tr)} · ${lista.filter((g) => g.tr && !g.comps.length).length} sin comprobante</small></div>
         <div class="kpi"><span>Promedio por persona</span><b>${pesos(lista.length ? Math.round(total / lista.length) : 0)}</b></div>`;
 
       $('#tabla').innerHTML = lista.length ? `
-        <thead><tr><th>Último cobro</th><th>Persona</th><th>Rondas</th><th>Pagó</th><th>Comprobante</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>Último cobro</th><th>Persona</th><th>Productos</th><th>Pagó</th><th>Comprobante</th><th class="num">Total</th></tr></thead>
         <tbody>${lista.map((g) => `<tr class="clic vt-fila ${abiertos.has(g.k) ? 'abierta' : ''}" data-g="${esc(g.k)}">
           <td style="white-space:nowrap">${fechaHora(g.pa)}</td>
           <td><b>${esc(g.c)}</b> <span class="flecha-vt">${abiertos.has(g.k) ? '▴' : '▾'}</span></td>
-          <td>${txtRondas(g.ventas.length)}<br><span class="hint">${g.ventas.map((v) => '#' + v.n).join(' ')}</span></td>
+          <td class="vt-resumen">${productosDe(g).map((x) => `<b>${x.cant}×</b> ${esc(x.nombre)}`).join('<br>')}</td>
           <td>${etiquetaPago(g)}</td>
           <td>${celdaComp(g)}</td>
           <td class="num"><b>${pesos(g.total)}</b></td></tr>
