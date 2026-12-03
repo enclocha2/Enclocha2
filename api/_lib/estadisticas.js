@@ -41,7 +41,13 @@ export default async function handler(req, res) {
     else {
       const n = (v) => Math.max(0, Math.round(Number(v) || 0));
       const d = { ventasEf: n(b.ventasEf), ventasTr: n(b.ventasTr), comprasEf: n(b.comprasEf), comprasTr: n(b.comprasTr) };
-      if (!d.ventasEf && !d.ventasTr && !d.comprasEf && !d.comprasTr) return res.status(400).json({ error: 'Escribe al menos un valor' });
+      // También se puede escribir solo el TOTAL del mes (sin separar efectivo/transferencia): lo que no se separe queda en "Sin"
+      for (const k of ['ventas', 'compras']) {
+        const tot = n(b[k + 'Total']), sep = d[k + 'Ef'] + d[k + 'Tr'];
+        if (tot && tot < sep) return res.status(400).json({ error: `El total de ${k} es menor que efectivo + transferencia` });
+        d[k + 'Sin'] = tot ? tot - sep : 0;
+      }
+      if (!d.ventasEf && !d.ventasTr && !d.ventasSin && !d.comprasEf && !d.comprasTr && !d.comprasSin) return res.status(400).json({ error: 'Escribe al menos un valor' });
       h[b.mes] = d;
     }
     return res.status(200).json({ historico: await guardarHistorico(h) });
@@ -91,10 +97,10 @@ export default async function handler(req, res) {
       const h = historico[mes];
       if (h && !dias.length && !c.length) {
         // mes de antes de la app: se usan los totales escritos a mano
-        const v = h.ventasEf + h.ventasTr, cm = h.comprasEf + h.comprasTr, g = cm + fijos + caja;
+        const v = h.ventasEf + h.ventasTr + (h.ventasSin || 0), cm = h.comprasEf + h.comprasTr + (h.comprasSin || 0), g = cm + fijos + caja;
         return { alDia: null, mes, manual: true, ventas: v, efectivo: h.ventasEf, transferencia: h.ventasTr, n: 0, jornadas: 0,
           jornadasProgramadas: programadas.length, jornadasTranscurridas: programadas.filter((d) => d <= hoyJ).length,
-          compras: cm, comprasEf: h.comprasEf, comprasTr: h.comprasTr, comprasOtro: 0, comprasPorCat: {}, fijos, caja, gastos: g, utilidad: v - g };
+          compras: cm, comprasEf: h.comprasEf, comprasTr: h.comprasTr, comprasOtro: h.comprasSin || 0, comprasPorCat: {}, fijos, caja, gastos: g, utilidad: v - g };
       }
       return {
         alDia,

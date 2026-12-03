@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v68)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v71)
 
 | Ruta | Qué es |
 |---|---|
@@ -260,3 +260,18 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - En Tomar pedido, junto a "📦 Vender aunque no haya inventario", Stiv tiene **👥 Activar a otros**: una lista de usuarios con casillas. A quien se le marque puede vender aunque el inventario diga que no hay (el servidor también lo respeta).
 - Esos usuarios ven la opción marcada "(activado por Stiv)" pero no la pueden cambiar. Solo Stiv la prende o la quita, y su propia casilla sigue siendo solo para él.
 - Se guarda en los ajustes compartidos: `sinStockPara` (ids de usuario). Ruta: `PUT /api/ajustes?r=sinstock { usuario, activo }`.
+
+## v69 · Pedidos: vuelve la lista de lo que van pidiendo
+- **📋 Pedidos** muestra otra vez **todo lo que se toma**: arriba los **pedidos del local** en tarjetas sencillas (lo más nuevo arriba) con #, hora, persona, ronda, qué pidió (sabores, toppings, dulces aparte, adicionales, notas), quién lo tomó, si ya pagó o debe y el total. Sin botones de preparar/entregar. "💳 Ver su cuenta" abre Cuentas filtrado por esa persona.
+- Suena y titila con cada pedido nuevo (del local y domicilios).
+- Abajo, los **🛵 domicilios** con su flujo Preparar → Salió → Entregado (solo salen si hay domicilios hoy). Filtro Todo / Local / Domicilios.
+
+## v70 · Por entregar en el local y revisión según el ritmo de pedidos
+- Los pedidos del local quedan **"por entregar"** (aunque ya estén pagados) y salen arriba en Pedidos, el más viejo primero, con un botón grande **✅ Entregado**. Al tocarlo se quita de la lista y pasa a "✅ Entregados hoy" (plegado), donde sigue diciendo si está pagado. "↩ No se ha entregado" lo devuelve. No hay "preparando": solo por entregar → entregado.
+- **Cada cuánto revisa Pedidos**: el servidor calcula el tiempo promedio entre un pedido y el siguiente (con los últimos 250 pedidos, dentro de la misma jornada y sin contar huecos de más de 1 hora) y la pantalla pregunta con ese ritmo. Límites: mínimo 5 s, máximo 2 min; mientras haya menos de 5 pedidos para promediar, cada 10 s. El ritmo se ve en la línea "En línea · revisa cada X s".
+- **🔄 Auto ON / ⏸️ Auto OFF** (arriba en Pedidos): apaga o prende la actualización automática (se recuerda en ese celular/computador). Siempre está el botón **"🔄 Actualizar ahora"** en la línea de estado.
+
+## v71 · Histórico de meses y "vender sin inventario" también en Usuarios
+- **📚 Histórico de meses** (menú → Caja y dinero, permiso reportes): escribir el **total de ventas y de compras** de meses anteriores (separar efectivo/transferencia es opcional). Tabla con todos los meses (📱 app / ✍️ a mano), ventas − compras y cuánto subió o bajó cada mes. Si un mes ya tiene datos en la app, se usan los de la app. Lo escrito sale también en Reportes. Antes estaba escondido al final de Reportes → Mensual.
+- Nuevo en el API: `ventasTotal` / `comprasTotal` (lo no separado queda en `ventasSin` / `comprasSin`).
+- Stiv puede activar "📦 vender aunque no haya inventario" a otros desde **Tomar pedido → 👥 Activar a otros** y ahora también desde **Usuarios → 📦 Vender sin inventario…**.

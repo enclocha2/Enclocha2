@@ -32,7 +32,7 @@
     <section id="tabUsuarios">
       <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <p class="hint" style="margin:0">Toca ✏️ para cambiar el rol, la contraseña o darle permisos especiales a una persona.</p>
-        <button class="btn alt" id="uNuevo" style="width:auto;padding:10px 16px">+ Nuevo usuario</button>
+        <div class="row" style="gap:8px"><button class="btn ghost" id="uSinStock" hidden style="width:auto;padding:10px 16px">📦 Vender sin inventario…</button><button class="btn alt" id="uNuevo" style="width:auto;padding:10px 16px">+ Nuevo usuario</button></div>
       </div>
       <div class="card" style="margin-top:10px"><div class="tabla-wrap"><table class="tabla" id="uTabla"></table></div></div>
     </section>
@@ -121,12 +121,14 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { PERMISOS, ROLES, TODOS_PERMISOS } from '/catalog.js';
-    import { requerirSesion, api, esc, toast, puede, cambiarSede } from '/sesion.js';
+    import { PERMISOS, ROLES, TODOS_PERMISOS, esStiv } from '/catalog.js';
+    import { requerirSesion, api, esc, toast, puede, cambiarSede, abrirSinStockOtros } from '/sesion.js';
     import { fechaHora } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     const yoSesion = await requerirSesion('usuarios', 'sedes');
+    // Solo Stiv: a quién le deja vender aunque no haya inventario
+    if (esStiv(yoSesion.usuario)) { document.querySelector('#uSinStock').hidden = false; document.querySelector('#uSinStock').addEventListener('click', () => abrirSinStockOtros()); }
     if (!puede('usuarios')) { $('#tabs [data-tab="usuarios"]').remove(); $('#tabs [data-tab="roles"]').remove(); }
     if (!puede('sedes')) $('#tabs [data-tab="sedes"]').remove();
 

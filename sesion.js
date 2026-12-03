@@ -77,6 +77,7 @@ export async function traerPedidos(estado) {
   estado.rev = d.rev;
   estado.pedidos = d.pedidos;
   estado.persistente = d.persistente;
+  if (d.ritmo !== undefined) estado.ritmo = d.ritmo;
   return true;
 }
 
@@ -88,7 +89,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '68';
+export const VERSION = '71';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -157,12 +158,13 @@ export const SECCIONES_NAV = [
     { href: '/', ico: '🏠', txt: 'Inicio', principal: true },
     { href: '/tomar', ico: '🧾', txt: 'Tomar pedido', corto: 'Tomar', principal: true, perm: ['tomar'] },
     { href: '/cuentas', ico: '💳', txt: 'Cuentas y rondas', corto: 'Cuentas', principal: true, perm: ['cuentas'] },
-    { href: '/pedidos', ico: '🛵', txt: 'Domicilios', principal: true, perm: ['pedidos', 'cobrar'] },
+    { href: '/pedidos', ico: '📋', txt: 'Pedidos', principal: true, perm: ['pedidos', 'cobrar'] },
   ] },
   { grupo: 'Caja y dinero', items: [
     { href: '/cierre', ico: '🔒', txt: 'Cierre de caja', perm: ['cierre'] },
     { href: '/ventas', ico: '💰', txt: 'Ventas', perm: ['ventas'] },
     { href: '/reportes', ico: '📊', txt: 'Reportes', perm: ['reportes'] },
+    { href: '/historico', ico: '📚', txt: 'Histórico de meses', perm: ['reportes'] },
     { href: '/presupuesto', ico: '💼', txt: 'Presupuesto del mes', perm: ['presupuesto'] },
     { href: '/ahorro', ico: '🐷', txt: 'Ahorro', perm: ['presupuesto'] },
     { href: '/compras', ico: '🛒', txt: 'Compras', perm: ['compras', 'compras_editar'] },
@@ -652,3 +654,30 @@ export const rondasRecibo = (rondas) => rondas.map(({ n, pedido: p }) => ({
   items: [...p.items.map((i) => [i.tipo === 'producto' ? i.nombre : `Granizado ${i.tamanoNombre || ''}${i.sabores?.length ? ' (' + i.sabores.map((x) => x.nombre || x).join(' + ') + ')' : ''}`, i.cantidad || 1, i.subtotal || 0]),
     ...(p.domicilio?.costo ? [['Domicilio', 1, p.domicilio.costo]] : [])],
 }));
+
+// ---------- Stiv: activar o quitar "vender aunque no haya inventario" a los demás usuarios ----------
+// aj = lo que devuelve /api/ajustes (si no se pasa, se consulta)
+export async function abrirSinStockOtros(aj) {
+  if (!aj?.usuarios) { try { aj = await api('/api/ajustes'); } catch (e) { return toast(e.message, true); } }
+  if (!aj.usuarios) return toast('Solo Stiv puede cambiar esta opción', true);
+  const m = document.createElement('div');
+  m.className = 'modal show';
+  const para = new Set(aj.sinStockPara || []);
+  m.innerHTML = `<div class="box"><h3>📦 Vender aunque no haya inventario</h3>
+    <p class="hint" style="margin:0">A quien se lo actives puede vender aunque el inventario diga que no hay. Solo tú (Stiv) puedes cambiarlo y queda así hasta que lo quites.</p>
+    <div class="ss-lista">${aj.usuarios.map((u) => `<label class="sin-stock" style="margin:0"><input type="checkbox" data-u="${esc(u.id)}" ${para.has(u.id) ? 'checked' : ''}> 👤 ${esc(u.nombre)}</label>`).join('') || '<p class="hint">No hay otros usuarios.</p>'}</div>
+    <button type="button" class="btn" id="ssListo">Listo</button></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('change', async (e) => {
+    const c = e.target.closest('[data-u]'); if (!c) return;
+    c.disabled = true;
+    try {
+      const r = await api('/api/ajustes?r=sinstock', { method: 'PUT', body: JSON.stringify({ usuario: c.dataset.u, activo: c.checked }) });
+      aj.sinStockPara = r.sinStockPara;
+      const nom = aj.usuarios.find((u) => u.id === c.dataset.u)?.nombre || '';
+      toast(c.checked ? `📦 ${nom} ya puede vender sin inventario` : `📦 ${nom} otra vez depende del inventario`);
+    } catch (err) { c.checked = !c.checked; toast(err.message, true); }
+    c.disabled = false;
+  });
+  m.addEventListener('click', (e) => { if (e.target === m || e.target.id === 'ssListo') m.remove(); });
+}

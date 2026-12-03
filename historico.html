@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+  <title>Enclocha 2 · Histórico de meses</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>📚 Histórico de meses</h1></div>
+    <div class="row"><a href="/reportes">📊 Reportes</a></div>
+  </header>
+
+  <main class="admin" style="max-width:1000px">
+    <section class="card">
+      <h2>✍️ Escribir un mes anterior</h2>
+      <p class="hint" style="margin-top:0">Para los meses de antes de usar la app: escribe cuánto se vendió y cuánto se compró en total. Salen en Reportes y en las comparaciones.</p>
+      <form id="fHist" class="hist-form">
+        <label class="campo"><span>Mes</span><input class="field" type="month" name="mes" required></label>
+        <label class="campo"><span>💰 Total de ventas del mes</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="ventasTotal" placeholder="0"></div></label>
+        <label class="campo"><span>🛒 Total de compras del mes</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="comprasTotal" placeholder="0"></div></label>
+        <details class="plegable ancho" id="separar">
+          <summary class="hint">Separar en efectivo y transferencia (opcional)</summary>
+          <div class="hist-sep">
+            <label class="campo"><span>💵 Ventas en efectivo</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="ventasEf"></div></label>
+            <label class="campo"><span>📲 Ventas por transferencia</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="ventasTr"></div></label>
+            <label class="campo"><span>💵 Compras en efectivo</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="comprasEf"></div></label>
+            <label class="campo"><span>📲 Compras por transferencia</span><div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" inputmode="numeric" name="comprasTr"></div></label>
+          </div>
+          <p class="hint" style="margin:6px 0 0">Si separas, el total puede quedar vacío (se suma solo). Lo que no separes queda como "sin separar".</p>
+        </details>
+        <div class="row" style="gap:8px"><button class="btn" id="hGuardar" style="width:auto">💾 Guardar mes</button><button class="btn ghost" type="reset" id="hLimpiar" style="width:auto">Limpiar</button></div>
+      </form>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <h2>📅 Todos los meses</h2>
+      <p class="hint" style="margin-top:0">📱 = lo registró la app · ✍️ = escrito a mano. Si un mes ya tiene ventas o compras en la app, se usan las de la app (lo escrito a mano no se suma).</p>
+      <div class="tabla-wrap"><table class="tabla" id="tabla"></table></div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { pesos } from '/catalog.js';
+    import { requerirSesion, api, esc, toast } from '/sesion.js';
+    import { hoy, sumarMeses, nombreMes } from '/fechas.js';
+
+    const $ = (s) => document.querySelector(s);
+    await requerirSesion('reportes');
+    const mesTxt = (m) => `${nombreMes(m + '-01')} ${m.slice(0, 4)}`;
+    const mesActual = hoy().slice(0, 7), mesPasado = sumarMeses(mesActual + '-01', -1).slice(0, 7);
+    const fH = $('#fHist');
+    fH.mes.max = mesPasado;
+    let historico = {}, meses = [];
+
+    async function cargar() {
+      try {
+        const [h, e] = await Promise.all([api('/api/ventas?r=historico'), api(`/api/ventas?r=estadisticas&mes=${mesActual}&meses=24`)]);
+        historico = h.historico; meses = e.porMes;
+        // meses escritos a mano de hace más de 2 años también salen
+        const vistos = new Set(meses.map((m) => m.mes));
+        for (const [m, x] of Object.entries(historico)) if (!vistos.has(m)) {
+          const v = x.ventasEf + x.ventasTr + (x.ventasSin || 0), c = x.comprasEf + x.comprasTr + (x.comprasSin || 0);
+          meses.push({ mes: m, manual: true, ventas: v, compras: c, efectivo: x.ventasEf, transferencia: x.ventasTr });
+        }
+        render();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    function render() {
+      const l = meses.filter((m) => m.ventas || m.compras || historico[m.mes]).sort((a, b) => b.mes.localeCompare(a.mes));
+      const tv = l.reduce((t, m) => t + (m.ventas || 0), 0), tc = l.reduce((t, m) => t + (m.compras || 0), 0);
+      $('#kpis').innerHTML = `
+        <div class="kpi"><span>Ventas (todos los meses)</span><b>${pesos(tv)}</b><small>${l.length} mes${l.length === 1 ? '' : 'es'}</small></div>
+        <div class="kpi"><span>Compras</span><b>${pesos(tc)}</b></div>
+        <div class="kpi"><span>Ventas − compras</span><b>${pesos(tv - tc)}</b></div>
+        <div class="kpi"><span>Promedio de ventas por mes</span><b>${pesos(l.length ? Math.round(tv / l.length) : 0)}</b></div>`;
+      $('#tabla').innerHTML = l.length ? `<thead><tr><th>Mes</th><th>Origen</th><th class="num">Ventas</th><th class="num">Compras</th><th class="num">Ventas − compras</th><th></th></tr></thead><tbody>` +
+        l.map((m, i) => {
+          const ant = l[i + 1], dif = ant && ant.ventas ? Math.round(((m.ventas - ant.ventas) / ant.ventas) * 100) : null;
+          const escrito = historico[m.mes], usaManual = !!m.manual;
+          return `<tr>
+            <td><b>${mesTxt(m.mes)}</b>${m.mes === mesActual ? ' <span class="hint">(en curso)</span>' : ''}</td>
+            <td>${usaManual ? '✍️ A mano' : '📱 App'}${escrito && !usaManual ? '<br><span class="hint">lo escrito no se usa (hay datos de la app)</span>' : ''}</td>
+            <td class="num"><b>${pesos(m.ventas)}</b>${dif !== null ? `<br><small class="delta ${dif >= 0 ? 'sube' : 'baja'}">${dif >= 0 ? '▲' : '▼'} ${Math.abs(dif)}%</small>` : ''}${m.efectivo || m.transferencia ? `<br><span class="hint">💵 ${pesos(m.efectivo)} · 📲 ${pesos(m.transferencia)}</span>` : ''}</td>
+            <td class="num">${pesos(m.compras)}</td>
+            <td class="num ${m.ventas - m.compras < 0 ? 'neg' : ''}">${pesos(m.ventas - m.compras)}</td>
+            <td style="white-space:nowrap">${escrito ? `<button class="mini" data-edit="${m.mes}">✏️</button> <button class="del" data-del="${m.mes}">🗑</button>` : ''}</td></tr>`;
+        }).join('') + '</tbody>'
+        : '<tr><td class="empty">Todavía no hay meses. Escribe arriba el primero.</td></tr>';
+    }
+
+    fH.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (fH.mes.value >= mesActual) return toast('Solo meses anteriores al actual', true);
+      try {
+        ({ historico } = await api('/api/ventas?r=historico', { method: 'PUT', body: JSON.stringify(Object.fromEntries(new FormData(fH))) }));
+        toast(`✅ ${mesTxt(fH.mes.value)} guardado`); fH.reset(); $('#separar').open = false; cargar();
+      } catch (err) { toast(err.message, true); }
+    });
+    $('#tabla').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.edit) {
+        const h = historico[b.dataset.edit];
+        fH.mes.value = b.dataset.edit;
+        fH.ventasTotal.value = h.ventasEf + h.ventasTr + (h.ventasSin || 0) || '';
+        fH.comprasTotal.value = h.comprasEf + h.comprasTr + (h.comprasSin || 0) || '';
+        for (const k of ['ventasEf', 'ventasTr', 'comprasEf', 'comprasTr']) fH[k].value = h[k] || '';
+        $('#separar').open = !!(h.ventasEf || h.ventasTr || h.comprasEf || h.comprasTr);
+        fH.scrollIntoView({ behavior: 'smooth' });
+      }
+      if (b.dataset.del) {
+        if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = '¿Borrar?'; setTimeout(() => { b.classList.remove('confirmar'); b.textContent = '🗑'; }, 3000); return; }
+        try { ({ historico } = await api('/api/ventas?r=historico', { method: 'DELETE', body: JSON.stringify({ mes: b.dataset.del }) })); toast('Mes borrado'); cargar(); } catch (err) { toast(err.message, true); }
+      }
+    });
+    cargar();
+  </script>
+</body>
+</html>

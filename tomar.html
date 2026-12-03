@@ -171,7 +171,7 @@
 
   <script type="module">
     import { conPrecioManual, esStiv, vaParaLlevar, GRUPOS, METODOS_PAGO, SECCIONES, pesos, armarItem, agruparCuentas, normalizar, consumoDe, faltantes, textoFaltantes, recetaDe, htmlIncluidos, ajustarIncluidos, cambiarIncluido, conteoIncluido, itemBase } from '/catalog.js';
-    import { pagoMixto, requerirSesion, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, puede, pedirEfectivo, pedirComprobante, mostrarQRCliente, transferenciaDe } from '/sesion.js';
+    import { pagoMixto, requerirSesion, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, puede, pedirEfectivo, pedirComprobante, mostrarQRCliente, transferenciaDe, abrirSinStockOtros as abrirSinStockOtrosComun } from '/sesion.js';
     import { hoy, hoyCalendario, sumarDias, fechaCorta, jornadaDe, jornadaActual, cerradoHoy, fijarDiasAbiertos } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
@@ -570,32 +570,7 @@
       $('#sinStockFila').hidden = false; $('#sinStockChk').checked = true; $('#sinStockChk').disabled = true;
       $('#sinStockQuien').textContent = '(activado por Stiv)';
     }
-    // Stiv: activar o quitar "vender sin inventario" a los demás usuarios
-    function abrirSinStockOtros() {
-      const m = document.createElement('div');
-      m.className = 'modal show';
-      const para = new Set(ajSinStock.sinStockPara || []);
-      const pintar = () => {
-        m.innerHTML = `<div class="box"><h3>📦 Vender aunque no haya inventario</h3>
-          <p class="hint" style="margin:0">A quien se lo actives puede vender aunque el inventario diga que no hay. Solo tú puedes cambiarlo.</p>
-          <div class="ss-lista">${(ajSinStock.usuarios || []).map((u) => `<label class="sin-stock" style="margin:0"><input type="checkbox" data-u="${esc(u.id)}" ${para.has(u.id) ? 'checked' : ''}> 👤 ${esc(u.nombre)}</label>`).join('') || '<p class="hint">No hay otros usuarios.</p>'}</div>
-          <button type="button" class="btn" id="ssListo">Listo</button></div>`;
-      };
-      pintar();
-      document.body.appendChild(m);
-      m.addEventListener('change', async (e) => {
-        const c = e.target.closest('[data-u]'); if (!c) return;
-        c.disabled = true;
-        try {
-          const r = await api('/api/ajustes?r=sinstock', { method: 'PUT', body: JSON.stringify({ usuario: c.dataset.u, activo: c.checked }) });
-          ajSinStock.sinStockPara = r.sinStockPara; para.clear(); r.sinStockPara.forEach((x) => para.add(x));
-          const nom = (ajSinStock.usuarios || []).find((u) => u.id === c.dataset.u)?.nombre || '';
-          toast(c.checked ? `📦 ${nom} ya puede vender sin inventario` : `📦 ${nom} otra vez depende del inventario`);
-        } catch (err) { c.checked = !c.checked; toast(err.message, true); }
-        c.disabled = false;
-      });
-      m.addEventListener('click', (e) => { if (e.target === m || e.target.id === 'ssListo') m.remove(); });
-    }
+    const abrirSinStockOtros = () => abrirSinStockOtrosComun(ajSinStock);
     // ---------- Venta de otro día (quien puede configurar, o Stiv) ----------
     const otroDia = () => !$('#fechaBox').hidden && $('#fechaChk').checked;
     if (puede('configuracion') || esStiv(yo.usuario)) {

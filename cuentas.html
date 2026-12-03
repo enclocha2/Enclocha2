@@ -150,6 +150,8 @@
 
     // ---------- Eventos ----------
     $('#buscar').addEventListener('input', render);
+    // /cuentas?q=Nombre (desde Pedidos → "Ver su cuenta"): busca a esa persona en todas las de hoy
+    { const q0 = new URLSearchParams(location.search).get('q'); if (q0) { $('#buscar').value = q0; vista = 'todas'; } }
     $('#vistas').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (b) { vista = b.dataset.vista; render(); } });
 
     const confirmar = (b) => { if (b.classList.contains('confirmar')) return true; b.classList.add('confirmar'); const t = b.textContent; b.textContent = '¿Seguro? toca otra vez'; setTimeout(() => { b.classList.remove('confirmar'); b.textContent = t; }, 3000); return false; };

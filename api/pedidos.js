@@ -38,6 +38,18 @@ async function cobrarLista(abiertos, { metodo, partes, pagaCon }, usuario) {
   }
   return { pagados: abiertos.length, total, efectivo, vueltas: conVueltas ? conVueltas - efectivo : 0, ids: abiertos.map((p) => p.id) };
 }
+// Cada cuánto llega un pedido, en promedio (segundos entre un pedido y el siguiente, dentro de la misma jornada).
+// Pedidos sabe así cada cuánto preguntar si hay algo nuevo. Se ignoran los huecos de más de 1 hora (cuando no hay nadie).
+function ritmoDe(pedidos) {
+  const ts = pedidos.filter((p) => p.estado !== 'cancelado' && !p.otroDia).map((p) => p.creado).sort((a, b) => a - b);
+  const huecos = [];
+  for (let i = 1; i < ts.length; i++) {
+    const g = ts[i] - ts[i - 1];
+    if (g > 0 && g < 3600000 && jornadaDe(ts[i]) === jornadaDe(ts[i - 1])) huecos.push(g);
+  }
+  if (huecos.length < 5) return null; // muy pocos pedidos todavía para sacar un promedio
+  return { segundos: Math.round(huecos.reduce((a, b) => a + b, 0) / huecos.length / 1000), muestras: huecos.length };
+}
 // ¿Se le puede agregar otra ronda a esta cuenta? Si tiene algo sin pagar, o si es de la jornada de hoy (aunque ya haya pagado)
 const cuentaViva = (c) => c && (c.abierta || jornadaDe(c.ultimo) === jornadaActual());
 
@@ -89,7 +101,7 @@ async function handler(req, res) {
         return res.status(200).json({ sinCambios: true, rev });
       }
       const pedidos = await listar(250); // una jornada completa (rondas de todas las cuentas)
-      return res.status(200).json({ pedidos, rev, usuario, persistente: usandoRedis, ahora: Date.now() });
+      return res.status(200).json({ pedidos, rev, usuario, persistente: usandoRedis, ahora: Date.now(), ritmo: ritmoDe(pedidos) });
     }
 
     // Crear pedido
@@ -154,8 +166,8 @@ async function handler(req, res) {
         cliente,
         items,
         total: items.reduce((s, i) => s + i.subtotal, 0),
-        // en el local no hay "preparar / entregar": queda entregado de una (ese flujo es solo para domicilios)
-        estado: 'entregado',
+        // en el local: queda "por entregar" hasta que se marque ✅ Entregado en Pedidos (sin "preparando")
+        estado: 'nuevo',
         pago: { ahora, metodo, pagado: false, ...(metodo === 'mixto' ? { efectivo: efectivoMixto } : {}) },
         tomadoPor: usuario,
         creado: t,

@@ -14,16 +14,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
-  <title>Enclocha 2 · Domicilios</title>
+  <title>Enclocha 2 · Pedidos</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body style="visibility:hidden">
   <header class="top">
-    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>🛵 Domicilios</h1></div>
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>📋 Pedidos</h1></div>
     <div class="row">
       <span class="user-pill">👤 <span id="yo"></span></span>
       <button class="link" data-qr-grande>📲 QR</button>
       <button class="link" id="btnSonido">🔔 ON</button>
+      <button class="link" id="btnAuto" title="Actualizar automáticamente">🔄 Auto ON</button>
       <a href="/cuentas">💳 Cuentas</a>
     </div>
   </header>
@@ -31,14 +32,25 @@
   <main>
     <div id="aviso"></div>
     <div class="pausa" id="pausa" hidden></div>
-    <p class="hint solo-dom">Aquí solo salen los <b>pedidos a domicilio</b> (preparar → salió → entregado). Lo del local queda anotado por rondas en <a href="/cuentas">💳 Cuentas y rondas</a>.</p>
     <div class="resumen" id="resumen"></div>
     <div class="status" id="status"><span class="dot"></span>Conectando...</div>
-    <div class="cols">
-      <div class="col new"><h2>Nuevos <span class="badge" id="cNuevo">0</span></h2><div id="lNuevo"></div></div>
-      <div class="col prep"><h2>Preparando / en camino <span class="badge" id="cPrep">0</span></h2><div id="lPrep"></div></div>
-      <div class="col done"><h2>Entregados hoy <span class="badge" id="cDone">0</span></h2><div id="lDone"></div></div>
-    </div>
+    <div class="chips" id="filtro" style="margin-bottom:12px"></div>
+    <!-- Lo que van pidiendo en el local: lo más nuevo arriba, sin preparar/entregar -->
+    <section id="secLocal">
+      <h2 class="feed-tit">🏪 Por entregar en el local <span class="badge" id="cLocal">0</span> <span class="hint">· el más viejo primero</span></h2>
+      <div class="feed" id="lLocal"></div>
+      <details class="plegable entregados-local" id="entLocal"><summary><h2 class="feed-tit" style="display:inline">✅ Entregados hoy <span class="hint" id="cEntLocal"></span></h2></summary>
+        <div class="feed" id="lEntLocal"></div></details>
+    </section>
+    <!-- Domicilios: estos sí llevan Preparar → Salió → Entregado -->
+    <section id="secDom">
+      <h2 class="feed-tit">🛵 Domicilios</h2>
+      <div class="cols">
+        <div class="col new"><h2>Nuevos <span class="badge" id="cNuevo">0</span></h2><div id="lNuevo"></div></div>
+        <div class="col prep"><h2>Preparando / en camino <span class="badge" id="cPrep">0</span></h2><div id="lPrep"></div></div>
+        <div class="col done"><h2>Entregados hoy <span class="badge" id="cDone">0</span></h2><div id="lDone"></div></div>
+      </div>
+    </section>
   </main>
 
   <!-- Aviso pequeño (no bloquea): solo sale si llega un pedido y el navegador aún no deja sonar -->
@@ -72,7 +84,11 @@
     import { hoy, inicioJornada } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
-    const POLL_MS = 4000;
+    // Cada cuánto se pregunta si hay pedidos nuevos: el promedio de tiempo entre pedidos (lo calcula el servidor
+    // con los pedidos guardados). Mientras no haya suficientes pedidos para el promedio, cada 10 s. Entre 5 s y 2 min.
+    const POR_DEFECTO_S = 10, MIN_S = 5, MAX_S = 120;
+    const tiempo = (x) => (x < 60 ? `${x} s` : `${Math.floor(x / 60)} min${x % 60 ? ` ${x % 60} s` : ''}`);
+    const cadaSeg = () => Math.min(MAX_S, Math.max(MIN_S, estado.ritmo?.segundos || POR_DEFECTO_S));
     const estado = { rev: null, pedidos: [] };
     let conocidos = null;
     let pedidos = [];
@@ -134,16 +150,17 @@
       try {
         const hayCambios = await traerPedidos(estado);
         $('#status').className = 'status';
-        $('#status').innerHTML = enHorarioOperacion() ? `<span class="dot"></span>En línea · ${new Date().toLocaleTimeString('es-CO')}` : `🌙 Revisado a las ${new Date().toLocaleTimeString('es-CO')}`;
+        $('#status').innerHTML = enHorarioOperacion() ? `<span class="dot"></span>En línea · ${new Date().toLocaleTimeString('es-CO')} · revisa cada ${tiempo(cadaSeg())} ${estado.ritmo ? `<span class="hint">(en promedio llega un pedido cada ${tiempo(estado.ritmo.segundos)})</span>` : '<span class="hint">(aún no hay pedidos suficientes para el promedio)</span>'}` : `🚫 Revisado a las ${new Date().toLocaleTimeString('es-CO')}`;
         if (!hayCambios) return;
-        // solo domicilios: lo del local no tiene preparar/entregar (se maneja por rondas en Cuentas)
-        pedidos = estado.pedidos.filter((p) => p.tipo === 'domicilio');
+        // todos los pedidos: los del local salen como lista simple (sin preparar/entregar) y los domicilios con su flujo
+        pedidos = estado.pedidos;
         $('#aviso').innerHTML = estado.persistente ? '' :
           '<div class="warnbar">⚠️ Sin base de datos conectada: los pedidos se pueden perder. Conecta Upstash Redis en Vercel (ver README).</div>';
 
         const ids = new Set(pedidos.map((p) => p.id));
         let nuevos = [];
-        if (conocidos) nuevos = pedidos.filter((p) => !conocidos.has(p.id) && p.estado === 'nuevo');
+        // suena con cada pedido nuevo: domicilios nuevos y lo que se toma en el local (en los últimos 10 min)
+        if (conocidos) nuevos = pedidos.filter((p) => !conocidos.has(p.id) && p.estado !== 'cancelado' && p.estado === 'nuevo');
         conocidos = ids;
 
         render(new Set(nuevos.map((p) => p.id)));
@@ -159,14 +176,14 @@
       sonar();
       if (document.hidden) {
         pendientes += nuevos.length;
-        document.title = `(${pendientes}) ¡Nuevo domicilio! · Enclocha 2`;
+        document.title = `(${pendientes}) ¡Nuevo pedido! · Enclocha 2`;
       }
       if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
         nuevos.forEach((p) => new Notification(`Pedido #${p.numero} · ${p.cliente}`, { body: `Tomó ${p.tomadoPor} · ${pesos(p.total)}` }));
       }
     }
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { pendientes = 0; document.title = 'Enclocha 2 · Domicilios'; }
+      if (!document.hidden) { pendientes = 0; document.title = 'Enclocha 2 · Pedidos'; }
     });
 
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -265,13 +282,53 @@
       </div>`;
     }
 
+    // ---------- Pedido del local: tarjeta sencilla (qué pidió, para quién, si ya pagó) ----------
+    function tarjetaLocal(p, flash) {
+      const vistas = p.items.map(vistaItem);
+      const lineas = vistas.map((d) => d.esGranizado
+        ? `<div class="gr"><span class="t">🍧 ${d.cantidad}× ${esc(d.tam)}</span> · ${d.sabores.map(esc).join(' + ')}<br>
+            ${d.incluidos.length ? '🍬 ' + d.incluidos.map(esc).join(', ') : '🍬 Sin toppings'}${d.aparte ? ' · <b>🛍️ dulces aparte</b>' : ''}
+            ${d.adicionales.length ? '<br>➕ <b>' + d.adicionales.map(esc).join(', ') + '</b>' : ''}${d.nota ? '<br>📝 <i>' + esc(d.nota) + '</i>' : ''}</div>`
+        : `<div class="gr"><span class="t">${esc(d.icono || '🛒')} ${d.cantidad}×</span> ${esc(d.nombre)}${d.nota ? ' · 📝 <i>' + esc(d.nota) + '</i>' : ''}</div>`).join('');
+      const pg = p.pago || {};
+      const estadoPago = p.estado === 'cancelado' ? '' : pg.pagado ? `<span class="chip-pago ok">✅ Pagado ${pg.metodo === 'efectivo' ? '💵' : pg.metodo === 'transferencia' ? '📲' : '💵+📲'}</span>` : `<span class="chip-pago pend">⏳ Debe</span>`;
+      return `<div class="ped local ${flash ? 'flash' : ''} ${p.estado === 'cancelado' ? 'cancelado' : ''}">
+        <div class="head"><span class="num">#${p.numero}</span><span class="hora">${hora(p.creado)}</span></div>
+        <div class="cli">👤 ${esc(p.cliente)}${(p.ronda || 1) > 1 ? ` <span class="tag-ronda">Ronda ${p.ronda}</span>` : ''}${p.llevar ? ' <span class="tag-llevar">🥡 PARA LLEVAR</span>' : ''}${p.estado === 'cancelado' ? ' <span class="tag-ronda">❌ Cancelado</span>' : ''}</div>
+        ${lineas || '<div class="gr hint">Se quitaron todos los productos</div>'}
+        <div class="local-pie"><span class="hint">✍️ ${esc(p.tomadoPor || '—')}</span>${estadoPago}<b>${pesos(p.total)}</b></div>
+        <div class="local-acc">
+          <a class="link-btn" href="/cuentas?q=${encodeURIComponent(p.cliente)}">💳 Ver su cuenta</a>
+          ${p.estado === 'cancelado' || !puede('pedidos') ? '' : p.estado === 'entregado' ? `<button class="back" data-id="${p.id}" data-e="nuevo" title="Volver a por entregar">↩ No se ha entregado</button>` : `<button class="ok" data-id="${p.id}" data-e="entregado">✅ Entregado</button>`}
+        </div>
+      </div>`;
+    }
+    let filtro = 'todo';
+    $('#entLocal').addEventListener('toggle', () => render());
+    $('#filtro').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filtro = b.dataset.f; render(); } });
+
     function render(flashIds = new Set()) {
       cuentasMap = new Map(agruparCuentas(pedidos).map((c) => [c.id, c]));
       const hoy = inicioHoy();
       const asc = (a, b) => a.creado - b.creado;
-      const nuevos = pedidos.filter((p) => p.estado === 'nuevo').sort(asc);
-      const prep = pedidos.filter((p) => p.estado === 'preparando' || p.estado === 'encamino').sort(asc);
-      const done = pedidos.filter((p) => p.estado === 'entregado' && p.creado >= hoy);
+      const doms = pedidos.filter((p) => p.tipo === 'domicilio');
+      const locales = pedidos.filter((p) => p.tipo !== 'domicilio' && p.creado >= hoy);
+      // por entregar: los pendientes del local, el más viejo primero
+      const porEntregar = pedidos.filter((p) => p.tipo !== 'domicilio' && (p.estado === 'nuevo' || p.estado === 'preparando')).sort(asc);
+      const entregados = locales.filter((p) => p.estado === 'entregado').sort((a, b) => (b.actualizado || b.creado) - (a.actualizado || a.creado));
+      const nuevos = doms.filter((p) => p.estado === 'nuevo').sort(asc);
+      const prep = doms.filter((p) => p.estado === 'preparando' || p.estado === 'encamino').sort(asc);
+      const done = doms.filter((p) => p.estado === 'entregado' && p.creado >= hoy);
+      const nDom = nuevos.length + prep.length;
+      $('#filtro').innerHTML = [['todo', '📋 Todo'], ['local', `🏪 Local <small>${porEntregar.length ? porEntregar.length + ' por entregar' : locales.length}</small>`], ['dom', `🛵 Domicilios <small>${nDom ? nDom + ' pendiente' + (nDom === 1 ? '' : 's') : done.length}</small>`]]
+        .map(([id, t]) => `<button class="chip ${filtro === id ? 'on' : ''}" data-f="${id}">${t}</button>`).join('');
+      $('#secLocal').hidden = filtro === 'dom';
+      // en "Todo" los domicilios solo salen si hay alguno hoy
+      $('#secDom').hidden = filtro === 'local' || (filtro === 'todo' && !nDom && !done.length);
+      $('#lLocal').innerHTML = porEntregar.map((p) => tarjetaLocal(p, flashIds.has(p.id))).join('') || '<div class="empty">✨ No hay nada por entregar</div>';
+      $('#cLocal').textContent = porEntregar.length;
+      $('#cEntLocal').textContent = `(${entregados.length})`;
+      $('#lEntLocal').innerHTML = $('#entLocal').open ? entregados.map((p) => tarjetaLocal(p)).join('') || '<div class="empty">—</div>' : '';
 
       const vacio = '<div class="empty">—</div>';
       $('#lNuevo').innerHTML = nuevos.map((p) => tarjeta(p, flashIds.has(p.id))).join('') || vacio;
@@ -283,13 +340,15 @@
 
       // Resumen del día (sin cancelados)
       const delDia = pedidos.filter((p) => p.creado >= hoy && p.estado !== 'cancelado');
+      const nLocal = delDia.filter((p) => p.tipo !== 'domicilio').length, nDomHoy = delDia.length - nLocal;
       const suma = (f) => delDia.filter(f).reduce((s, p) => s + p.total, 0);
       const pagados = delDia.filter((p) => p.pago?.pagado);
       const ef = pagados.reduce((s, p) => s + partesDe(p).efectivo, 0);
       const tr = pagados.reduce((s, p) => s + partesDe(p).transferencia, 0);
       const pend = suma((p) => !p.pago?.pagado);
       $('#resumen').innerHTML = `
-        <div>Domicilios hoy<b>${delDia.length} · ${pesos(ef + tr + pend)}</b></div>
+        <div>Pedidos hoy<b>${nLocal} 🏪 · ${nDomHoy} 🛵</b></div>
+        <div>Vendido<b>${pesos(ef + tr + pend)}</b></div>
         <div>💵 Efectivo<b>${pesos(ef)}</b></div>
         <div>📲 Transferencia<b>${pesos(tr)}</b></div>
         <div>⏳ Por cobrar<b>${pesos(pend)}</b></div>`;
@@ -393,7 +452,24 @@
 
     cargar();
     // Solo revisa pedidos nuevos en horario de operación (sigue aunque la pestaña esté en segundo plano, para que suene)
-    setInterval(() => { if (enHorarioOperacion()) cargar(); }, POLL_MS);
+    // vuelve a preguntar según el ritmo de pedidos (se recalcula con cada respuesta)
+    // "🔄 Auto": se puede apagar la actualización automática (queda el botón para actualizar a mano)
+    let auto = true;
+    try { auto = localStorage.getItem('pedidosAuto') !== 'off'; } catch {}
+    const pintarAuto = () => { $('#btnAuto').textContent = auto ? '🔄 Auto ON' : '⏸️ Auto OFF'; $('#btnAuto').classList.toggle('apagado', !auto); };
+    $('#btnAuto').addEventListener('click', () => {
+      auto = !auto; try { localStorage.setItem('pedidosAuto', auto ? 'on' : 'off'); } catch {}
+      pintarAuto(); toast(auto ? `🔄 Se actualiza solo cada ${tiempo(cadaSeg())}` : '⏸️ Actualización automática apagada: usa "Actualizar ahora"');
+      estado.rev = null; cargar();
+    });
+    pintarAuto();
+    // en la línea de estado: botón para actualizar a mano (siempre disponible)
+    $('#status').addEventListener('click', (e) => { if (e.target.closest('#actAhora')) { estado.rev = null; cargar(); } });
+    new MutationObserver(() => {
+      if (!$('#actAhora')) $('#status').insertAdjacentHTML('beforeend', ` <button type="button" class="mini" id="actAhora">🔄 Actualizar ahora</button>${auto ? '' : ' <span class="hint">· automático apagado</span>'}`);
+    }).observe($('#status'), { childList: true });
+    const ciclo = async () => { if (auto && enHorarioOperacion()) await cargar(); setTimeout(ciclo, cadaSeg() * 1000); };
+    setTimeout(ciclo, cadaSeg() * 1000);
     avisoHorario($('#pausa'), () => { estado.rev = null; cargar(); });
   </script>
   <div class="toast" id="toast"></div>
