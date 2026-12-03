@@ -42,7 +42,10 @@
             <small class="hint" id="fechaTxt"></small>
           </div>
         </div>
-        <label class="sin-stock" id="sinStockBox" hidden><input type="checkbox" id="sinStockChk"> 📦 Vender aunque no haya inventario <small>(solo tú)</small></label>
+        <div class="sin-stock-fila" id="sinStockFila" hidden>
+          <label class="sin-stock" id="sinStockBox"><input type="checkbox" id="sinStockChk"> 📦 Vender aunque no haya inventario <small id="sinStockQuien">(solo tú)</small></label>
+          <button type="button" class="mini" id="sinStockOtros" hidden>👥 Activar a otros</button>
+        </div>
         <div class="llevar-sel" id="llevarSel">
           <button type="button" class="on" data-llevar="0">🍹 Para tomar aquí</button>
           <button type="button" data-llevar="1">🥡 Para llevar <small>(granizados y neveras)</small></button>
@@ -202,8 +205,8 @@
     async function cargarInv() { try { inv = await api('/api/inventario?lite=1'); } catch {} }
     await cargarInv();
     // Stiv puede vender aunque no haya inventario
-    let sinStock = false;
-    if (esStiv(yo.usuario)) { try { sinStock = !!(await api('/api/ajustes')).sinStock; } catch {} }
+    let sinStock = false, ajSinStock = {};
+    try { ajSinStock = await api('/api/ajustes'); sinStock = !!ajSinStock.sinStock; } catch {}
     function restante() {
       if (sinStock) return Object.fromEntries(inv.items.map((i) => [i.id, 1e9]));
       const r = { ...inv.stock };
@@ -555,11 +558,43 @@
 
     // "Para llevar" solo se muestra si hay granizados o neveras (o se está armando uno)
     if (esStiv(yo.usuario)) {
-      $('#sinStockBox').hidden = false; $('#sinStockChk').checked = sinStock;
+      $('#sinStockFila').hidden = false; $('#sinStockOtros').hidden = false; $('#sinStockChk').checked = sinStock;
+      $('#sinStockOtros').addEventListener('click', abrirSinStockOtros);
       $('#sinStockChk').addEventListener('change', async (e) => {
         try { sinStock = (await api('/api/ajustes?r=sinstock', { method: 'PUT', body: JSON.stringify({ activo: e.target.checked }) })).sinStock; toast(sinStock ? '📦 Puedes vender aunque no haya inventario' : '📦 Otra vez se revisa el inventario'); render(); }
         catch (err) { e.target.checked = sinStock; toast(err.message, true); }
       });
+    }
+    // Otros usuarios a los que Stiv les activó "vender sin inventario": lo ven marcado (no lo pueden cambiar)
+    if (!esStiv(yo.usuario) && ajSinStock.sinStockDeStiv) {
+      $('#sinStockFila').hidden = false; $('#sinStockChk').checked = true; $('#sinStockChk').disabled = true;
+      $('#sinStockQuien').textContent = '(activado por Stiv)';
+    }
+    // Stiv: activar o quitar "vender sin inventario" a los demás usuarios
+    function abrirSinStockOtros() {
+      const m = document.createElement('div');
+      m.className = 'modal show';
+      const para = new Set(ajSinStock.sinStockPara || []);
+      const pintar = () => {
+        m.innerHTML = `<div class="box"><h3>📦 Vender aunque no haya inventario</h3>
+          <p class="hint" style="margin:0">A quien se lo actives puede vender aunque el inventario diga que no hay. Solo tú puedes cambiarlo.</p>
+          <div class="ss-lista">${(ajSinStock.usuarios || []).map((u) => `<label class="sin-stock" style="margin:0"><input type="checkbox" data-u="${esc(u.id)}" ${para.has(u.id) ? 'checked' : ''}> 👤 ${esc(u.nombre)}</label>`).join('') || '<p class="hint">No hay otros usuarios.</p>'}</div>
+          <button type="button" class="btn" id="ssListo">Listo</button></div>`;
+      };
+      pintar();
+      document.body.appendChild(m);
+      m.addEventListener('change', async (e) => {
+        const c = e.target.closest('[data-u]'); if (!c) return;
+        c.disabled = true;
+        try {
+          const r = await api('/api/ajustes?r=sinstock', { method: 'PUT', body: JSON.stringify({ usuario: c.dataset.u, activo: c.checked }) });
+          ajSinStock.sinStockPara = r.sinStockPara; para.clear(); r.sinStockPara.forEach((x) => para.add(x));
+          const nom = (ajSinStock.usuarios || []).find((u) => u.id === c.dataset.u)?.nombre || '';
+          toast(c.checked ? `📦 ${nom} ya puede vender sin inventario` : `📦 ${nom} otra vez depende del inventario`);
+        } catch (err) { c.checked = !c.checked; toast(err.message, true); }
+        c.disabled = false;
+      });
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.id === 'ssListo') m.remove(); });
     }
     // ---------- Venta de otro día (quien puede configurar, o Stiv) ----------
     const otroDia = () => !$('#fechaBox').hidden && $('#fechaChk').checked;

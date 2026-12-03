@@ -1478,3 +1478,8 @@ tr.sin-costo td:first-child b { color: #ffd166; }
 .kpi-comp em.sube { color: var(--ok); }
 .kpi-comp em.baja { color: #ff8fa3; }
 .vt-prod .mini { padding: 1px 6px; margin-left: 6px; }
+
+.sin-stock-fila { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.sin-stock-fila[hidden] { display: none; }
+.sin-stock-fila .sin-stock { flex: 1; margin: 0; }
+.ss-lista { display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; }

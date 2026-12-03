@@ -392,6 +392,8 @@ export function conPrecioManual(a, d) {
   return { ...a, precioOriginal: a.precioUnit, subtotalOriginal: a.subtotal, precioUnit: Math.round(tm / n), subtotal: tm, descuento: a.subtotal - tm };
 }
 export const esStiv = (u) => normalizar(u || '') === 'stiv';
+// Vender aunque no haya inventario: Stiv lo prende para él (sinStock) y se lo puede activar a otros usuarios (sinStockPara: ids)
+export const vendeSinStock = (ajustes, yo) => (esStiv(yo?.usuario) ? !!ajustes?.sinStock : (ajustes?.sinStockPara || []).includes(yo?.id));
 export const ORIGENES_COMPRA = [
   { id: 'presupuesto', nombre: 'Presupuesto', icono: '💼', ayuda: 'Lo del mes para compras. Si no alcanza, lo que falte sale de ventas.' },
   { id: 'ventas', nombre: 'Ventas', icono: '💰', ayuda: 'Plata de lo vendido. Si se paga en efectivo, sale del cajón y se descuenta en el cierre de caja.' },

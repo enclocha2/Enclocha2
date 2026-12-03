@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
+import { vendeSinStock, conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
 import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
 import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
@@ -139,8 +139,8 @@ async function handler(req, res) {
       const consumo = consumoDe(items, inventario, { llevar });
       const [stockAct, prestados] = await Promise.all([leerStock(), leerPrestados()]);
       const falta = faltantes(consumo, stockDisponible(stockAct, inventario, prestados), inventario);
-      // Stiv puede vender aunque no haya inventario (si tiene la opción prendida)
-      const sinControl = esStiv(usuario) && !!(await leerAjustes()).sinStock;
+      // Vender aunque no haya inventario: Stiv (si la tiene prendida) o los usuarios a los que él se la activó
+      const sinControl = vendeSinStock(await leerAjustes(), yo); // Stiv, o a quien él se lo activó
       if (falta.length && !sinControl) throw new ErrorUsuario(`No hay suficiente inventario: ${textoFaltantes(falta)}`);
 
       const t = Date.now();

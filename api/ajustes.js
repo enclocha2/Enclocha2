@@ -1,5 +1,5 @@
-import { sesion } from './_lib/auth.js';
-import { esStiv } from '../catalog.js';
+import { sesion, leerUsuarios } from './_lib/auth.js';
+import { esStiv, vendeSinStock } from '../catalog.js';
 import { leerAjustes, guardarAjustes, leerDiasAbiertos, guardarDiasAbiertos } from './_lib/store.js';
 import { conSede } from './_lib/sede.js';
 
@@ -28,14 +28,24 @@ async function handler(req, res) {
 
     if (req.method === 'GET') {
       const a = await leerAjustes();
-      return res.status(200).json({ sinStock: !!a.sinStock && esStiv(usuario), qr: a.qr || null, qrTexto: a.qrTexto || '', qrDePrincipal: !!a.qrDePrincipal, domicilio: { ...DOM_DEFECTO, ...(a.domicilio || {}) } });
+      // Stiv además recibe a quién le activó "vender sin inventario" y la lista de usuarios
+      const extra = esStiv(usuario) ? { sinStockPara: a.sinStockPara || [], usuarios: (await leerUsuarios()).filter((u) => u.activo !== false && !esStiv(u.usuario)).map((u) => ({ id: u.id, nombre: u.nombre || u.usuario })) } : {};
+      return res.status(200).json({ ...extra, sinStock: vendeSinStock(a, yo), sinStockDeStiv: !esStiv(usuario) && vendeSinStock(a, yo), qr: a.qr || null, qrTexto: a.qrTexto || '', qrDePrincipal: !!a.qrDePrincipal, domicilio: { ...DOM_DEFECTO, ...(a.domicilio || {}) } });
     }
 
-    // Vender sin inventario: solo Stiv lo prende o lo apaga, y solo le aplica a él
+    // Vender sin inventario: solo Stiv lo prende o lo apaga, para él ({ activo }) o para otro usuario ({ usuario: id, activo })
     if (q.r === 'sinstock' && req.method === 'PUT') {
       if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv puede cambiar esta opción' });
       const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       const a = await leerAjustes();
+      if (b.usuario) {
+        const u = (await leerUsuarios()).find((x) => x.id === String(b.usuario));
+        if (!u || esStiv(u.usuario)) return res.status(400).json({ error: 'Ese usuario no existe' });
+        const para = new Set(a.sinStockPara || []);
+        if (b.activo) para.add(u.id); else para.delete(u.id);
+        await guardarAjustes({ ...a, sinStockPara: [...para] });
+        return res.status(200).json({ sinStockPara: [...para] });
+      }
       await guardarAjustes({ ...a, sinStock: !!b.activo });
       return res.status(200).json({ sinStock: !!b.activo });
     }

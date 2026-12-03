@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v67)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v68)
 
 | Ruta | Qué es |
 |---|---|
@@ -255,3 +255,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Cada persona sale en una fila con **todos sus productos juntos** (sin importar la ronda). Al tocarla se ve la lista con el valor de cada producto; los cobros (#, hora, quién cobró) quedan en un desplegable.
 - **🗑 en cada producto**: se escoge cuántos quitar (ej. 1 de las 3 Aguila). Se descuenta de la venta, reportes y cuadre (primero del efectivo, luego de la transferencia) y, si se marca, vuelve al inventario. Si una venta queda sin productos, se borra. `PATCH /api/pedidos { quitarItem: { id, pa, nombre, cantidad, devolver } }`.
 - En lugar de "Promedio por persona" sale **📈 la comparación con los mismos días**: un día se compara con el mismo día de la semana anterior (sábado vs sábado) y el promedio de los 4 anteriores; un rango (semana, mes) con el mismo rango corrido semanas completas atrás, para que coincidan los días de la semana.
+
+## v68 · Stiv le activa "vender sin inventario" a otros
+- En Tomar pedido, junto a "📦 Vender aunque no haya inventario", Stiv tiene **👥 Activar a otros**: una lista de usuarios con casillas. A quien se le marque puede vender aunque el inventario diga que no hay (el servidor también lo respeta).
+- Esos usuarios ven la opción marcada "(activado por Stiv)" pero no la pueden cambiar. Solo Stiv la prende o la quita, y su propia casilla sigue siendo solo para él.
+- Se guarda en los ajustes compartidos: `sinStockPara` (ids de usuario). Ruta: `PUT /api/ajustes?r=sinstock { usuario, activo }`.
