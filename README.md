@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v72)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v73)
 
 | Ruta | Qué es |
 |---|---|
@@ -278,3 +278,7 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v72 · Arreglo
 - Tomar pedido no cargaba tamaños ni sabores con el usuario Stiv (error al conectar el botón "👥 Activar a otros"). Arreglado.
+
+## v73 · Valor del domicilio en pedidos para llevar
+- En Tomar pedido, si es **🥡 Para llevar**, en el pedido (a la derecha) sale **🛵 Valor del domicilio** con botones rápidos ($3.000 a $8.000) o el valor escrito, y una dirección opcional. Se suma al total y al cobro.
+- Sale como "🛵 Domicilio" en Pedidos (con la dirección), Cuentas, Ventas, comprobantes y la cuenta del cliente (QR). Se guarda en `pedido.domicilio = { costo, direccion, local: true }`; sigue siendo un pedido del local (no pasa por Preparar/Salió).

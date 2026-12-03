@@ -76,7 +76,8 @@ async function handler(req, res) {
         rondas: c.rondas.map(({ n, pedido: p }) => ({
           n, numero: p.numero, hora: p.creado, total: p.total, pagado: !!p.pago?.pagado,
           metodo: p.pago?.pagado ? p.pago.metodo : null,
-          items: p.items.map((i) => ({ icono: i.tipo === 'producto' ? i.icono || '🛒' : '🍧', cantidad: i.cantidad || 1, nombre: detalle(i), subtotal: i.subtotal || 0 })),
+          items: [...p.items.map((i) => ({ icono: i.tipo === 'producto' ? i.icono || '🛒' : '🍧', cantidad: i.cantidad || 1, nombre: detalle(i), subtotal: i.subtotal || 0 })),
+            ...(p.domicilio?.costo ? [{ icono: '🛵', cantidad: 1, nombre: 'Domicilio', subtotal: p.domicilio.costo }] : [])],
         })),
         qr: c.pendiente ? ajustes.qr || null : null, qrTexto: c.pendiente ? ajustes.qrTexto || '' : '',
         sede: await nombreSede(), ahora: Date.now(),

@@ -110,6 +110,13 @@
       <div class="card">
         <h2>🧾 Pedido de <span class="para" id="paraNombre">—</span></h2>
         <div id="carrito"><div class="empty">Aún no hay productos</div></div>
+        <!-- Para llevar: valor del domicilio (se suma al total) -->
+        <div class="envio-box" id="envioBox" hidden>
+          <label class="campo"><span>🛵 Valor del domicilio <small class="hint">(si lo llevan; si no, déjalo vacío)</small></span>
+            <div class="precio"><span>$</span><input class="field" id="envioVal" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+          <div class="chips" id="envioRap"></div>
+          <input class="field" id="envioDir" maxlength="120" placeholder="Dirección o a dónde va (opcional)">
+        </div>
         <div class="total"><span>Total</span><span id="total">$0</span></div>
         <button class="btn" id="enviar" disabled>Enviar pedido</button>
         <button class="btn ghost" id="vaciar" style="margin-top:8px" hidden>Vaciar pedido</button>
@@ -270,7 +277,10 @@
 
     const cliente = () => $('#cliente').value.trim();
     const armar = (d) => { try { return conPrecioManual(armarItem(d, cfg), d); } catch { return null; } };
-    const totalCarrito = () => carrito.reduce((s, d) => s + (armar(d)?.subtotal || 0), 0);
+    // valor del domicilio (solo si es para llevar)
+    let envio = 0;
+    const envioActual = () => (llevar ? envio : 0);
+    const totalCarrito = () => carrito.reduce((s, d) => s + (armar(d)?.subtotal || 0), 0) + envioActual();
     const unidades = () => carrito.reduce((s, d) => s + d.cantidad, 0);
     const granizadosEnCarrito = () => carrito.filter((d) => d.tipo === 'granizado').length;
     // Productos: una línea por producto (y por opción, ej. Michelada con Águila / con Poker)
@@ -534,6 +544,10 @@
           </div><button class="x" data-del="${i}" title="Quitar">✕</button></div>`;
       }).join('') : '<div class="empty">Aún no hay productos</div>';
 
+      // domicilio: solo cuando es para llevar
+      $('#envioBox').hidden = !llevar || !carrito.length;
+      if (!$('#envioRap').innerHTML) $('#envioRap').innerHTML = [3000, 4000, 5000, 6000, 8000].map((v) => `<button type="button" class="chip" data-env="${v}">${pesos(v)}</button>`).join('');
+      $('#envioRap').querySelectorAll('[data-env]').forEach((b) => b.classList.toggle('on', Number(b.dataset.env) === envio));
       $('#total').textContent = pesos(totalCarrito());
       $('#enviar').disabled = !carrito.length;
       $('#vaciar').hidden = !carrito.length;
@@ -633,6 +647,8 @@
 
     $('#nota').addEventListener('input', (e) => { item.nota = e.target.value; });
     $('#aparteChk').addEventListener('change', (e) => { item.dulcesAparte = e.target.checked; render(); });
+    $('#envioVal').addEventListener('input', (e) => { envio = Math.max(0, Math.round(Number(e.target.value) || 0)); renderCarrito(); });
+    $('#envioRap').addEventListener('click', (e) => { const b = e.target.closest('[data-env]'); if (!b) return; envio = envio === Number(b.dataset.env) ? 0 : Number(b.dataset.env); $('#envioVal').value = envio || ''; renderCarrito(); });
     $('#cliente').addEventListener('input', () => { renderSugerencias(); renderCarrito(); if (tab === 'granizados') renderGranizado(); });
     $('#hoyCuentas').addEventListener('click', (e) => {
       const b = e.target.closest('[data-usar-cuenta]');
@@ -746,6 +762,7 @@
         const r = await api('/api/pedidos', {
           method: 'POST',
           body: JSON.stringify({ cliente: cliente(), items: carrito, pago, llevar,
+            ...(envioActual() ? { envio: { costo: envioActual(), direccion: $('#envioDir').value } } : {}),
             ...(modoCuenta ? { cuenta: modoCuenta.rondas.at(-1).pedido.id } : {}),
             ...(otroDia() ? { fecha: $('#fechaVenta').value, hora: $('#horaVenta').value } : {}) }),
         });
@@ -754,6 +771,7 @@
         if (pedido.otroDia) { toast(`✅ Venta #${pedido.numero} registrada el ${fechaCorta($('#fechaVenta').value)} · ${pesos(pedido.total)} (pagada y entregada)`); }
         else mostrarOk(pedido, r, cuentaAntes);
         carrito = []; item = nuevo(); tab = 'granizados'; ponerLlevar(false);
+        envio = 0; $('#envioVal').value = ''; $('#envioDir').value = '';
         $('#nota').value = '';
         if (modoCuenta) salirCuenta(true); else $('#cliente').value = '';
         await cargarInv(); render(); renderSugerencias(); estadoPed.rev = null; cargarCuentas();

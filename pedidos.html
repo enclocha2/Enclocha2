@@ -296,6 +296,7 @@
         <div class="head"><span class="num">#${p.numero}</span><span class="hora">${hora(p.creado)}</span></div>
         <div class="cli">👤 ${esc(p.cliente)}${(p.ronda || 1) > 1 ? ` <span class="tag-ronda">Ronda ${p.ronda}</span>` : ''}${p.llevar ? ' <span class="tag-llevar">🥡 PARA LLEVAR</span>' : ''}${p.estado === 'cancelado' ? ' <span class="tag-ronda">❌ Cancelado</span>' : ''}</div>
         ${lineas || '<div class="gr hint">Se quitaron todos los productos</div>'}
+        ${p.domicilio?.costo ? `<div class="gr">🛵 <b>Domicilio ${pesos(p.domicilio.costo)}</b>${p.domicilio.direccion ? ' · 📍 ' + esc(p.domicilio.direccion) : ''}</div>` : ''}
         <div class="local-pie"><span class="hint">✍️ ${esc(p.tomadoPor || '—')}</span>${estadoPago}<b>${pesos(p.total)}</b></div>
         <div class="local-acc">
           <a class="link-btn" href="/cuentas?q=${encodeURIComponent(p.cliente)}">💳 Ver su cuenta</a>

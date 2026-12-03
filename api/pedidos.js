@@ -178,6 +178,14 @@ async function handler(req, res) {
       const prestamo = prestamoDe(consumo, inventario);           // …quedan prestadas hasta que vuelvan
       if (Object.keys(prestamo).length) { pedido.prestamo = prestamo; await moverPrestados(prestamo); }
       if (llevar) pedido.llevar = true;
+      // Para llevar con domicilio: el valor del domicilio se suma al pedido (sale como "Domicilio" en ventas y comprobantes)
+      const envio = body.llevar && body.envio ? Math.max(0, Math.round(Number(body.envio.costo) || 0)) : 0;
+      if (envio) {
+        if (envio > 200000) throw new ErrorUsuario('Ese valor de domicilio es muy alto, revísalo');
+        const dir = String(body.envio.direccion || '').trim().slice(0, 120);
+        pedido.domicilio = { costo: envio, local: true, ...(dir ? { direccion: dir } : {}) };
+        pedido.total += envio;
+      }
       // ---------- Venta de otro día (ya pagada y entregada) ----------
       if (body.fecha) {
         if (!yo.puede('configuracion') && !esStiv(usuario)) return prohibido('No tienes permiso para registrar ventas de otros días');
