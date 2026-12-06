@@ -201,7 +201,7 @@
     function detalle(g) {
       const prods = productosDe(g);
       return `<div class="vt-det">
-        <div class="vt-prods">${prods.map((x) => `<div class="vt-prod"><span><b>${x.cant}×</b> ${esc(x.nombre)}</span><span>${pesos(x.sub)}${puedeBorrar && x.nombre !== 'Domicilio' ? ` <button class="mini del-txt" data-quitar="${esc(g.k)}" data-nombre="${esc(x.nombre)}" title="Quitar este producto">🗑</button>` : ''}</span></div>`).join('')}
+        <div class="vt-prods">${prods.map((x) => `<div class="vt-prod"><span><b>${x.cant}×</b> ${esc(x.nombre)}</span><span>${pesos(x.sub)}${puedeBorrar && !['Domicilio', 'Abono a la cuenta', 'Abonado antes'].includes(x.nombre) ? ` <button class="mini del-txt" data-quitar="${esc(g.k)}" data-nombre="${esc(x.nombre)}" title="Quitar este producto">🗑</button>` : ''}</span></div>`).join('')}
           <div class="vt-prod vt-prod-tot"><span>Total</span><span>${pesos(g.total)}</span></div></div>
         <details class="plegable vt-pedidos"><summary class="hint">Ver los ${g.ventas.length} cobro${g.ventas.length === 1 ? '' : 's'} (#, hora, quién cobró)${puedeBorrar || stiv ? ' · borrar o cambiar día' : ''}</summary>
         ${g.ventas.map((v) => {

@@ -1519,3 +1519,27 @@ section[hidden] { display: none !important; }
 .envio-box { display: grid; gap: 8px; margin: 10px 0 4px; padding: 10px; border: 1px dashed rgba(51, 225, 255, .5); border-radius: 12px; background: rgba(51, 225, 255, .06); }
 .envio-box[hidden] { display: none; }
 .envio-box .chips { gap: 6px; }
+
+/* Tomar pedido: dulces en 3 opciones */
+.dulces-modo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.dulces-modo button { display: grid; justify-items: center; gap: 2px; padding: 14px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font: inherit; font-size: 1.4rem; cursor: pointer; }
+.dulces-modo button b { font-size: .95rem; }
+.dulces-modo button small { font-size: .72rem; color: var(--muted); }
+.dulces-modo button.on { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 6px 20px rgba(255, 63, 209, .35); }
+.dulces-modo button.on small { color: #fff; opacity: .85; }
+.dulces-det { margin-top: 10px; }
+.dulces-det > summary { display: flex; justify-content: flex-start; text-align: left; }
+
+/* Cuentas: productos en lista con precio, abonos y deudas */
+.it-lista { display: grid; gap: 2px; margin: 6px 0; }
+.it-fila { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: .92rem; }
+.it-fila:last-child { border-bottom: 0; }
+.it-q { font-weight: 800; color: var(--cyan); }
+.it-p { text-align: right; display: grid; justify-items: end; line-height: 1.15; }
+.it-edit { padding: 2px 6px !important; }
+.abonos { display: grid; gap: 4px; padding: 8px 10px; margin: 4px 0; border-radius: 10px; background: rgba(34, 211, 138, .08); border: 1px solid rgba(34, 211, 138, .3); font-size: .9rem; }
+.abono { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.abono span { color: var(--muted); }
+.tag-deuda { display: inline-block; margin-top: 4px; background: rgba(255, 90, 120, .15); color: #ff8fa3; border-radius: 8px; padding: 2px 8px; font-size: .78rem; font-weight: 800; }
+.acts-cuenta { display: flex !important; flex-wrap: wrap; gap: 8px; }
+.acts-cuenta > * { flex: 1 1 150px; margin: 0 !important; }

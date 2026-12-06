@@ -73,6 +73,7 @@ async function handler(req, res) {
       const detalle = (i) => { const d = vistaItem(i); return d.esGranizado ? `${d.tam} · ${d.sabores.join(' + ')}${d.adicionales.length ? ' · ➕ ' + d.adicionales.join(', ') : ''}` : d.nombre; };
       return res.status(200).json({
         cliente: c.cliente, desde: c.desde, total: c.total, pagado: c.pagado, pendiente: c.pendiente,
+        abonos: c.abonos.map((x) => ({ valor: x.valor, metodo: x.metodo, en: x.en })),
         rondas: c.rondas.map(({ n, pedido: p }) => ({
           n, numero: p.numero, hora: p.creado, total: p.total, pagado: !!p.pago?.pagado,
           metodo: p.pago?.pagado ? p.pago.metodo : null,

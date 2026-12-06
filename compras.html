@@ -186,7 +186,7 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { saleDeCaja, origenDe, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
+    import { saleDeCaja, origenDe, origenVista, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
     import { verArchivo, requerirSesion, api, esc, toast, bannerPresupuesto, puede } from '/sesion.js';
     import { hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaLarga, fechaCorta } from '/fechas.js';
 
@@ -315,7 +315,7 @@
 
     // ---------- Formulario (compras estandarizadas) ----------
     const form = $('#fCompra');
-    const pintarPagos = () => { $('#pagos').innerHTML = PAGOS_COMPRA.map((p) => `<button type="button" class="${pagoSel === p.id ? 'on' : ''}" data-pago="${p.id}">${p.icono} ${p.corto || p.nombre}</button>`).join(''); pintarOrigen(); };
+    const pintarPagos = () => { $('#pagoBox').hidden = origenSel === 'caja'; $('#pagos').innerHTML = PAGOS_COMPRA.map((p) => `<button type="button" class="${pagoSel === p.id ? 'on' : ''}" data-pago="${p.id}">${p.icono} ${p.corto || p.nombre}</button>`).join(''); pintarOrigen(); };
     $('#pagos').addEventListener('click', (e) => { const b = e.target.closest('[data-pago]'); if (b) { pagoSel = b.dataset.pago; pintarPagos(); } });
     // ¿De dónde sale la plata? presupuesto (con tope), ventas o caja del día (solo cositas del diario)
     let origenSel = 'presupuesto', ahorroSaldo = null;
@@ -324,7 +324,9 @@
     const pintarOrigen = () => {
       $('#origenes').innerHTML = ORIGENES_COMPRA.filter((o) => o.id !== 'ahorro' || puede('presupuesto')).map((o) => `<button type="button" class="${origenSel === o.id ? 'on' : ''}" data-origen="${o.id}" title="${esc(o.ayuda)}">${o.icono} ${o.nombre}</button>`).join('');
       const tot = totalActual(), info = $('#origenInfo');
-      if (origenSel === 'ahorro') {
+      $('#pagoBox').hidden = origenSel === 'caja'; // sale de caja = efectivo del cajón (no se pregunta cómo se pagó)
+      if (origenSel === 'caja') info.innerHTML = '<span class="hint">🏧 Sale del efectivo del cajón de esa jornada: <b>se descuenta solo en el cierre de caja</b>. No toca el presupuesto.</span>';
+      else if (origenSel === 'ahorro') {
         const sal = ahorroSaldo;
         info.innerHTML = sal === null ? '<span class="hint">Sale de la plata ahorrada.</span>'
           : tot > sal ? `<span class="aviso-mal">⚠️ En el ahorro hay ${pesos(sal)}: no alcanza para ${pesos(tot)}.</span>`
@@ -344,7 +346,7 @@
     };
     form.addEventListener('input', () => pintarOrigen());
     new MutationObserver(() => pintarOrigen()).observe($('#lineas'), { childList: true, subtree: true });
-    $('#origenes').addEventListener('click', (e) => { const b = e.target.closest('[data-origen]'); if (b) { origenSel = b.dataset.origen; pintarOrigen(); if (origenSel === 'ahorro') cargarAhorro(); } });
+    $('#origenes').addEventListener('click', (e) => { const b = e.target.closest('[data-origen]'); if (b) { origenSel = b.dataset.origen; if (origenSel === 'caja') pagoSel = 'caja'; pintarPagos(); if (origenSel === 'ahorro') cargarAhorro(); } });
 
     // La lista de insumos = ítems del inventario (+ los "solo compras")
     let inventario = [], insumo = null, presSel = '';
@@ -469,7 +471,7 @@
       if (it) escogerInsumo(it, c.presentacion ?? '');
       else { limpiarForm(); $('#buscaInsumo').value = c.insumo; pintarInsumos(); toast('Esta compra es de antes: escoge el insumo de la lista', true); }
       provSel = c.proveedorId && PROV()[c.proveedorId] ? c.proveedorId : ''; pintarProv();
-      if (conFecha) { form.fecha.value = c.fecha; form.cantidad.value = c.cantidad ?? ''; form.valor.value = c.valor; form.nota.value = c.nota || ''; pagoSel = c.pago; origenSel = origenDe(c); if (c.nota) { form.nota.hidden = false; $('#btnNota').hidden = true; } }
+      if (conFecha) { form.fecha.value = c.fecha; form.cantidad.value = c.cantidad ?? ''; form.valor.value = c.valor; form.nota.value = c.nota || ''; pagoSel = c.pago; origenSel = origenVista(c); if (c.nota) { form.nota.hidden = false; $('#btnNota').hidden = true; } }
       calcular(); pintarPagos();
     }
     $('#btnCancelarEdicion').addEventListener('click', limpiarForm);
@@ -517,7 +519,7 @@
         } else { const { compra, reparto } = await api('/api/compras', { method: 'POST', body: JSON.stringify(datos) }); rep = reparto; await adjuntarDespues(compra.factura); }
         if (conFactura) toast('📎 Factura adjuntada');
         const o = ORIGENES_COMPRA.find((x) => x.id === origenSel);
-        toast(editado ? '✅ Compra actualizada' : `✅ Compra guardada · ${o.icono} ${o.nombre}${origenSel === 'ventas' && pagoSel === 'caja' ? ' · efectivo, se descuenta en el cierre' : ''}`);
+        toast(editado ? '✅ Compra actualizada' : `✅ Compra guardada · ${o.icono} ${o.nombre}${origenSel === 'caja' || (origenSel === 'ventas' && pagoSel === 'caja') ? ' · se descuenta en el cierre de caja' : ''}`);
         avisarReparto(rep); if (origenSel === 'ahorro' || ahorroSaldo !== null) cargarAhorro();
         limpiarForm(); cargar(); cargarRecientes(); CD = null;
         if (puede('presupuesto')) { presu = await bannerPresupuesto($('#presBanner'), hoy().slice(0, 7)); pintarOrigen(); }
@@ -587,7 +589,7 @@
       const q = normalizar($('#buscar').value);
       const provDe = (c) => c.proveedorId || (c.proveedor ? 'txt:' + c.proveedor : 'barrio');
       const rp = (c) => c.reparto || { pres: 0, ventas: 0, caja: 0 };
-      const okOrigen = (c) => !filtroOrigen || (filtroOrigen === 'presupuesto' ? rp(c).pres > 0 : filtroOrigen === 'ahorro' ? (rp(c).ahorro || 0) > 0 : rp(c).ventas > 0);
+      const okOrigen = (c) => !filtroOrigen || (filtroOrigen === 'presupuesto' ? rp(c).pres > 0 : filtroOrigen === 'ahorro' ? (rp(c).ahorro || 0) > 0 : filtroOrigen === 'caja' ? saleDeCaja(c) : rp(c).ventas > 0);
       return compras.filter((c) => okOrigen(c) && (filtroCat === 'todas' || c.categoria === filtroCat) && (!filtroProv || provDe(c) === filtroProv) && (!q || normalizar(`${c.insumo} ${c.proveedor} ${c.nit || ''} ${c.nota}`).includes(q)));
     };
 

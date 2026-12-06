@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v73)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v74)
 
 | Ruta | Qué es |
 |---|---|
@@ -282,3 +282,10 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 ## v73 · Valor del domicilio en pedidos para llevar
 - En Tomar pedido, si es **🥡 Para llevar**, en el pedido (a la derecha) sale **🛵 Valor del domicilio** con botones rápidos ($3.000 a $8.000) o el valor escrito, y una dirección opcional. Se suma al total y al cobro.
 - Sale como "🛵 Domicilio" en Pedidos (con la dirección), Cuentas, Ventas, comprobantes y la cuenta del cliente (QR). Se guarda en `pedido.domicilio = { costo, direccion, local: true }`; sigue siendo un pedido del local (no pasa por Preparar/Salió).
+
+## v74 · Nombre opcional, dulces simples, precios en rondas, abonos y "Sale de caja"
+- **Nombre opcional** al tomar el pedido: si no se escribe, queda "Cliente #número".
+- **Dulces**: el paso 3 ahora es solo **🍬 Con dulces / 🚫 Sin dulces / 🛍️ Dulces aparte**. "Con" y "Aparte" llenan solos un dulce de cada grupo (para el inventario); "✏️ Escoger cuáles dulces" abre el detalle si el cliente pide algo especial.
+- **Cuentas y rondas**: los productos de cada ronda salen **en lista con su precio**. Con **✏️** se cambia el precio por unidad después de pedido (permiso *cancelar* o *configuración*, o Stiv); si la ronda ya estaba pagada se corrige la venta. Se puede volver al precio original. `PATCH /api/pedidos { precioItem: { id, idx, precio } }`.
+- **💸 Abonos (deudas)**: en una cuenta con saldo, "Abonar" recibe una parte (efectivo con vueltas o transferencia) y la persona queda debiendo el resto. El abono cuenta como venta del día en que se recibe (cuadre de caja); al cobrar el resto se descuenta solo (la venta lleva la línea "Abonado antes"). Las cuentas sin pagar de días anteriores dicen "📌 Deuda desde…". Se puede quitar un abono mal anotado (si no se ha usado). Salen en el comprobante y en el QR del cliente. `PATCH /api/pedidos { abonar: { cuenta, valor, metodo, pagaCon } }` / `{ quitarAbono: { cuenta, id } }`.
+- **Compras → "🏧 Sale de caja"**: nueva opción en "¿De dónde sale la plata?" para lo que se paga con el efectivo del cajón del día; se descuenta solo en el cierre de caja de esa jornada.

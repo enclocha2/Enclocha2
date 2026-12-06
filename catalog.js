@@ -330,6 +330,11 @@ export function agruparCuentas(pedidos) {
   for (const c of m.values()) {
     c.abiertos = c.pedidos.filter((p) => p.estado !== 'cancelado' && !p.pago?.pagado);
     c.abierta = c.abiertos.length > 0;
+    // Abonos: plata que la persona dejó a cuenta de lo que debe (se guarda en el primer pedido de la cuenta)
+    const base = c.pedidos.find((p) => p.id === c.id);
+    c.abonos = base?.abonos || [];
+    c.abonado = Math.min(c.pendiente, Math.max(0, base?.abonosSaldo || 0)); // lo abonado que todavía no se ha usado
+    c.pendiente -= c.abonado;
     c.pagado = c.total - c.pendiente;
     c.rondas = rondasDe(c);
     c.ultimo = c.pedidos.reduce((t, p) => Math.max(t, p.creado), 0);
@@ -396,6 +401,7 @@ export const esStiv = (u) => normalizar(u || '') === 'stiv';
 export const vendeSinStock = (ajustes, yo) => (esStiv(yo?.usuario) ? !!ajustes?.sinStock : (ajustes?.sinStockPara || []).includes(yo?.id));
 export const ORIGENES_COMPRA = [
   { id: 'presupuesto', nombre: 'Presupuesto', icono: '💼', ayuda: 'Lo del mes para compras. Si no alcanza, lo que falte sale de ventas.' },
+  { id: 'caja', nombre: 'Sale de caja', icono: '🏧', ayuda: 'Plata del cajón (lo vendido en el día). Se descuenta sola en el cierre de caja de esa jornada.' },
   { id: 'ventas', nombre: 'Ventas', icono: '💰', ayuda: 'Plata de lo vendido. Si se paga en efectivo, sale del cajón y se descuenta en el cierre de caja.' },
   { id: 'ahorro', nombre: 'Ahorro', icono: '🐷', ayuda: 'Plata que tienes guardada en el ahorro. Se descuenta del saldo del ahorro.' },
 ];
@@ -403,6 +409,8 @@ export const ORIGENES_COMPRA = [
 export const origenDe = (c) => c.origen === 'ahorro' ? 'ahorro' : c.origen === 'presupuesto' ? 'presupuesto' : c.origen === 'ventas' || c.origen === 'caja' ? 'ventas' : c.pago === 'caja' ? 'ventas' : 'presupuesto';
 // Ventas + efectivo = la plata salió del cajón → se descuenta en el cierre de caja de ese día
 export const saleDeCaja = (c) => origenDe(c) === 'ventas' && c.pago === 'caja';
+// Como se muestra: "Sale de caja" (ventas + efectivo del cajón), presupuesto, ventas o ahorro
+export const origenVista = (c) => (saleDeCaja(c) ? 'caja' : origenDe(c));
 // Reparte el presupuesto del mes entre sus compras en orden (fecha, hora de registro, línea).
 // Devuelve { [idCompra]: { pres, ventas, caja } }. El presupuesto nunca se pasa del monto.
 export function repartirPresupuesto(compras, monto) {

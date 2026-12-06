@@ -72,9 +72,16 @@
         </div>
 
         <div class="card" id="pasoToppings">
-          <h2><span class="n">3</span> Toppings incluidos <span class="hint">(sin costo)</span></h2>
-          <div id="incluidos"></div>
-          <label class="aparte-chk" id="aparteBox"><input type="checkbox" id="aparteChk"> 🛍️ <b>Dulces aparte</b> <small>(en bolsa ziploc)</small></label>
+          <h2><span class="n">3</span> Dulces <span class="hint">(incluidos, sin costo)</span></h2>
+          <div class="dulces-modo" id="dulcesModo">
+            <button type="button" data-dmodo="con">🍬<b>Con dulces</b></button>
+            <button type="button" data-dmodo="sin">🚫<b>Sin dulces</b></button>
+            <button type="button" data-dmodo="aparte">🛍️<b>Dulces aparte</b><small>en bolsa ziploc</small></button>
+          </div>
+          <details class="plegable dulces-det" id="dulcesDet">
+            <summary class="hint">✏️ Escoger cuáles dulces (solo si el cliente pide algo especial)</summary>
+            <div id="incluidos"></div>
+          </details>
         </div>
 
         <details class="card plegable" id="cardAdicionales">
@@ -265,7 +272,19 @@
       tipo: 'granizado', tamano: null, sabores: [],
       incluidos: Object.fromEntries(GRUPOS.map((g) => [g.id, null])),
       adicionales: {}, cantidad: 1, nota: '', dulcesAparte: false,
+      modoDulces: 'con', dulcesManual: false, // con / sin / aparte (los dulces de cada grupo se llenan solos)
     });
+    // Llena los dulces incluidos según el modo: "con" y "aparte" = el primero disponible de cada grupo
+    function llenarDulces(rcDulces) {
+      if (item.modoDulces === 'sin') { for (const g of GRUPOS) item.incluidos[g.id] = null; item.dulcesAparte = false; return; }
+      item.dulcesAparte = item.modoDulces === 'aparte';
+      if (item.dulcesManual) return;
+      for (const g of GRUPOS) {
+        const ops = toppings.filter((t) => t.grupo === g.id);
+        const t = ops.find((x) => !agotado('topping', x.id)) || null;
+        item.incluidos[g.id] = !t ? null : rcDulces > 1 ? { [t.id]: rcDulces } : t.id;
+      }
+    }
 
     let item = nuevo();
     let carrito = [];
@@ -404,13 +423,12 @@
       const lineaProd = !pInc ? '' : rc.productoOpcional
         ? `<div class="grupo"><span class="lbl">🍺 ¿Lleva ${esc(pInc.nombre)}?</span><div class="seg"><button class="${item.conProducto ? 'on' : ''}" data-conprod="1">Sí</button><button class="none ${!item.conProducto ? 'on' : ''}" data-conprod="0">No</button></div></div>`
         : `<div class="grupo"><span class="lbl">🍺 Incluye 1 ${esc(pInc.nombre)}</span></div>`;
+      llenarDulces(rc.dulces || 1);
+      document.querySelectorAll('#dulcesModo [data-dmodo]').forEach((b) => b.classList.toggle('on', b.dataset.dmodo === item.modoDulces));
       $('#incluidos').innerHTML = (rc.dulces > 1 ? `<p class="hint" style="margin:0 0 8px">Esta presentación lleva <b>${rc.dulces} de cada dulce</b> (${rc.dulces * 4} en total). Repártelos como quiera el cliente.</p>` : '')
         + lineaProd + htmlIncluidos({ item, toppings, dulces: rc.dulces, agotado: (id) => agotado('topping', id), esc });
 
       // dulces aparte: solo si lleva algún dulce
-      const llevaDulces = Object.values(item.incluidos).some((v) => Object.keys(conteoIncluido(v)).length) || Object.keys(item.adicionales).length > 0;
-      $('#aparteBox').hidden = !llevaDulces;
-      $('#aparteChk').checked = !!item.dulcesAparte && llevaDulces;
 
       $('#adicionales').innerHTML = toppings.map((t) => {
         const n = item.adicionales[t.id] || 0;
@@ -553,7 +571,7 @@
       $('#vaciar').hidden = !carrito.length;
       $('#enviar').textContent = !carrito.length ? (modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1}` : 'Enviar pedido')
         : modoCuenta ? `➕ Enviar ronda ${modoCuenta.rondas.length + 1} de ${modoCuenta.cliente} (${unidades()})`
-        : !cliente() ? 'Escribe el nombre arriba' : `Enviar pedido (${unidades()})`;
+        : `Enviar pedido (${unidades()})${cliente() ? '' : ' · sin nombre'}`;
 
       const u = unidades();
       const agregarVisible = tab === 'granizados' && listoParaAgregar;
@@ -633,20 +651,20 @@
       else if (ds.sabor) {
         item.sabores = item.sabores.includes(ds.sabor) ? item.sabores.filter((s) => s !== ds.sabor) : [...item.sabores, ds.sabor];
       }
-      else if (ds.inc !== undefined) item.incluidos[ds.inc] = ds.val || null;
+      else if (ds.dmodo) { item.modoDulces = ds.dmodo; item.dulcesManual = false; }
+      else if (ds.inc !== undefined) { item.incluidos[ds.inc] = ds.val || null; item.dulcesManual = true; if (item.modoDulces === 'sin' && ds.val) item.modoDulces = 'con'; }
       else if (ds.adi) {
         const n = Math.max(0, (item.adicionales[ds.adi] || 0) + Number(ds.d));
         if (n) item.adicionales[ds.adi] = n; else delete item.adicionales[ds.adi];
       }
       else if (ds.cant) item.cantidad = Math.max(1, item.cantidad + Number(ds.cant));
-      else if (ds.incq) { const t = cfg.tamanos.find((x) => x.id === item.tamano); cambiarIncluido(item, ds.incq, ds.val, Number(ds.d), t ? recetaDe(t, cfg).dulces : 1); }
+      else if (ds.incq) { item.dulcesManual = true; if (item.modoDulces === 'sin') item.modoDulces = 'con'; const t = cfg.tamanos.find((x) => x.id === item.tamano); cambiarIncluido(item, ds.incq, ds.val, Number(ds.d), t ? recetaDe(t, cfg).dulces : 1); }
       else if (ds.conprod !== undefined) item.conProducto = ds.conprod === '1';
       else return;
       render();
     });
 
     $('#nota').addEventListener('input', (e) => { item.nota = e.target.value; });
-    $('#aparteChk').addEventListener('change', (e) => { item.dulcesAparte = e.target.checked; render(); });
     $('#envioVal').addEventListener('input', (e) => { envio = Math.max(0, Math.round(Number(e.target.value) || 0)); renderCarrito(); });
     $('#envioRap').addEventListener('click', (e) => { const b = e.target.closest('[data-env]'); if (!b) return; envio = envio === Number(b.dataset.env) ? 0 : Number(b.dataset.env); $('#envioVal').value = envio || ''; renderCarrito(); });
     $('#cliente').addEventListener('input', () => { renderSugerencias(); renderCarrito(); if (tab === 'granizados') renderGranizado(); });
@@ -684,17 +702,11 @@
     const todaLaCuenta = () => !!modoCuenta && pendienteAntes() > 0 && $('#mpToda').checked;
     const totalCobro = () => totalCarrito() + (todaLaCuenta() ? pendienteAntes() : 0);
     $('#enviar').addEventListener('click', () => {
-      if (!cliente()) {
-        toast('Escribe el nombre de la persona del pedido', true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        $('#cliente').focus();
-        return;
-      }
       if (otroDia() && modoCuenta) return toast('Una venta de otro día no se agrega a una cuenta', true);
       if (otroDia() && !$('#fechaVenta').value) return toast('Escoge la fecha de la venta', true);
       pago = { ahora: null, metodo: null };
       $('#modalPago [data-op="despues"]').hidden = !!otroDia();
-      $('#mpNombre').textContent = cliente();
+      $('#mpNombre').textContent = cliente() || 'el cliente';
       $('#mpRonda').textContent = modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1} · ya lleva ${pesos(modoCuenta.total)}` : '';
       $('#mpTodaBox').hidden = !(modoCuenta && pendienteAntes() > 0 && puedeCobrar && !otroDia());
       $('#mpToda').checked = true;

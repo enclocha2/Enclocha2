@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { vendeSinStock, conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
+import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, registrarVentaSuelta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
 import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
 import { hoyCalendario, jornadaDe, jornadaActual } from '../fechas.js';
@@ -14,10 +14,21 @@ const partesOk = (partes, total) => { try { return validarPartes(partes, total);
 // pago = { metodo } o { partes } (pago dividido / mixto) y, si hay efectivo, pagaCon (con cuánto paga → vueltas).
 async function cobrarLista(abiertos, { metodo, partes, pagaCon }, usuario) {
   const t = Date.now();
-  const total = abiertos.reduce((s, p) => s + p.total, 0);
+  // Abonos de la cuenta que no se han usado: se descuentan de lo que hay que cobrar (primero en las rondas más viejas)
+  const cuentaId = abiertos[0]?.cuenta || abiertos[0]?.id;
+  const base = abiertos.find((p) => p.id === cuentaId) || (cuentaId ? await obtener(cuentaId) : null);
+  let saldo = Math.max(0, base?.abonosSaldo || 0);
+  for (const p of abiertos) {
+    p.pago ||= { ahora: false, metodo: null, pagado: false };
+    const usa = Math.min(saldo, p.total);
+    if (usa > 0) { p.pago.abonado = usa; saldo -= usa; } else delete p.pago.abonado;
+  }
+  if (base) base.abonosSaldo = saldo;
+  const neto = (p) => p.total - (p.pago.abonado || 0);
+  const total = abiertos.reduce((s, p) => s + neto(p), 0);
   const pts = partes ? partesOk(partes, total) : null;
   if (!pts && !metodoValido(metodo)) throw new ErrorUsuario('Escoge efectivo o transferencia');
-  const reparto = pts ? repartirPago(pts, abiertos) : null;
+  const reparto = pts ? repartirPago(pts, abiertos.map((p) => ({ ...p, total: neto(p) }))) : null;
   const efectivo = pts ? pts.filter((x) => x.metodo === 'efectivo').reduce((s, x) => s + x.valor, 0) : metodo === 'efectivo' ? total : 0;
   const pc = Math.round(Number(pagaCon) || 0);
   if (pc && efectivo && pc < efectivo) throw new ErrorUsuario(`Paga con ${pc.toLocaleString('es-CO')} y el efectivo a cobrar es ${efectivo.toLocaleString('es-CO')}`);
@@ -36,6 +47,7 @@ async function cobrarLista(abiertos, { metodo, partes, pagaCon }, usuario) {
     await registrarVenta(p);
     await guardar(p);
   }
+  if (base && !abiertos.includes(base)) { base.actualizado = t; await guardar(base); }
   return { pagados: abiertos.length, total, efectivo, vueltas: conVueltas ? conVueltas - efectivo : 0, ids: abiertos.map((p) => p.id) };
 }
 // Cada cuánto llega un pedido, en promedio (segundos entre un pedido y el siguiente, dentro de la misma jornada).
@@ -49,6 +61,17 @@ function ritmoDe(pedidos) {
   }
   if (huecos.length < 5) return null; // muy pocos pedidos todavía para sacar un promedio
   return { segundos: Math.round(huecos.reduce((a, b) => a + b, 0) / huecos.length / 1000), muestras: huecos.length };
+}
+// Si un pedido pagado usaba parte de un abono y se deshace/borra, esa plata vuelve al saldo de abonos de la cuenta
+async function devolverAbonado(p) {
+  const x = p.pago?.abonado || 0;
+  if (!x) return;
+  delete p.pago.abonado;
+  const cid = p.cuenta || p.id;
+  const base = cid === p.id ? p : await obtener(cid);
+  if (!base) return;
+  base.abonosSaldo = (base.abonosSaldo || 0) + x;
+  if (base !== p) await guardar(base);
 }
 // ¿Se le puede agregar otra ronda a esta cuenta? Si tiene algo sin pagar, o si es de la jornada de hoy (aunque ya haya pagado)
 const cuentaViva = (c) => c && (c.abierta || jornadaDe(c.ultimo) === jornadaActual());
@@ -127,7 +150,8 @@ async function handler(req, res) {
         rondaN = c.rondas.length + 1;
         abiertosCuenta = c.abiertos;
       }
-      if (!cliente) throw new ErrorUsuario('Escribe el nombre de la persona del pedido');
+      // El nombre no es obligatorio: si no se escribe, queda "Cliente #número"
+      const sinNombre = !cliente;
 
       const cfg = await configActual();
       let items;
@@ -164,6 +188,7 @@ async function handler(req, res) {
         numero: await siguienteNumero(),
         ronda: rondaN,
         cliente,
+        ...(sinNombre ? { sinNombre: true } : {}),
         items,
         total: items.reduce((s, i) => s + i.subtotal, 0),
         // en el local: queda "por entregar" hasta que se marque ✅ Entregado en Pedidos (sin "preparando")
@@ -177,6 +202,7 @@ async function handler(req, res) {
       pedido.inventario = sinReutilizables(consumo, inventario); // las peceras de vidrio no se descuentan…
       const prestamo = prestamoDe(consumo, inventario);           // …quedan prestadas hasta que vuelvan
       if (Object.keys(prestamo).length) { pedido.prestamo = prestamo; await moverPrestados(prestamo); }
+      if (sinNombre) { pedido.cliente = cliente = `Cliente #${pedido.numero}`; }
       if (llevar) pedido.llevar = true;
       // Para llevar con domicilio: el valor del domicilio se suma al pedido (sale como "Domicilio" en ventas y comprobantes)
       const envio = body.llevar && body.envio ? Math.max(0, Math.round(Number(body.envio.costo) || 0)) : 0;
@@ -260,6 +286,90 @@ async function handler(req, res) {
         return res.status(200).json(await cobrarLista(abiertos, { metodo: body.metodo, partes: body.partes, pagaCon: body.pagaCon }, usuario));
       }
 
+      // ---------- ABONOS: la persona deja plata a cuenta de lo que debe (queda debiendo el resto) ----------
+      // { abonar: { cuenta, valor, metodo: 'efectivo'|'transferencia', pagaCon } }
+      if (body.abonar) {
+        if (!yo.puede('cobrar')) return prohibido('No tienes permiso para cobrar');
+        const { cuenta: cid, metodo } = body.abonar;
+        const valor = Math.round(Number(body.abonar.valor) || 0);
+        if (!metodoValido(metodo)) throw new ErrorUsuario('Escoge efectivo o transferencia');
+        if (valor <= 0) throw new ErrorUsuario('Escribe cuánto abona');
+        const c = agruparCuentas(await listar(300)).find((x) => x.id === String(cid));
+        if (!c || !c.abierta) throw new ErrorUsuario('Esa cuenta no tiene nada pendiente');
+        if (valor >= c.pendiente) throw new ErrorUsuario(`Debe ${c.pendiente.toLocaleString('es-CO')}: si paga todo, usa "Cobrar"`);
+        const base = await obtener(c.id);
+        if (!base) throw new ErrorUsuario('No se encontró la cuenta');
+        const t = Date.now(), id = 'ab-' + randomUUID().slice(0, 12);
+        const pc = Math.round(Number(body.abonar.pagaCon) || 0);
+        if (pc && metodo === 'efectivo' && pc < valor) throw new ErrorUsuario('Paga con menos de lo que abona');
+        // el abono cuenta como venta del día en que se recibe (para el cuadre de caja)
+        const v = { id, n: base.numero, c: c.cliente, t: valor, m: metodo, cu: c.id, pa: t, cr: t, u: usuario, cb: usuario,
+          it: [['Abono a la cuenta', 1, valor, 'Abono']], ab: 1, ...(pc && metodo === 'efectivo' && pc > valor ? { pc } : {}) };
+        const registro = await registrarVentaSuelta(v);
+        (base.abonos ||= []).push({ id, valor, metodo, en: t, por: usuario, registro, ...(v.pc ? { pagaCon: v.pc, vueltas: v.pc - valor } : {}) });
+        base.abonosSaldo = (base.abonosSaldo || 0) + valor;
+        (base.historial ||= []).push({ accion: 'abono', usuario, en: t, valor, metodo });
+        base.actualizado = t;
+        await guardar(base);
+        return res.status(200).json({ ok: true, abono: valor, debe: c.pendiente - valor, vueltas: v.pc ? v.pc - valor : 0, id });
+      }
+      // Quitar un abono (si se anotó mal). Solo si todavía no se ha usado para pagar rondas.
+      if (body.quitarAbono) {
+        if (!yo.puede('cobrar')) return prohibido('No tienes permiso para cobrar');
+        const base = await obtener(String(body.quitarAbono.cuenta));
+        const ab = base?.abonos?.find((x) => x.id === body.quitarAbono.id);
+        if (!ab) throw new ErrorUsuario('Ese abono ya no existe');
+        if ((base.abonosSaldo || 0) < ab.valor) throw new ErrorUsuario('Ese abono ya se usó para pagar rondas: deshaz primero ese cobro');
+        await anularVenta({ pago: { registro: ab.registro } });
+        base.abonos = base.abonos.filter((x) => x !== ab);
+        base.abonosSaldo -= ab.valor;
+        (base.historial ||= []).push({ accion: 'abono-quitado', usuario, en: Date.now(), valor: ab.valor });
+        base.actualizado = Date.now();
+        await guardar(base);
+        return res.status(200).json({ ok: true });
+      }
+
+      // ---------- Cambiar el precio de un producto después de pedido (Cuentas y rondas) ----------
+      // { precioItem: { id, idx, precio } } → precio por unidad. Si la ronda ya estaba pagada, se corrige la venta.
+      if (body.precioItem) {
+        if (!yo.puede('cancelar', 'configuracion') && !esStiv(usuario)) return prohibido('No tienes permiso para cambiar precios');
+        const p = await obtener(String(body.precioItem.id));
+        if (!p || p.estado === 'cancelado') throw new ErrorUsuario('Ese pedido ya no existe');
+        const it = p.items[Number(body.precioItem.idx)];
+        if (!it) throw new ErrorUsuario('Ese producto ya no está en el pedido');
+        const precio = Math.round(Number(body.precioItem.precio));
+        if (!(precio >= 0) || precio > 2000000) throw new ErrorUsuario('Escribe un precio válido');
+        const q = it.cantidad || 1, antes = it.subtotal || 0, nuevo = precio * q, t = Date.now();
+        if (it.subtotalOriginal == null) { it.subtotalOriginal = antes; it.precioOriginal = it.precioUnit ?? Math.round(antes / q); }
+        it.precioUnit = precio; it.subtotal = nuevo; it.precioCambiado = { por: usuario, en: t };
+        if (it.subtotalOriginal === nuevo) { delete it.subtotalOriginal; delete it.precioOriginal; delete it.precioCambiado; }
+        const totalViejo = p.total;
+        p.total = p.items.reduce((s, i) => s + (i.subtotal || 0), 0) + (p.domicilio?.costo || 0);
+        if (p.pago?.pagado) {
+          // si el total quedó por debajo de lo abonado, lo que sobra vuelve al saldo de abonos
+          if ((p.pago.abonado || 0) > p.total) {
+            const sobra = p.pago.abonado - p.total; p.pago.abonado = p.total;
+            const cid = p.cuenta || p.id, b = cid === p.id ? p : await obtener(cid);
+            if (b) { b.abonosSaldo = (b.abonosSaldo || 0) + sobra; if (b !== p) await guardar(b); }
+          }
+          const neto = p.total - (p.pago.abonado || 0);
+          // en pagos mixtos la diferencia sale/entra por el efectivo; si fue todo por un medio, sigue igual
+          if (p.pago.metodo === 'mixto') {
+            const ef = Math.min(neto, Math.max(0, (p.pago.efectivo || 0) + (p.total - totalViejo)));
+            p.pago.metodo = ef === neto ? 'efectivo' : ef === 0 ? 'transferencia' : 'mixto';
+            if (p.pago.metodo === 'mixto') p.pago.efectivo = ef; else delete p.pago.efectivo;
+          }
+          if (p.pago.partes) { const ef = p.pago.metodo === 'efectivo' ? neto : p.pago.metodo === 'mixto' ? p.pago.efectivo : 0; p.pago.partes = [{ metodo: 'efectivo', valor: ef, quien: p.cliente }, { metodo: 'transferencia', valor: neto - ef, quien: p.cliente }].filter((x) => x.valor > 0); }
+          delete p.pago.pagaCon; delete p.pago.vueltas; delete p.pago.cobroTotal;
+          await anularVenta(p); delete p.pago.registro;
+          await registrarVenta(p);
+        }
+        (p.historial ||= []).push({ accion: 'precio-cambiado', usuario, en: t, producto: nombreItem(it)[0], antes: Math.round(antes / q), despues: precio });
+        p.actualizado = t;
+        await guardar(p);
+        return res.status(200).json({ ok: true, total: p.total, pagado: !!p.pago?.pagado });
+      }
+
       // Quitar uno o varios de un producto de una venta ya cobrada (ej. 1 de las 3 Aguila).
       // { quitarItem: { id, pa, nombre, cantidad, devolver } }. Lo que se quita se descuenta del pago
       // (primero del efectivo, luego de la transferencia) y, si se pide, vuelve al inventario.
@@ -271,6 +381,7 @@ async function handler(req, res) {
         if (!member) throw new ErrorUsuario('No se encontró esa venta (recarga la página)');
         const v = JSON.parse(member);
         if (nombre === 'Domicilio') throw new ErrorUsuario('El valor del domicilio no se quita por aquí');
+        if (nombre === 'Abono a la cuenta' || nombre === 'Abonado antes') throw new ErrorUsuario('Los abonos se manejan en Cuentas y rondas (o borra la venta completa)');
         const t = Date.now();
         // nuevo pago: lo quitado sale primero del efectivo
         const repartir = (ef, total, quitado) => { const e = Math.max(0, ef - quitado); return { ef: Math.min(e, total), tr: total - Math.min(e, total) }; };
@@ -331,12 +442,23 @@ async function handler(req, res) {
       if (body.borrarVenta) {
         if (!yo.puede('cancelar') || !yo.puede('ventas')) return prohibido('No tienes permiso para borrar ventas');
         const { id, pa } = body.borrarVenta;
+        // un ABONO: solo se puede borrar si todavía no se usó para pagar rondas
+        if (String(id).startsWith('ab-')) {
+          const vv = await buscarVenta(Number(pa), String(id));
+          if (!vv) throw new ErrorUsuario('No se encontró esa venta (recarga la página)');
+          const cu = JSON.parse(vv).cu, base = cu ? await obtener(cu) : null;
+          const ab = base?.abonos?.find((x) => x.id === id);
+          if (ab && (base.abonosSaldo || 0) < ab.valor) throw new ErrorUsuario('Ese abono ya se usó para pagar rondas: deshaz primero ese cobro en Cuentas');
+          const v0 = await borrarVentaRegistro(Number(pa), String(id));
+          if (ab) { base.abonos = base.abonos.filter((x) => x !== ab); base.abonosSaldo -= ab.valor; base.actualizado = Date.now(); await guardar(base); }
+          return res.status(200).json({ ok: true, venta: v0 });
+        }
         const v = await borrarVentaRegistro(Number(pa), String(id));
         if (!v) throw new ErrorUsuario('No se encontró esa venta (recarga la página)');
         const p = await obtener(String(id));
         const t = Date.now();
         if (p) {
-          if (p.pago) { delete p.pago.registro; p.pago.pagado = false; }
+          if (p.pago) { delete p.pago.registro; await devolverAbonado(p); p.pago.pagado = false; }
           p.estado = 'cancelado';
           p.ventaBorrada = { por: usuario, en: t, valor: v.t };
           (p.historial ||= []).push({ accion: 'venta-borrada', usuario, en: t });
@@ -393,6 +515,7 @@ async function handler(req, res) {
           return res.status(200).json({ pedido, cobro: r });
         } else {
           await anularVenta(pedido);
+          await devolverAbonado(pedido);
           Object.assign(pedido.pago, { pagado: false, cobradoPor: null, pagadoEn: null });
           delete pedido.pago.pagaCon; delete pedido.pago.vueltas; delete pedido.pago.cobroTotal;
           pedido.historial.push({ accion: 'pago-deshecho', usuario, en: t });

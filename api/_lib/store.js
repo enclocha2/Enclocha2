@@ -130,7 +130,8 @@ export function nombreItem(i) {
 
 function resumenVenta(p) {
   return {
-    id: p.id, n: p.numero, c: p.cliente, t: p.total, m: p.pago.metodo, cu: p.cuenta || p.id,
+    // si parte de este pedido ya se pagó con un abono, aquí solo va lo que se cobró ahora
+    id: p.id, n: p.numero, c: p.cliente, t: p.total - (p.pago.abonado || 0), m: p.pago.metodo, cu: p.cuenta || p.id,
     ...(p.pago.pagaCon ? { pc: p.pago.pagaCon } : {}),
     ...(p.pago.metodo === 'mixto' ? { ef: p.pago.efectivo || 0 } : {}),
     ...(p.pago.partes?.length ? { pt: p.pago.partes.map((x) => [x.metodo === 'efectivo' ? 'e' : 't', x.valor, x.quien || '']) } : {}),
@@ -138,6 +139,7 @@ function resumenVenta(p) {
     it: [
       ...p.items.map((i) => { const [nombre, cat] = nombreItem(i); return [nombre, i.cantidad || 1, i.subtotal || 0, cat]; }),
       ...(p.domicilio?.costo ? [['Domicilio', 1, p.domicilio.costo, 'Domicilio']] : []),
+      ...(p.pago.abonado ? [['Abonado antes', 1, -p.pago.abonado, 'Abono']] : []),
     ],
     ...(p.tipo === 'domicilio' ? { dom: 1 } : {}),
   };
@@ -167,6 +169,18 @@ export async function registrarVenta(p) {
     M().ventas.push({ score: v.pa, member });
     sumarResumen(dia, v, 1);
   }
+}
+
+// Registra una venta que no es un pedido (ej. un ABONO a una cuenta). Devuelve el texto guardado.
+export async function registrarVentaSuelta(v) {
+  const member = JSON.stringify(v), dia = diaBogota(v.pa);
+  if (redis) {
+    const pl = redis.pipeline();
+    pl.zadd(K('ventas'), { score: v.pa, member });
+    for (const [c, x] of camposResumen(v)) pl.hincrby(K('ventas:resumen'), `${dia}|${c}`, x);
+    await pl.exec();
+  } else { M().ventas.push({ score: v.pa, member }); sumarResumen(dia, v, 1); }
+  return member;
 }
 
 export async function anularVenta(p) {

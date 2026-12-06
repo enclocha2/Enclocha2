@@ -25,7 +25,7 @@ function validar(b) {
     cantidad: cantidad || null,
     unidad: UNIDADES.includes(b.unidad) ? b.unidad : 'und',
     valor,
-    pago: PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja',
+    pago: b.origen === 'caja' ? 'caja' : PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja', // "sale de caja" = efectivo del cajón
     origen: b.origen === 'ahorro' ? 'ahorro' : b.origen === 'ventas' || b.origen === 'caja' ? 'ventas' : 'presupuesto',
     proveedor: txt(b.proveedor, 60),
     nota: txt(b.nota, 200),

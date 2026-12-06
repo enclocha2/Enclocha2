@@ -55,7 +55,7 @@
   <script type="module">
     import { pesos, vistaItem, agruparCuentas, normalizar, txtRondas } from '/catalog.js';
     import { requerirSesion, puede, avisoHorario, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, dividirPago, pagoMixto, pedirComprobante, transferenciaDe, pedirEfectivo, avisoVueltas, mostrarQRCliente, verRecibo, rondasRecibo, verArchivo, textoPago, sedeActual } from '/sesion.js';
-    import { jornadaDe, jornadaActual } from '/fechas.js';
+    import { jornadaDe, jornadaActual, fechaCorta } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
     await requerirSesion('cuentas');
@@ -66,6 +66,22 @@
     const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
     const METODO = { efectivo: '💵 Efectivo', transferencia: '📲 Transferencia' };
 
+    // Productos de una ronda en lista, con el precio de cada uno (✏️ para cambiar el precio)
+    const puedePrecio = puede('cancelar', 'configuracion');
+    function itemsLista(p) {
+      const filas = p.items.map((i, idx) => {
+        const d = vistaItem(i);
+        const nom = d.esGranizado
+          ? `🍧 ${esc(d.tam)} <span class="hint">${d.sabores.map(esc).join(' + ')}${d.adicionales.length ? ' · ➕ ' + d.adicionales.map(esc).join(', ') : ''}${d.aparte ? ' · 🛍️ aparte' : !d.incluidos.length ? ' · sin dulces' : ''}</span>`
+          : `${esc(d.icono || '🛒')} ${esc(d.nombre)}`;
+        const q = i.cantidad || 1, unit = Math.round((i.subtotal || 0) / q);
+        return `<div class="it-fila"><span class="it-q">${q}×</span><span class="it-n">${nom}</span>
+          <span class="it-p">${i.subtotalOriginal != null ? `<s class="hint">${pesos(i.subtotalOriginal)}</s> ` : ''}<b>${pesos(i.subtotal || 0)}</b>${q > 1 ? `<small class="hint">${pesos(unit)} c/u</small>` : ''}</span>
+          ${puedePrecio ? `<button class="mini it-edit" data-precio="${p.id}" data-idx="${idx}" title="Cambiar precio">✏️</button>` : ''}</div>`;
+      });
+      if (p.domicilio?.costo) filas.push(`<div class="it-fila"><span class="it-q">1×</span><span class="it-n">🛵 Domicilio${p.domicilio.direccion ? ` <span class="hint">${esc(p.domicilio.direccion)}</span>` : ''}</span><span class="it-p"><b>${pesos(p.domicilio.costo)}</b></span>${puedePrecio ? '<span></span>' : ''}</div>`);
+      return `<div class="it-lista">${filas.join('')}</div>`;
+    }
     function itemsTxt(p) {
       return p.items.map(vistaItem).map((d) => d.esGranizado
         ? `${d.cantidad}× 🍧 ${esc(d.tam)} (${d.sabores.map(esc).join(' + ')})${d.adicionales.length ? ' ➕ ' + d.adicionales.map(esc).join(', ') : ''}${d.aparte ? ' 🛍️' : ''}`
@@ -124,20 +140,22 @@
       return `<div class="card cuenta ${c.abierta ? '' : 'pagada'}">
         <div class="head">
           <div><span class="cli-big">👤 ${esc(c.cliente)}</span>${dom ? ' <span class="dom-tag">🛵 DOMICILIO</span>' : ''}
-            <div class="hint">Desde ${hora(c.desde)} · ${txtRondas(c.rondas.length)} · ${pesos(c.total)} en total</div></div>
+            <div class="hint">Desde ${hora(c.desde)} · ${txtRondas(c.rondas.length)} · ${pesos(c.total)} en total</div>
+            ${c.abierta && jornadaDe(c.desde) !== jornadaActual() ? `<span class="tag-deuda">📌 Deuda desde el ${fechaCorta(jornadaDe(c.desde))}</span>` : ''}</div>
           <div class="monto-big ${c.abierta ? '' : 'ok'}">${c.abierta ? pesos(c.pendiente) : '✅ Pagada'}${c.abierta && c.pagado ? `<small>ya pagó ${pesos(c.pagado)}</small>` : ''}</div>
         </div>
         <div class="rondas">${c.rondas.map(({ n, pedido: p }) => `
           <div class="ronda ${p.pago?.pagado ? 'pagada' : ''}">
             <div class="rd-cab"><b>Ronda ${n}</b> <span class="hint">${hora(p.creado)} · #${p.numero} · tomó ${esc(p.tomadoPor || '—')}</span><b class="rd-tot">${pesos(p.total)}</b></div>
-            <div class="rd-items">${itemsTxt(p)}</div>
+            ${itemsLista(p)}
             <div class="rd-pie">${estadoRonda(p)}
               <span class="rd-acc">${!p.pago?.pagado && puede('cancelar') && !dom ? `<button class="link-btn del-txt" data-cancelar="${p.id}">✕ Cancelar ronda</button>` : ''}${p.pago?.pagado && puede('cobrar') ? `<button class="link-btn" data-deshacer="${p.id}">↩ deshacer cobro</button>` : ''}</span></div>
           </div>`).join('')}</div>
-        ${c.rondas.length > 1 ? `<div class="cta-totales"><span>Consumido <b>${pesos(c.total)}</b></span><span>Pagado <b>${pesos(c.pagado)}</b></span><span>Debe <b>${pesos(c.pendiente)}</b></span></div>` : ''}
+        ${c.abonos.length ? `<div class="abonos"><b>💸 Abonos</b>${c.abonos.map((a) => `<div class="abono"><span>${fechaCorta(jornadaDe(a.en))} ${hora(a.en)} · ${a.metodo === 'efectivo' ? '💵' : '📲'} · ${esc(a.por)}</span><b>${pesos(a.valor)}</b>${puede('cobrar') ? `<button class="link-btn del-txt" data-quitarabono="${c.id}" data-ab="${a.id}" title="Quitar este abono">✕</button>` : ''}</div>`).join('')}</div>` : ''}
+        ${c.rondas.length > 1 || c.abonos.length ? `<div class="cta-totales"><span>Consumido <b>${pesos(c.total)}</b></span>${c.abonos.length ? `<span>Abonado <b>${pesos(c.abonos.reduce((t, a) => t + a.valor, 0))}</b></span>` : ''}<span>Pagado <b>${pesos(c.pagado)}</b></span><span>Debe <b>${pesos(c.pendiente)}</b></span></div>` : ''}
         <div class="acts-cuenta">
           ${puede('tomar') && !dom ? `<a class="btn alt" href="/tomar?cuenta=${c.id}">➕ Ronda ${c.rondas.length + 1}</a>` : ''}
-          ${puede('cobrar') && c.abierta ? `<button class="btn" data-cobrar="${c.id}">💰 Cobrar ${pesos(c.pendiente)}</button>` : ''}
+          ${puede('cobrar') && c.abierta ? `<button class="btn" data-cobrar="${c.id}">💰 Cobrar ${pesos(c.pendiente)}</button><button class="btn ghost" data-abonar="${c.id}">💸 Abonar</button>` : ''}
         </div>
         <div class="acts-mini">
           <button class="mini" data-qrc="${c.id}">📱 QR del cliente</button>
@@ -160,8 +178,15 @@
       const ds = b.dataset;
       const cuentaDeBtn = (id) => cuentas.find((c) => c.id === id);
       if (ds.cobrar) return abrirCobro(cuentaDeBtn(ds.cobrar));
+      if (ds.abonar) return abrirAbono(cuentaDeBtn(ds.abonar));
+      if (ds.precio) return abrirPrecio(ds.precio, Number(ds.idx));
+      if (ds.quitarabono) {
+        if (!confirmar(b)) return;
+        try { await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ quitarAbono: { cuenta: ds.quitarabono, id: ds.ab } }) }); toast('Abono quitado'); } catch (err) { toast(err.message, true); }
+        estado.rev = null; return cargar();
+      }
       if (ds.qrc) { const c = cuentaDeBtn(ds.qrc); return mostrarQRCliente(c.id, c.cliente); }
-      if (ds.recibo) { const c = cuentaDeBtn(ds.recibo); return verRecibo({ cliente: c.cliente, rondas: rondasRecibo(c.rondas), sede: sedeActual()?.nombre || '' }); }
+      if (ds.recibo) { const c = cuentaDeBtn(ds.recibo); return verRecibo({ cliente: c.cliente, rondas: rondasRecibo(c.rondas), abonos: c.abonos, saldoAbonos: c.abonado, sede: sedeActual()?.nombre || '' }); }
       if (ds.vercomp) { try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(ds.vercomp)}`), '📲 Comprobante de transferencia'); } catch (err) { toast(err.message, true); } return; }
       if (ds.subircomp) {
         const c = cuentaDeBtn(ds.subircomp);
@@ -226,6 +251,82 @@
       $('#mcConfirmar').hidden = false;
     });
     $('#mcConfirmar').addEventListener('click', () => cobrar('transferencia'));
+
+    // ---------- Cambiar el precio de un producto (después de pedido) ----------
+    function abrirPrecio(id, idx) {
+      const p = estado.pedidos.find((x) => x.id === id), i = p?.items[idx];
+      if (!i) return;
+      const d = vistaItem(i), q = i.cantidad || 1, unit = Math.round((i.subtotal || 0) / q);
+      const m = document.createElement('div');
+      m.className = 'modal show';
+      m.innerHTML = `<div class="box"><h3>✏️ Cambiar precio</h3>
+        <p style="margin:0"><b>${q}× ${esc(d.esGranizado ? 'Granizado ' + d.tam : d.nombre)}</b> · ronda de ${esc(p.cliente)}<br><span class="hint">Ahora: ${pesos(unit)} c/u${i.precioOriginal != null && i.precioOriginal !== unit ? ` (antes ${pesos(i.precioOriginal)})` : ''}${p.pago?.pagado ? ' · ⚠️ ya está pagada: se corrige la venta' : ''}</span></p>
+        <label class="campo"><span>Nuevo precio por unidad</span><div class="precio"><span>$</span><input class="field" id="prVal" type="number" min="0" step="500" inputmode="numeric" value="${unit}"></div></label>
+        <div class="hint" id="prTot"></div>
+        ${i.precioOriginal != null ? `<button type="button" class="btn ghost" id="prOrig">↩ Volver al precio original (${pesos(i.precioOriginal)})</button>` : ''}
+        <div class="error" id="prErr"></div>
+        <button type="button" class="btn" id="prOk">Guardar precio</button><button type="button" class="btn ghost" id="prNo">Cancelar</button></div>`;
+      document.body.appendChild(m);
+      const pintar = () => { const v = Math.round(Number(m.querySelector('#prVal').value) || 0); m.querySelector('#prTot').textContent = q > 1 ? `Total: ${q} × ${pesos(v)} = ${pesos(v * q)}` : ''; };
+      m.querySelector('#prVal').addEventListener('input', pintar); pintar();
+      setTimeout(() => m.querySelector('#prVal').select(), 50);
+      const guardar = async (precio) => {
+        try { await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ precioItem: { id, idx, precio } }) }); m.remove(); toast('✅ Precio cambiado'); estado.rev = null; cargar(); }
+        catch (err) { m.querySelector('#prErr').textContent = err.message; }
+      };
+      m.addEventListener('click', (e) => {
+        if (e.target === m || e.target.id === 'prNo') return m.remove();
+        if (e.target.id === 'prOk') return guardar(Math.round(Number(m.querySelector('#prVal').value) || 0));
+        if (e.target.id === 'prOrig') return guardar(i.precioOriginal);
+      });
+    }
+
+    // ---------- Abonar: deja una parte y queda debiendo el resto ----------
+    function abrirAbono(c) {
+      if (!c) return;
+      const m = document.createElement('div');
+      m.className = 'modal show';
+      const sug = [...new Set([Math.round(c.pendiente / 2 / 1000) * 1000, 10000, 20000, 50000].filter((v) => v > 0 && v < c.pendiente))].sort((a, b) => a - b);
+      m.innerHTML = `<div class="box"><h3>💸 Abono de ${esc(c.cliente)}</h3>
+        <div class="total" style="margin:0"><span>Debe</span><span>${pesos(c.pendiente)}</span></div>
+        <label class="campo"><span>¿Cuánto abona?</span><div class="precio"><span>$</span><input class="field" id="abVal" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+        <div class="chips">${sug.map((v) => `<button type="button" class="chip" data-v="${v}">${pesos(v)}</button>`).join('')}</div>
+        <div class="hint" id="abQueda"></div>
+        <div class="g2"><button type="button" class="opt" data-m="efectivo">💵 Efectivo</button><button type="button" class="opt" data-m="transferencia">📲 Transferencia</button></div>
+        <div id="abQR"></div>
+        <button type="button" class="btn" id="abTr" hidden>✅ Ya transfirió · guardar abono</button>
+        <div class="error" id="abErr"></div>
+        <button type="button" class="btn ghost" id="abNo">Cancelar</button></div>`;
+      document.body.appendChild(m);
+      const q = (x) => m.querySelector(x);
+      const valor = () => Math.round(Number(q('#abVal').value) || 0);
+      const pintar = () => { const v = valor(); q('#abQueda').innerHTML = !v ? '' : v >= c.pendiente ? '<span class="error">Eso paga todo: mejor usa "Cobrar".</span>' : `Queda debiendo <b>${pesos(c.pendiente - v)}</b>`; };
+      q('#abVal').addEventListener('input', pintar);
+      setTimeout(() => q('#abVal').focus(), 50);
+      const guardar = async (metodo, pagaCon) => {
+        try {
+          const r = await api('/api/pedidos', { method: 'PATCH', body: JSON.stringify({ abonar: { cuenta: c.id, valor: valor(), metodo, ...(pagaCon ? { pagaCon } : {}) } }) });
+          m.remove(); toast(`✅ Abono de ${pesos(r.abono)} · ${c.cliente} queda debiendo ${pesos(r.debe)}`);
+          if (r.vueltas) avisoVueltas(r.vueltas, pagaCon);
+          estado.rev = null; cargar();
+        } catch (err) { q('#abErr').textContent = err.message; m.classList.add('show'); }
+      };
+      m.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b) { if (e.target === m) m.remove(); return; }
+        if (b.dataset.v) { q('#abVal').value = b.dataset.v; return pintar(); }
+        if (b.id === 'abNo') return m.remove();
+        const v = valor();
+        if ((b.dataset.m || b.id === 'abTr') && (!v || v >= c.pendiente)) { q('#abErr').textContent = !v ? 'Escribe cuánto abona' : 'Eso paga todo: usa "Cobrar"'; return; }
+        if (b.dataset.m === 'efectivo') {
+          m.classList.remove('show');
+          const r = await pedirEfectivo({ total: v, nombre: c.cliente, titulo: '💵 Abono en efectivo', boton: 'Guardar abono' });
+          if (!r) { m.classList.add('show'); return; }
+          return guardar('efectivo', r.pagaCon);
+        }
+        if (b.dataset.m === 'transferencia') { q('#abQR').innerHTML = htmlQR(await leerQR(), pesos(v)); q('#abTr').hidden = false; return; }
+        if (b.id === 'abTr') return guardar('transferencia');
+      });
+    }
 
     cargar();
     cadaTanto(cargar, 8000);

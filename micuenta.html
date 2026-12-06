@@ -62,6 +62,7 @@
           ${r.items.map((i) => `<div class="mc-it"><span>${i.icono} ${i.cantidad}× ${esc(i.nombre)}</span><span>${pesos(i.subtotal)}</span></div>`).join('')}
           <div class="rd-est ${r.pagado ? 'rd-ok' : 'rd-pend'}">${r.pagado ? `✅ Pagada · ${MET[r.metodo] || ''}` : '⏳ Sin pagar'}</div>
         </div>`).join('');
+      if (d.abonos?.length) $('#rondas').insertAdjacentHTML('afterbegin', `<div class="card mc-ronda pagada"><div class="rd-cab"><b>💸 Abonos</b></div>${d.abonos.map((a) => `<div class="mc-it"><span>${new Date(a.en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(a.en)} · ${MET[a.metodo] || ''}</span><span>${pesos(a.valor)}</span></div>`).join('')}</div>`);
       $('#pago').hidden = !(d.pendiente && d.qr);
       if (d.pendiente && d.qr) $('#pago').innerHTML = `<h2>📲 ¿Quieres pagar por transferencia?</h2><div class="qr-box"><img src="${d.qr}" alt="QR para transferir"><div class="qr-monto">${pesos(d.pendiente)}</div>${d.qrTexto ? `<div class="qr-texto">${esc(d.qrTexto)}</div>` : ''}</div><p class="hint">Cuando transfieras, muéstrale el comprobante a quien te atiende.</p>`;
     }

@@ -89,7 +89,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '73';
+export const VERSION = '74';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -614,10 +614,12 @@ export async function mostrarQRCliente(cuenta, nombre = '') {
 // ---------- Comprobante de consumo (uno por persona, con todas sus rondas) ----------
 // datos = { cliente, rondas: [{ n, numero, hora, items: [[nombre, cantidad, subtotal]], total, pagado, metodo, efectivo, pagaCon, vueltas }] }
 // Separa lo pagado en efectivo y por transferencia (una sola vez cada uno) y lo que falta por pagar.
-export function verRecibo({ cliente, rondas, titulo = 'Comprobante de consumo', sede = '' }) {
-  const ef = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'efectivo' ? r.total : r.metodo === 'mixto' ? r.efectivo || 0 : 0), 0);
-  const tr = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'transferencia' ? r.total : r.metodo === 'mixto' ? r.total - (r.efectivo || 0) : 0), 0);
-  const pend = rondas.filter((r) => !r.pagado).reduce((t, r) => t + r.total, 0);
+export function verRecibo({ cliente, rondas, titulo = 'Comprobante de consumo', sede = '', abonos = [], saldoAbonos = 0 }) {
+  // lo pagado al cobrar cada ronda (sin la parte que ya se había pagado con abonos) + los abonos
+  const neto = (r) => r.total - (r.abonado || 0);
+  const ef = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'efectivo' ? neto(r) : r.metodo === 'mixto' ? r.efectivo || 0 : 0), 0) + abonos.filter((a) => a.metodo === 'efectivo').reduce((t, a) => t + a.valor, 0);
+  const tr = rondas.reduce((t, r) => t + (!r.pagado ? 0 : r.metodo === 'transferencia' ? neto(r) : r.metodo === 'mixto' ? neto(r) - (r.efectivo || 0) : 0), 0) + abonos.filter((a) => a.metodo !== 'efectivo').reduce((t, a) => t + a.valor, 0);
+  const pend = Math.max(0, rondas.filter((r) => !r.pagado).reduce((t, r) => t + r.total, 0) - saldoAbonos);
   const total = rondas.reduce((t, r) => t + r.total, 0);
   const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
   const fecha = rondas.length ? new Date(rondas[0].hora).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -636,6 +638,7 @@ export function verRecibo({ cliente, rondas, titulo = 'Comprobante de consumo', 
       <div><span>Total consumido</span><b>${$p(total)}</b></div>
       ${ef ? `<div><span>💵 Pagado en efectivo</span><b>${$p(ef)}</b></div>` : ''}
       ${tr ? `<div><span>📲 Pagado por transferencia</span><b>${$p(tr)}</b></div>` : ''}
+      ${abonos.map((a) => `<div class="hint"><span>💸 Abono ${new Date(a.en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} (${a.metodo === 'efectivo' ? '💵' : '📲'})</span><span>${$p(a.valor)}</span></div>`).join('')}
       ${vueltas.map((r) => `<div class="hint"><span>Pagó con ${$p(r.pagaCon)}</span><span>vueltas ${$p(r.vueltas || 0)}</span></div>`).join('')}
       ${pend ? `<div class="rc-pend"><span>⏳ Falta por pagar</span><b>${$p(pend)}</b></div>` : '<div class="rc-ok">✅ Todo pagado</div>'}
     </div>
@@ -650,7 +653,7 @@ export function verRecibo({ cliente, rondas, titulo = 'Comprobante de consumo', 
 // Rondas de una cuenta (pedidos) en el formato del comprobante
 export const rondasRecibo = (rondas) => rondas.map(({ n, pedido: p }) => ({
   n, numero: p.numero, hora: p.creado, total: p.total, pagado: !!p.pago?.pagado, metodo: p.pago?.metodo, efectivo: p.pago?.efectivo,
-  pagaCon: p.pago?.pagaCon, vueltas: p.pago?.vueltas,
+  pagaCon: p.pago?.pagaCon, vueltas: p.pago?.vueltas, abonado: p.pago?.abonado || 0,
   items: [...p.items.map((i) => [i.tipo === 'producto' ? i.nombre : `Granizado ${i.tamanoNombre || ''}${i.sabores?.length ? ' (' + i.sabores.map((x) => x.nombre || x).join(' + ') + ')' : ''}`, i.cantidad || 1, i.subtotal || 0]),
     ...(p.domicilio?.costo ? [['Domicilio', 1, p.domicilio.costo]] : [])],
 }));
