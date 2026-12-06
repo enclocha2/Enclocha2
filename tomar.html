@@ -67,7 +67,7 @@
         </div>
 
         <div class="card" id="pasoSabores">
-          <h2><span class="n">2</span> Sabores <span class="hint">(puedes escoger varios)</span></h2>
+          <h2><span class="n">2</span> Sabores <span class="hint">(opcional · puedes escoger varios)</span></h2>
           <div class="chips chips-sabores" id="sabores"></div>
         </div>
 
@@ -295,7 +295,7 @@
     let modoCuenta = null;   // cuenta a la que se le está agregando
 
     const cliente = () => $('#cliente').value.trim();
-    const armar = (d) => { try { return conPrecioManual(armarItem(d, cfg), d); } catch { return null; } };
+    const armar = (d) => { try { return conPrecioManual(armarItem(d, cfg, { saborOpcional: true }), d); } catch { return null; } }; // el sabor no es obligatorio
     // valor del domicilio (solo si es para llevar)
     let envio = 0;
     const envioActual = () => (llevar ? envio : 0);
@@ -453,7 +453,6 @@
       // barra inferior (celular): agregar este granizado sin bajar hasta el final
       listoParaAgregar = !!a && !falta.length;
       $('#agregar').textContent = !item.tamano ? 'Escoge tamaño o presentación'
-        : !item.sabores.length ? 'Escoge al menos un sabor'
         : falta.length ? `🔴 Sin inventario: ${textoFaltantes(falta)}`
         : `+ Agregar granizado #${granizadosEnCarrito() + 1} al pedido${para}`;
     }
@@ -515,7 +514,7 @@
       : a.precioOriginal != null ? `<br><span class="tag-desc">🏷️ Descuento −${pesos(a.descuento)}</span> <button class="link-btn" data-desc="${i}">cambiar</button> · <button class="link-btn" data-desc-quitar="${i}">quitar</button>`
       : `<br><button class="link-btn" data-desc="${i}">🏷️ Descuento</button>`;
     function abrirDescuento(i) {
-      const d = carrito[i], base = armarItem(d, cfg), n = base.cantidad || 1;
+      const d = carrito[i], base = armarItem(d, cfg, { saborOpcional: true }), n = base.cantidad || 1;
       const nom = base.tipo === 'producto' ? base.nombre : 'Granizado ' + base.tamanoNombre;
       const m = document.createElement('div'); m.className = 'modal show';
       const rap = [...new Set([0.9, 0.8, 0.5].map((f) => Math.round((base.subtotal * f) / 100) * 100))].filter((v) => v < base.subtotal);
@@ -554,7 +553,7 @@
         ng++;
         return `<div class="cart-item"><div class="det">
             <b>🍧 Granizado #${ng} · ${a.cantidad > 1 ? a.cantidad + '× ' : ''}${esc(a.tamanoNombre)}</b> — ${a.subtotalOriginal != null ? `<s class="hint">${pesos(a.subtotalOriginal)}</s> ` : ''}${pesos(a.subtotal)}<br>
-            ${a.sabores.map((s) => esc(s.nombre)).join(' + ')}<br>
+            ${a.sabores.length ? a.sabores.map((s) => esc(s.nombre)).join(' + ') : '<span class="hint">sin sabor escogido</span>'}<br>
             ${a.incluidos.length || a.producto ? 'Incluye: ' + [...a.incluidos.map((t) => (t.cantidad > 1 ? `${t.cantidad}× ` : '') + esc(t.nombre)), ...(a.producto ? ['🍺 ' + esc(a.producto.nombre)] : [])].join(', ') + '<br>' : 'Sin toppings<br>'}
             ${a.adicionales.length ? '<b>Adicionales:</b> ' + a.adicionales.map((x) => `${x.cantidad}× ${esc(x.nombre)}`).join(', ') + '<br>' : ''}
             ${a.dulcesAparte ? '🛍️ Dulces aparte<br>' : ''}
@@ -584,7 +583,7 @@
       $('#bbEnviar').textContent = modoCuenta ? `Ronda ${modoCuenta.rondas.length + 1} ➜` : 'Enviar ➜';
       $('#bbEnviar').classList.toggle('sec', agregarVisible);
       $('#bbCant').textContent = u ? `🧾 ${u} producto${u === 1 ? '' : 's'}${cliente() ? ' · ' + cliente() : ''}` : '🍧 Listo para agregar';
-      $('#bbTotal').textContent = u ? pesos(totalCarrito()) : a ? `${a.tamanoNombre} · ${a.sabores.map((x) => x.nombre).join(' + ')}` : '';
+      $('#bbTotal').textContent = u ? pesos(totalCarrito()) : a ? `${a.tamanoNombre}${a.sabores.length ? ' · ' + a.sabores.map((x) => x.nombre).join(' + ') : ''}` : '';
       $('#bbTotal').classList.toggle('det', !u);
     }
 

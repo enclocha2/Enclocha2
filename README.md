@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v74)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v75)
 
 | Ruta | Qué es |
 |---|---|
@@ -289,3 +289,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Cuentas y rondas**: los productos de cada ronda salen **en lista con su precio**. Con **✏️** se cambia el precio por unidad después de pedido (permiso *cancelar* o *configuración*, o Stiv); si la ronda ya estaba pagada se corrige la venta. Se puede volver al precio original. `PATCH /api/pedidos { precioItem: { id, idx, precio } }`.
 - **💸 Abonos (deudas)**: en una cuenta con saldo, "Abonar" recibe una parte (efectivo con vueltas o transferencia) y la persona queda debiendo el resto. El abono cuenta como venta del día en que se recibe (cuadre de caja); al cobrar el resto se descuenta solo (la venta lleva la línea "Abonado antes"). Las cuentas sin pagar de días anteriores dicen "📌 Deuda desde…". Se puede quitar un abono mal anotado (si no se ha usado). Salen en el comprobante y en el QR del cliente. `PATCH /api/pedidos { abonar: { cuenta, valor, metodo, pagaCon } }` / `{ quitarAbono: { cuenta, id } }`.
 - **Compras → "🏧 Sale de caja"**: nueva opción en "¿De dónde sale la plata?" para lo que se paga con el efectivo del cajón del día; se descuenta solo en el cierre de caja de esa jornada.
+
+## v75 · Sabor opcional
+- En Tomar pedido ya no es obligatorio escoger sabor: con solo el tamaño se puede agregar el granizado. Sale como "sin sabor escogido" en Pedidos, Cuentas y comprobantes. La página pública de domicilios sí sigue pidiendo el sabor (`armarItem(raw, cfg, { saborOpcional })`).

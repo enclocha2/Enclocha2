@@ -156,7 +156,7 @@ async function handler(req, res) {
       const cfg = await configActual();
       let items;
       if ((body.items || []).some((i) => i?.totalManual != null && i.totalManual !== '') && !yo.puede('configuracion') && !esStiv(usuario)) return prohibido('No tienes permiso para poner descuentos');
-      try { items = (body.items || []).map((i) => conPrecioManual(armarItem(i, cfg), i)); }
+      try { items = (body.items || []).map((i) => conPrecioManual(armarItem(i, cfg, { saborOpcional: true }), i)); }
       catch (e) { throw new ErrorUsuario(e.message); }
       if (items.length === 0) throw new ErrorUsuario('El pedido está vacío');
       if (items.length > 60) throw new ErrorUsuario('Demasiados productos en un pedido');

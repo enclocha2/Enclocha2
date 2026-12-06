@@ -206,7 +206,8 @@ export const recetaDe = (t, cfg) => (t.receta ? { ...recetaAuto(t, cfg), ...t.re
 //     · Producto que "usa" el inventario de otro (ej. Michelada → la cerveza): descuenta de ese.
 //       Si puede hacerse con varios (ej. Michelada con Águila o Poker), al venderlo se escoge cuál (usa).
 // Devuelve una "foto" con nombres y precios del momento (así el pedido no cambia si luego cambian precios).
-export function armarItem(raw, cfg) {
+// opts.saborOpcional: en el local se puede registrar un granizado sin escoger sabor (la página de domicilios sí lo pide)
+export function armarItem(raw, cfg, opts = {}) {
   if (!raw || typeof raw !== 'object') throw new Error('Ítem inválido');
   const cantidad = Math.min(Math.max(Math.floor(Number(raw.cantidad) || 1), 1), 99);
   const nota = txt(raw.nota, 200);
@@ -245,7 +246,7 @@ export function armarItem(raw, cfg) {
   const ids = [...new Set(raw.sabores || [])];
   const sabores = ids.map((id) => cfg.sabores.find((s) => s.id === id && s.activo));
   if (sabores.some((s) => !s)) throw new Error('Hay un sabor que ya no está disponible');
-  if (!sabores.length) throw new Error('Escoge al menos un sabor');
+  if (!sabores.length && !opts.saborOpcional) throw new Error('Escoge al menos un sabor');
 
   const receta = recetaDe(tam, cfg);
   // Toppings incluidos: por grupo, un id (1) o { id: cantidad } cuando la presentación lleva varios (pecera, nevera, 2×12)
@@ -296,7 +297,7 @@ export function vistaItem(it) {
   if (it.tipo === 'granizado') {
     return {
       esGranizado: true, cantidad: it.cantidad, nota: it.nota, subtotal: it.subtotal, descuento: it.descuento || 0, aparte: !!it.dulcesAparte,
-      tam: it.tamanoNombre, sabores: it.sabores.map((s) => s.nombre),
+      tam: it.tamanoNombre, sabores: it.sabores.length ? it.sabores.map((s) => s.nombre) : ['sin sabor escogido'],
       incluidos: [...it.incluidos.map((t) => (t.cantidad > 1 ? `${t.cantidad}× ${t.nombre}` : t.nombre)), ...(it.producto ? [`🍺 ${it.producto.nombre}`] : [])],
       adicionales: it.adicionales.map((a) => `${a.cantidad}× ${a.nombre}`),
     };
