@@ -1559,3 +1559,19 @@ section[hidden] { display: none !important; }
 .check-edit { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
 .ce-fila { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
 @media print { .check-card { display: none !important; } }
+
+/* Sin zoom con doble toque: los toques responden de una (sin esperar) */
+html, body, button, a, input, select, textarea, label, .chip, .opt { touch-action: manipulation; }
+input, select, textarea { font-size: max(16px, 1em); } /* el iPhone no hace zoom al escribir si la letra es de 16px o más */
+
+/* Cierre: hasta completar el checklist, el resto del cierre queda bloqueado */
+body.cierre-bloqueado main > section.card:not(.check-card) { opacity: .35; pointer-events: none; filter: grayscale(.6); user-select: none; }
+.aviso-bloqueo:empty { display: none; }
+.aviso-bloqueo { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 176, 32, .12); border: 1px solid rgba(255, 176, 32, .5); color: #ffcf70; font-weight: 800; text-align: center; }
+.check-fila { display: flex; align-items: center; gap: 8px; border-bottom: 1px dashed var(--line); }
+.check-fila:last-of-type { border-bottom: 0; }
+.check-fila .check-item { flex: 1; border-bottom: 0; }
+.check-fila .del.confirmar { width: auto; padding: 0 8px; font-size: .8rem; }
+.check-nuevo { display: flex; gap: 8px; margin-top: 10px; }
+.check-nuevo .field { flex: 1; }
+.check-nuevo .btn { width: auto; white-space: nowrap; }

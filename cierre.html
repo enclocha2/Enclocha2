@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <script src="/sinzoom.js"></script>
   <meta name="theme-color" content="#1a0b2e" />
   <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
@@ -39,12 +40,13 @@
     <section class="card check-card" id="checkCard">
       <div class="row" style="justify-content:space-between;gap:8px">
         <h2 style="margin:0">✅ Antes de cerrar <span class="hint" id="checkProg"></span></h2>
-        <button class="mini" id="checkEditar" hidden>✏️ Editar lista</button>
+        <button class="mini" id="checkEditar" hidden>✏️ Orden y textos</button>
       </div>
       <div class="check-barra"><i id="checkBarra"></i></div>
       <div id="checkLista"><div class="empty">Cargando...</div></div>
-      <p class="hint" style="margin:6px 0 0">Hasta que todo esté marcado no se puede guardar el cierre. Lo marcado se guarda al instante y lo ven todos.</p>
+      <p class="hint" style="margin:6px 0 0">Hasta que todo esté marcado no se puede hacer el cierre. Lo marcado se guarda al instante y lo ven todos.</p>
     </section>
+    <div class="aviso-bloqueo" id="bloqueoTxt"></div>
 
     <!-- 1. Sistema -->
     <section class="card">
@@ -363,11 +365,17 @@
       $('#checkProg').textContent = t ? `· ${n} de ${t}` : '';
       $('#checkBarra').style.width = t ? `${Math.round((n / t) * 100)}%` : '100%';
       $('#checkCard').classList.toggle('completo', n === t);
-      $('#checkLista').innerHTML = t ? check.items.map((i) => {
+      $('#checkLista').innerHTML = (t ? check.items.map((i) => {
         const m = check.marcas[i.id];
-        return `<label class="check-item ${m ? 'hecho' : ''}"><input type="checkbox" data-check="${esc(i.id)}" ${m ? 'checked' : ''}>
-          <span>${esc(i.texto)}</span>${m ? `<small class="hint">${esc(m.por)} · ${horaCorta(m.en)}</small>` : ''}</label>`;
-      }).join('') : '<div class="hint">No hay puntos en la lista. Se puede cerrar sin checklist.</div>';
+        return `<div class="check-fila"><label class="check-item ${m ? 'hecho' : ''}"><input type="checkbox" data-check="${esc(i.id)}" ${m ? 'checked' : ''}>
+          <span>${esc(i.texto)}</span>${m ? `<small class="hint">${esc(m.por)} · ${horaCorta(m.en)}</small>` : ''}</label>
+          ${check.puedeEditar ? `<button type="button" class="del" data-quitarcheck="${esc(i.id)}" title="Quitar de la lista">✕</button>` : ''}</div>`;
+      }).join('') : '<div class="hint">No hay puntos en la lista. Se puede cerrar sin checklist.</div>')
+        // agregar un punto nuevo directo aquí
+        + (check.puedeEditar ? `<div class="check-nuevo"><input class="field" id="checkNuevo" maxlength="120" placeholder="Agregar a la lista, ej: Tapar los toppings"><button type="button" class="btn alt" id="checkAgregar">+ Agregar</button></div>` : '');
+      // el resto del cierre queda bloqueado hasta completar el checklist
+      document.body.classList.toggle('cierre-bloqueado', n < t);
+      $('#bloqueoTxt').textContent = n < t ? `🔒 Primero completa el checklist "Antes de cerrar" (${n} de ${t}). Después se habilita el cierre de caja.` : '';
       const b = $('#guardar');
       if (!b.disabled || b.textContent !== 'Guardando...') {
         b.classList.toggle('bloqueado', n < t);
@@ -382,6 +390,24 @@
       pintarCheck();
       if (checklistCompleto() && c.checked) toast('✅ Checklist completo: ya puedes guardar el cierre');
     });
+    // agregar / quitar puntos directo en la lista (administradores y Stiv)
+    async function guardarLista(items, msg) {
+      try { ({ items: check.items } = await api('/api/cierre?r=checklist', { method: 'PUT', body: JSON.stringify({ items }) })); pintarCheck(); toast(msg); }
+      catch (err) { toast(err.message, true); }
+    }
+    const agregarCheck = () => {
+      const v = $('#checkNuevo').value.trim();
+      if (!v) return $('#checkNuevo').focus();
+      guardarLista([...check.items, { id: 'c' + Date.now().toString(36), texto: v }], `✅ Agregado: ${v}`).then(() => $('#checkNuevo')?.focus());
+    };
+    $('#checkLista').addEventListener('click', (e) => {
+      if (e.target.id === 'checkAgregar') return agregarCheck();
+      const b = e.target.closest('[data-quitarcheck]'); if (!b) return;
+      if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = '¿Quitar?'; setTimeout(() => { b.classList.remove('confirmar'); b.textContent = '✕'; }, 3000); return; }
+      const it = check.items.find((i) => i.id === b.dataset.quitarcheck);
+      guardarLista(check.items.filter((i) => i.id !== b.dataset.quitarcheck), `Quitado: ${it?.texto || ''}`);
+    });
+    $('#checkLista').addEventListener('keydown', (e) => { if (e.target.id === 'checkNuevo' && e.key === 'Enter') agregarCheck(); });
     // editar la lista: agregar, quitar, subir / bajar
     $('#checkEditar').addEventListener('click', () => {
       let items = check.items.map((i) => ({ ...i }));

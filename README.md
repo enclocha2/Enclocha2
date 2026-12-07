@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v76)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v77)
 
 | Ruta | Qué es |
 |---|---|
@@ -298,3 +298,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Es el único requisito para cerrar**: hasta que todo esté marcado, el botón dice "Completa el checklist (2/6)" y el servidor tampoco deja guardar (dice qué falta). Se quitó el aviso de "efectivo en $0".
 - **✏️ Editar lista** (administradores y Stiv): agregar, quitar, cambiar el texto y el orden. Aplica desde ya. Es por sede. La primera vez trae una lista sugerida.
 - El cierre guarda qué se marcó y quién. Rutas: `GET/PATCH/PUT /api/cierre?r=checklist`.
+
+## v77 · Checklist primero, y sin zoom
+- **El checklist va primero**: mientras no esté completo, todo lo demás del cierre (sistema, efectivo, gastos, cuadre, guardar) queda bloqueado y apagado, con el aviso "Primero completa el checklist". Al marcar el último punto se habilita.
+- **Agregar y quitar puntos directo en la lista** (administradores y Stiv): campo "Agregar a la lista" + botón, y ✕ en cada punto (pide confirmar con un segundo toque). "✏️ Orden y textos" sigue sirviendo para reordenar o cambiar lo que dice.
+- **Sin zoom**: la app ya no se amplía con varios toques ni al pellizcar (viewport `user-scalable=no`, `touch-action: manipulation` y `sinzoom.js` para iPhone). Los campos de texto usan letra de 16px para que el iPhone no haga zoom al escribir.
