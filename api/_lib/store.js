@@ -649,3 +649,26 @@ export async function moverVenta(pa, id, nuevoPa) {
   } else { M().ventas.push({ score: nuevoPa, member: nuevo }); sumarResumen(dia, v, 1); }
   return nuevo;
 }
+
+// ---------- Checklist antes del cierre de caja (por sede) ----------
+// La lista (se puede editar): [{ id, texto }]. null = nunca se ha configurado (se usa la lista sugerida).
+export async function leerChecklist() {
+  const l = redis ? await redis.get(K('cierre:checklist')) : M().checklist;
+  return Array.isArray(l) ? l : null;
+}
+export async function guardarChecklist(l) { if (redis) await redis.set(K('cierre:checklist'), l); else M().checklist = l; }
+// Lo marcado en una jornada: { idItem: { por, en } }
+export async function leerMarcas(jornada) {
+  const h = redis ? (await redis.hgetall(K(`cierre:check:${jornada}`))) || {} : (M().checks ||= {})[jornada] || {};
+  return Object.fromEntries(Object.entries(h).map(([k, v]) => [k, typeof v === 'string' ? JSON.parse(v) : v]));
+}
+export async function marcarCheck(jornada, id, marca) {
+  if (redis) {
+    if (marca) await redis.hset(K(`cierre:check:${jornada}`), { [id]: JSON.stringify(marca) });
+    else await redis.hdel(K(`cierre:check:${jornada}`), id);
+    await redis.expire(K(`cierre:check:${jornada}`), 400 * 86400);
+  } else {
+    const o = ((M().checks ||= {})[jornada] ||= {});
+    if (marca) o[id] = marca; else delete o[id];
+  }
+}

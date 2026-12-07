@@ -35,6 +35,17 @@
     </div>
     <div id="avisos"></div>
 
+    <!-- Checklist: lo único que se exige para poder cerrar -->
+    <section class="card check-card" id="checkCard">
+      <div class="row" style="justify-content:space-between;gap:8px">
+        <h2 style="margin:0">✅ Antes de cerrar <span class="hint" id="checkProg"></span></h2>
+        <button class="mini" id="checkEditar" hidden>✏️ Editar lista</button>
+      </div>
+      <div class="check-barra"><i id="checkBarra"></i></div>
+      <div id="checkLista"><div class="empty">Cargando...</div></div>
+      <p class="hint" style="margin:6px 0 0">Hasta que todo esté marcado no se puede guardar el cierre. Lo marcado se guarda al instante y lo ven todos.</p>
+    </section>
+
     <!-- 1. Sistema -->
     <section class="card">
       <h2><span class="n">1</span> Lo que dice el sistema</h2>
@@ -139,6 +150,7 @@
       $('#lblJornada').textContent = `${fechaLarga(jornada)}${esFestivo(jornada) ? ' (festivo)' : ''}`;
       $('#sig').disabled = jornada >= hoy();
       history.replaceState(null, '', `/cierre?jornada=${jornada}`);
+      cargarCheck();
       try {
         const r = await api(`/api/cierre?jornada=${jornada}`);
         sis = r.sistema; cierre = r.cierre;
@@ -322,8 +334,7 @@
     $('#imprimir').addEventListener('click', () => window.print());
 
     $('#guardar').addEventListener('click', async () => {
-      const c = contado();
-      if (!c && !confirm('No has escrito cuánto efectivo hay (total $0). ¿Guardar el cierre así?')) return;
+      if (!checklistCompleto()) { toast('Primero completa el checklist "Antes de cerrar"', true); $('#checkCard').scrollIntoView({ behavior: 'smooth' }); return; }
       if (cierre && !confirm(`Esta jornada ya fue cerrada por ${cierre.cerradoPor}. ¿Reemplazar el cierre?`)) return;
       const btn = $('#guardar'); btn.disabled = true; btn.textContent = 'Guardando...';
       try {
@@ -335,7 +346,73 @@
         toast('✅ Cierre guardado');
         await cargar();
       } catch (err) { toast(err.message, true); }
-      finally { btn.disabled = false; btn.textContent = '🔒 Guardar cierre'; }
+      finally { btn.disabled = false; btn.textContent = '🔒 Guardar cierre'; pintarCheck(); }
+    });
+
+    // ---------- Checklist antes de cerrar ----------
+    let check = { items: [], marcas: {}, puedeEditar: false };
+    const checklistCompleto = () => check.items.every((i) => check.marcas[i.id]);
+    const horaCorta = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    async function cargarCheck() {
+      try { check = await api(`/api/cierre?r=checklist&jornada=${jornada}`); } catch (e) { toast(e.message, true); }
+      pintarCheck();
+    }
+    function pintarCheck() {
+      const n = check.items.filter((i) => check.marcas[i.id]).length, t = check.items.length;
+      $('#checkEditar').hidden = !check.puedeEditar;
+      $('#checkProg').textContent = t ? `· ${n} de ${t}` : '';
+      $('#checkBarra').style.width = t ? `${Math.round((n / t) * 100)}%` : '100%';
+      $('#checkCard').classList.toggle('completo', n === t);
+      $('#checkLista').innerHTML = t ? check.items.map((i) => {
+        const m = check.marcas[i.id];
+        return `<label class="check-item ${m ? 'hecho' : ''}"><input type="checkbox" data-check="${esc(i.id)}" ${m ? 'checked' : ''}>
+          <span>${esc(i.texto)}</span>${m ? `<small class="hint">${esc(m.por)} · ${horaCorta(m.en)}</small>` : ''}</label>`;
+      }).join('') : '<div class="hint">No hay puntos en la lista. Se puede cerrar sin checklist.</div>';
+      const b = $('#guardar');
+      if (!b.disabled || b.textContent !== 'Guardando...') {
+        b.classList.toggle('bloqueado', n < t);
+        b.textContent = n < t ? `🔒 Completa el checklist (${n}/${t})` : '🔒 Guardar cierre';
+      }
+    }
+    $('#checkLista').addEventListener('change', async (e) => {
+      const c = e.target.closest('[data-check]'); if (!c) return;
+      c.disabled = true;
+      try { ({ marcas: check.marcas } = await api('/api/cierre?r=checklist', { method: 'PATCH', body: JSON.stringify({ jornada, id: c.dataset.check, hecho: c.checked }) })); }
+      catch (err) { toast(err.message, true); await cargarCheck(); return; }
+      pintarCheck();
+      if (checklistCompleto() && c.checked) toast('✅ Checklist completo: ya puedes guardar el cierre');
+    });
+    // editar la lista: agregar, quitar, subir / bajar
+    $('#checkEditar').addEventListener('click', () => {
+      let items = check.items.map((i) => ({ ...i }));
+      const m = document.createElement('div');
+      m.className = 'modal show';
+      const pintar = () => {
+        m.innerHTML = `<div class="box"><h3>✏️ Lista "Antes de cerrar"</h3>
+          <div class="check-edit">${items.map((i, k) => `<div class="ce-fila"><input class="field" data-txt="${k}" value="${esc(i.texto)}" maxlength="120">
+            <button type="button" class="mini" data-sube="${k}" ${k ? '' : 'disabled'}>↑</button><button type="button" class="mini" data-baja="${k}" ${k < items.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="del" data-quita="${k}">✕</button></div>`).join('') || '<p class="hint">La lista está vacía.</p>'}</div>
+          <div class="row" style="gap:8px"><input class="field" id="ceNuevo" maxlength="120" placeholder="Nuevo punto, ej: Tapar los toppings" style="flex:1"><button type="button" class="btn alt" id="ceAgregar" style="width:auto">+ Agregar</button></div>
+          <p class="hint" style="margin:0">Los cambios aplican desde ya (también para la jornada de hoy).</p>
+          <button type="button" class="btn" id="ceGuardar">💾 Guardar lista</button><button type="button" class="btn ghost" id="ceNo">Cancelar</button></div>`;
+      };
+      pintar();
+      document.body.appendChild(m);
+      const agregar = () => { const v = m.querySelector('#ceNuevo').value.trim(); if (!v) return; items.push({ id: 'c' + Date.now().toString(36), texto: v }); pintar(); m.querySelector('#ceNuevo').focus(); };
+      m.addEventListener('input', (e) => { if (e.target.dataset.txt) items[Number(e.target.dataset.txt)].texto = e.target.value; });
+      m.addEventListener('keydown', (e) => { if (e.target.id === 'ceNuevo' && e.key === 'Enter') agregar(); });
+      m.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b) { if (e.target === m) m.remove(); return; }
+        const k = Number(b.dataset.sube ?? b.dataset.baja ?? b.dataset.quita);
+        if (b.dataset.sube) { [items[k - 1], items[k]] = [items[k], items[k - 1]]; return pintar(); }
+        if (b.dataset.baja) { [items[k + 1], items[k]] = [items[k], items[k + 1]]; return pintar(); }
+        if (b.dataset.quita) { items.splice(k, 1); return pintar(); }
+        if (b.id === 'ceAgregar') return agregar();
+        if (b.id === 'ceNo') return m.remove();
+        if (b.id === 'ceGuardar') {
+          try { ({ items: check.items } = await api('/api/cierre?r=checklist', { method: 'PUT', body: JSON.stringify({ items }) })); m.remove(); pintarCheck(); toast('✅ Lista guardada'); }
+          catch (err) { toast(err.message, true); }
+        }
+      });
     });
 
     cargar();

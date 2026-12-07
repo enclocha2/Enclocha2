@@ -1543,3 +1543,19 @@ section[hidden] { display: none !important; }
 .tag-deuda { display: inline-block; margin-top: 4px; background: rgba(255, 90, 120, .15); color: #ff8fa3; border-radius: 8px; padding: 2px 8px; font-size: .78rem; font-weight: 800; }
 .acts-cuenta { display: flex !important; flex-wrap: wrap; gap: 8px; }
 .acts-cuenta > * { flex: 1 1 150px; margin: 0 !important; }
+
+/* Cierre: checklist antes de cerrar */
+.check-card { border-color: rgba(255, 176, 32, .5); }
+.check-card.completo { border-color: rgba(34, 211, 138, .6); }
+.check-barra { height: 6px; border-radius: 6px; background: var(--card-2); overflow: hidden; margin: 10px 0; }
+.check-barra i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffb020, #22d38a); transition: width .3s; }
+.check-card.completo .check-barra i { background: var(--ok); }
+.check-item { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px dashed var(--line); cursor: pointer; }
+.check-item:last-child { border-bottom: 0; }
+.check-item input { width: 22px; height: 22px; accent-color: var(--ok); flex: none; }
+.check-item span { flex: 1; }
+.check-item.hecho span { color: var(--muted); text-decoration: line-through; }
+#guardar.bloqueado { opacity: .55; filter: grayscale(.5); }
+.check-edit { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.ce-fila { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
+@media print { .check-card { display: none !important; } }

@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v75)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v76)
 
 | Ruta | Qué es |
 |---|---|
@@ -292,3 +292,9 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v75 · Sabor opcional
 - En Tomar pedido ya no es obligatorio escoger sabor: con solo el tamaño se puede agregar el granizado. Sale como "sin sabor escogido" en Pedidos, Cuentas y comprobantes. La página pública de domicilios sí sigue pidiendo el sabor (`armarItem(raw, cfg, { saborOpcional })`).
+
+## v76 · Checklist "Antes de cerrar"
+- Arriba en **Cierre de caja** sale la lista **✅ Antes de cerrar** con casillas. Cada punto marcado guarda quién y a qué hora, se guarda al instante y lo ven todos los celulares.
+- **Es el único requisito para cerrar**: hasta que todo esté marcado, el botón dice "Completa el checklist (2/6)" y el servidor tampoco deja guardar (dice qué falta). Se quitó el aviso de "efectivo en $0".
+- **✏️ Editar lista** (administradores y Stiv): agregar, quitar, cambiar el texto y el orden. Aplica desde ya. Es por sede. La primera vez trae una lista sugerida.
+- El cierre guarda qué se marcó y quién. Rutas: `GET/PATCH/PUT /api/cierre?r=checklist`.
