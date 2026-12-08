@@ -105,6 +105,19 @@
         </div>
       </div>
 
+      <!-- Otros: algo que no está en el catálogo (se escribe qué y cuánto) -->
+      <div id="panelOtros" hidden>
+        <div class="card">
+          <h2>✏️ Otros <span class="hint">(lo que no está en la lista)</span></h2>
+          <div class="otros-form">
+            <label class="campo"><span>¿Qué se vendió?</span><input class="field" id="otroNombre" maxlength="60" placeholder="Ej: Vaso de hielo, Gaseosa 400 ml…" autocomplete="off"></label>
+            <label class="campo"><span>Valor (cada uno)</span><div class="precio"><span>$</span><input class="field" id="otroPrecio" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+            <div class="campo"><span>Cantidad</span><div class="qty has"><button type="button" id="otroMenos">−</button><b id="otroCant">1</b><button type="button" id="otroMas">+</button></div></div>
+          </div>
+          <button type="button" class="btn" id="otroAgregar">+ Agregar al pedido</button>
+        </div>
+      </div>
+
       <!-- Otros productos -->
       <div id="panelProductos" hidden>
         <div class="card">
@@ -296,7 +309,7 @@
     let modoCuenta = null;   // cuenta a la que se le está agregando
 
     const cliente = () => $('#cliente').value.trim();
-    const armar = (d) => { try { return conPrecioManual(armarItem(d, cfg, { saborOpcional: true }), d); } catch { return null; } }; // el sabor no es obligatorio
+    const armar = (d) => { try { return conPrecioManual(armarItem(d, cfg, { saborOpcional: true, libre: true }), d); } catch { return null; } }; // el sabor no es obligatorio
     // valor del domicilio (solo si es para llevar)
     let envio = 0;
     const envioActual = () => (llevar ? envio : 0);
@@ -381,12 +394,15 @@
       const cuenta = (catId) => carrito.filter((d) => d.tipo === 'producto' && cfg.productos.find((p) => p.id === d.productoId)?.categoria === catId)
         .reduce((s, d) => s + d.cantidad, 0);
       const ng = carrito.filter((d) => d.tipo === 'granizado').reduce((s, d) => s + d.cantidad, 0);
+      const nOtros = carrito.filter((d) => d.tipo === 'otro').reduce((s, d) => s + d.cantidad, 0);
       $('#tabs').innerHTML =
         `<button class="${tab === 'granizados' ? 'on' : ''}" data-tab="granizados">🍧 Granizados${ng ? ` <i>${ng}</i>` : ''}</button>` +
         categorias.map((c) => { const n = cuenta(c.id);
-          return `<button class="${tab === c.id ? 'on' : ''}" data-tab="${c.id}">${esc(c.icono)} ${esc(c.nombre)}${n ? ` <i>${n}</i>` : ''}</button>`; }).join('');
+          return `<button class="${tab === c.id ? 'on' : ''}" data-tab="${c.id}">${esc(c.icono)} ${esc(c.nombre)}${n ? ` <i>${n}</i>` : ''}</button>`; }).join('') +
+        `<button class="${tab === 'otros' ? 'on' : ''}" data-tab="otros">✏️ Otros${nOtros ? ` <i>${nOtros}</i>` : ''}</button>`;
       $('#panelGranizado').hidden = tab !== 'granizados';
-      $('#panelProductos').hidden = tab === 'granizados';
+      $('#panelOtros').hidden = tab !== 'otros';
+      $('#panelProductos').hidden = tab === 'granizados' || tab === 'otros';
     }
 
     let listoParaAgregar = false;
@@ -459,6 +475,8 @@
     }
 
     // ---------- Productos ----------
+    // Colores para reconocerlas rápido: Costeñita verde, Coronita amarilla
+    const colorProd = (p) => { const n = normalizar(p.nombre); return /costenita/.test(n) ? 'c-verde' : /coronita/.test(n) ? 'c-amarillo' : ''; };
     function renderProductos() {
       const c = categorias.find((x) => x.id === tab);
       if (!c) return;
@@ -466,8 +484,8 @@
       $('#prods').innerHTML = cfg.productos.filter((p) => p.categoria === c.id && p.activo && p.precio).map((p) => {
         const n = cantProd(p.id);
         const sinMas = sinInv(p) ? false : eligeOpcion(p) ? !opcionesLibres(p).length : faltaProd(p.id).length > 0;
-        if (sinMas && !n) return `<div class="prod off"><div><b>${esc(p.nombre)}</b><span>${pesos(p.precio)}</span><em class="stock-tag agotado">🔴 Agotado</em></div></div>`;
-        return `<div class="prod ${n ? 'has' : ''}">
+        if (sinMas && !n) return `<div class="prod off ${colorProd(p)}"><div><b>${esc(p.nombre)}</b><span>${pesos(p.precio)}</span><em class="stock-tag agotado">🔴 Agotado</em></div></div>`;
+        return `<div class="prod ${n ? 'has' : ''} ${colorProd(p)}">
           <button class="prod-main" data-prod="${p.id}" data-d="1"><b>${esc(p.nombre)}</b><span>${pesos(p.precio)}</span>${tagProd(p)}</button>
           ${n ? `<div class="qty has"><button data-prod="${p.id}" data-d="-1">−</button><b>${n}</b><button data-prod="${p.id}" data-d="1" ${sinMas ? 'disabled title="No hay más en inventario"' : ''}>+</button></div>` : ''}
         </div>`;
@@ -515,7 +533,7 @@
       : a.precioOriginal != null ? `<br><span class="tag-desc">🏷️ Descuento −${pesos(a.descuento)}</span> <button class="link-btn" data-desc="${i}">cambiar</button> · <button class="link-btn" data-desc-quitar="${i}">quitar</button>`
       : `<br><button class="link-btn" data-desc="${i}">🏷️ Descuento</button>`;
     function abrirDescuento(i) {
-      const d = carrito[i], base = armarItem(d, cfg, { saborOpcional: true }), n = base.cantidad || 1;
+      const d = carrito[i], base = armarItem(d, cfg, { saborOpcional: true, libre: true }), n = base.cantidad || 1;
       const nom = base.tipo === 'producto' ? base.nombre : 'Granizado ' + base.tamanoNombre;
       const m = document.createElement('div'); m.className = 'modal show';
       const rap = [...new Set([0.9, 0.8, 0.5].map((f) => Math.round((base.subtotal * f) / 100) * 100))].filter((v) => v < base.subtotal);
@@ -547,6 +565,7 @@
       $('#carrito').innerHTML = carrito.length ? carrito.map((d, i) => {
         const a = armar(d);
         if (!a) return `<div class="cart-item"><div class="det">⚠️ Ítem ya no disponible</div><button class="x" data-del="${i}">✕</button></div>`;
+        if (a.otro) return `<div class="cart-item"><div class="det"><b>✏️ ${a.cantidad > 1 ? a.cantidad + '× ' : ''}${esc(a.nombre)}</b><br>${pesos(a.precioUnit)} c/u · <b>${pesos(a.subtotal)}</b></div><button class="x" data-del="${i}" title="Quitar">✕</button></div>`;
         if (a.tipo === 'producto') {
           return `<div class="cart-item"><div class="det"><b>${esc(a.icono)} ${esc(a.nombre)}</b><br>${a.subtotalOriginal != null ? `${pesos(a.precioOriginal)} c/u · <s class="hint">${pesos(a.subtotalOriginal)}</s> <b>${pesos(a.subtotal)}</b>` : `${pesos(a.precioUnit)} c/u · <b>${pesos(a.subtotal)}</b>`}${btnDesc(i, a)}</div>
             <div class="qty has"><button data-prod="${a.productoId}" data-usa="${a.usa || ''}" data-d="-1">−</button><b>${a.cantidad}</b><button data-prod="${a.productoId}" data-usa="${a.usa || ''}" data-d="1" ${faltaProd(a.productoId, a.usa).length ? 'disabled' : ''}>+</button></div></div>`;
@@ -627,7 +646,7 @@
     function render() {
       pintarLlevar();
       renderTabs();
-      if (tab === 'granizados') renderGranizado(); else renderProductos();
+      if (tab === 'granizados') renderGranizado(); else if (tab !== 'otros') renderProductos();
       renderCarrito();
     }
 
@@ -665,6 +684,22 @@
     });
 
     $('#nota').addEventListener('input', (e) => { item.nota = e.target.value; });
+    // ---------- Otros ----------
+    let otroCant = 1;
+    const pintarOtro = () => { $('#otroCant').textContent = otroCant; $('#otroMenos').disabled = otroCant <= 1; };
+    $('#otroMenos').addEventListener('click', () => { otroCant = Math.max(1, otroCant - 1); pintarOtro(); });
+    $('#otroMas').addEventListener('click', () => { otroCant = Math.min(99, otroCant + 1); pintarOtro(); });
+    $('#otroAgregar').addEventListener('click', () => {
+      const nombre = $('#otroNombre').value.trim(), precio = Math.round(Number($('#otroPrecio').value) || 0);
+      if (!nombre) { toast('Escribe qué se vendió', true); return $('#otroNombre').focus(); }
+      if (!(precio > 0)) { toast('Escribe el valor', true); return $('#otroPrecio').focus(); }
+      carrito.push({ tipo: 'otro', nombre, precio, cantidad: otroCant });
+      toast(`✏️ ${otroCant > 1 ? otroCant + '× ' : ''}${nombre} agregado · ${pesos(precio * otroCant)}`);
+      $('#otroNombre').value = ''; $('#otroPrecio').value = ''; otroCant = 1; pintarOtro();
+      render();
+    });
+    $('#otroPrecio').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#otroAgregar').click(); });
+    pintarOtro();
     $('#envioVal').addEventListener('input', (e) => { envio = Math.max(0, Math.round(Number(e.target.value) || 0)); renderCarrito(); });
     $('#envioRap').addEventListener('click', (e) => { const b = e.target.closest('[data-env]'); if (!b) return; envio = envio === Number(b.dataset.env) ? 0 : Number(b.dataset.env); $('#envioVal').value = envio || ''; renderCarrito(); });
     $('#cliente').addEventListener('input', () => { renderSugerencias(); renderCarrito(); if (tab === 'granizados') renderGranizado(); });

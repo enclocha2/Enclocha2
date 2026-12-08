@@ -212,6 +212,16 @@ export function armarItem(raw, cfg, opts = {}) {
   const cantidad = Math.min(Math.max(Math.floor(Number(raw.cantidad) || 1), 1), 99);
   const nota = txt(raw.nota, 200);
 
+  // "Otros": algo que no está en el catálogo; se escribe qué se vendió y el valor (solo al tomar pedido en el local)
+  if (raw.tipo === 'otro') {
+    if (!opts.libre) throw new Error('Producto no disponible');
+    const nombre = txt(raw.nombre, 60);
+    const precio = Math.round(Number(raw.precio));
+    if (!nombre) throw new Error('Escribe qué se vendió en "Otros"');
+    if (!(precio > 0) || precio > 5000000) throw new Error(`Escribe el valor de "${nombre}"`);
+    return { tipo: 'producto', otro: true, productoId: 'otro', nombre, categoria: 'Otros', inv: null, icono: '✏️', precioUnit: precio, cantidad, nota, subtotal: precio * cantidad };
+  }
+
   if (raw.tipo === 'producto') {
     const p = cfg.productos.find((x) => x.id === raw.productoId);
     if (!p || !p.activo) throw new Error('Hay un producto que ya no está disponible');

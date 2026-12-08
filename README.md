@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v77)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v78)
 
 | Ruta | Qué es |
 |---|---|
@@ -303,3 +303,7 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **El checklist va primero**: mientras no esté completo, todo lo demás del cierre (sistema, efectivo, gastos, cuadre, guardar) queda bloqueado y apagado, con el aviso "Primero completa el checklist". Al marcar el último punto se habilita.
 - **Agregar y quitar puntos directo en la lista** (administradores y Stiv): campo "Agregar a la lista" + botón, y ✕ en cada punto (pide confirmar con un segundo toque). "✏️ Orden y textos" sigue sirviendo para reordenar o cambiar lo que dice.
 - **Sin zoom**: la app ya no se amplía con varios toques ni al pellizcar (viewport `user-scalable=no`, `touch-action: manipulation` y `sinzoom.js` para iPhone). Los campos de texto usan letra de 16px para que el iPhone no haga zoom al escribir.
+
+## v78 · Cervezas por color y "Otros"
+- En Tomar pedido → Cervezas, **Costeñita sale en verde** y **Coronita en amarillo** para encontrarlas rápido (por el nombre; si se renombran, se pierde el color).
+- Nueva pestaña **✏️ Otros**: se escribe qué se vendió, el valor (cada uno) y la cantidad, y se agrega al pedido. Sale con ese nombre en Pedidos, Cuentas, Ventas (categoría "Otros") y comprobantes; no descuenta inventario. Solo en el local (la página de domicilios no lo permite). Ítem `{ tipo: 'otro', nombre, precio, cantidad }` → `armarItem(raw, cfg, { libre: true })`.
