@@ -672,3 +672,19 @@ export async function marcarCheck(jornada, id, marca) {
     if (marca) o[id] = marca; else delete o[id];
   }
 }
+
+// Quita un comprobante de transferencia: el archivo y a qué pedidos estaba pegado
+export async function quitarComprobante(clave) {
+  let ids;
+  if (redis) {
+    const h = (await redis.hgetall(K('comprobantes'))) || {};
+    ids = Object.keys(h).filter((k) => h[k] === clave);
+    if (ids.length) await redis.hdel(K('comprobantes'), ...ids);
+  } else {
+    const h = M().comprobantes || {};
+    ids = Object.keys(h).filter((k) => h[k] === clave);
+    for (const k of ids) delete h[k];
+  }
+  await borrarAdjunto(clave);
+  return ids;
+}

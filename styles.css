@@ -1589,3 +1589,16 @@ body.cierre-bloqueado main > section.card:not(.check-card) { opacity: .35; point
 .otros-form { display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 12px; }
 .otros-form .qty { justify-content: flex-start; }
 @media (max-width: 640px) { .otros-form { grid-template-columns: 1fr 1fr; } .otros-form > :first-child { grid-column: 1 / -1; } }
+
+/* Tomar pedido: el precio de cervezas y demás productos se ve grande */
+.prod .prod-main span, .prod.off span { font-size: 1.2rem !important; font-weight: 800; color: var(--ink); letter-spacing: .2px; }
+.prod.has .prod-main span { color: var(--brand); }
+
+/* Domicilios: ¿a domicilio o recoger en el punto? */
+.entrega { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.entrega .opt { display: grid; gap: 4px; padding: 14px 10px; text-align: center; }
+.entrega .opt b { font-size: 1.05rem; }
+.entrega .opt span { font-size: .8rem; color: var(--muted); }
+.entrega .opt.on span { color: inherit; opacity: .9; }
+@media (max-width: 480px) { .entrega { grid-template-columns: 1fr; } }
+label[hidden] { display: none !important; }

@@ -35,6 +35,15 @@
     <section class="card seguimiento" id="seguimiento" hidden></section>
 
     <div id="formulario" hidden>
+      <!-- ¿A domicilio o lo recoge? -->
+      <section class="card entrega-card">
+        <h2>🛍️ ¿Cómo lo quieres?</h2>
+        <div class="entrega" id="entrega">
+          <button type="button" class="opt on" data-entrega="domicilio"><b>🛵 A domicilio</b><span>te lo llevamos</span></button>
+          <button type="button" class="opt" data-entrega="recoger"><b>🛍️ Recoger en el punto</b><span id="dirPunto">sin costo de domicilio</span></button>
+        </div>
+      </section>
+
       <!-- Ubicación primero -->
       <section class="card ubi-card" id="ubiCard">
         <h2>📍 Primero, ¿dónde estás?</h2>
@@ -82,7 +91,7 @@
 
       <!-- Datos -->
       <section class="card">
-        <h2>📍 ¿A dónde te lo llevamos?</h2>
+        <h2 id="datosTit">📍 ¿A dónde te lo llevamos?</h2>
         <div class="form-compra">
           <label class="campo"><span>Tu nombre</span><input class="field" id="cliente" maxlength="60" autocomplete="name" placeholder="Nombre"></label>
           <label class="campo"><span>Celular</span><input class="field" id="telefono" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="300 123 4567"></label>
@@ -128,6 +137,16 @@
 
     let info, cfg, item, carrito = [], metodo = null;
     let envio = null; // { valor, km, zona, ubicacion }
+    let entrega = 'domicilio'; // 'domicilio' | 'recoger' (en el punto: sin dirección ni valor de domicilio)
+    const recoge = () => entrega === 'recoger';
+    function pintarEntrega() {
+      document.querySelectorAll('#entrega [data-entrega]').forEach((b) => b.classList.toggle('on', b.dataset.entrega === entrega));
+      $('#ubiCard').hidden = recoge();
+      for (const k of ['barrio', 'direccion', 'referencia', 'notaPedido']) $('#' + k).closest('label').hidden = recoge();
+      $('#datosTit').textContent = recoge() ? '👤 ¿Quién lo recoge?' : '📍 ¿A dónde te lo llevamos?';
+      renderCarrito();
+    }
+    $('#entrega').addEventListener('click', (e) => { const b = e.target.closest('[data-entrega]'); if (!b) return; entrega = b.dataset.entrega; pintarEntrega(); });
     const nuevo = () => ({ tipo: 'granizado', tamano: null, sabores: [], incluidos: Object.fromEntries(GRUPOS.map((g) => [g.id, null])), adicionales: {}, cantidad: 1, nota: '' });
     const armar = (d) => { try { return armarItem(d, cfg); } catch { return null; } };
     const subtotalCarrito = () => carrito.reduce((s, d) => s + (armar(d)?.subtotal || 0), 0);
@@ -139,6 +158,7 @@
       fijarDiasAbiertos(info.diasAbiertos);
       // cfg mínimo para armarItem
       cfg = { tamanos: info.menu.tamanos, sabores: info.menu.sabores, toppings: info.menu.toppings, productos: info.menu.productos || [], categorias: [] };
+      if (info.sede?.direccion) $('#dirPunto').textContent = '📍 ' + info.sede.direccion + ' · sin costo de domicilio';
       if (info.sede && !info.sede.principal) { $('#sedeNombre').hidden = false; $('#sedeNombre').textContent = `🏢 ${info.sede.nombre}${info.sede.direccion ? ' · ' + info.sede.direccion : ''}`; }
       $('#estadoTienda').className = 'estado-tienda ' + (info.abierto ? 'abierta' : 'cerrada');
       $('#estadoTienda').innerHTML = info.abierto
@@ -236,23 +256,24 @@
           ${a.adicionales.length ? '<br>Adicionales: ' + a.adicionales.map((x) => `${x.cantidad}× ${esc(x.nombre)}`).join(', ') : ''}
           ${a.nota ? '<br>📝 ' + esc(a.nota) : ''}</div><button class="x" data-del="${i}">✕</button></div>`;
       }).join('') : '<div class="empty">Aún no has agregado granizados</div>';
-      const sub = subtotalCarrito(), costo = envio?.valor ?? 0, total = sub + (carrito.length && envio ? costo : 0);
-      const falta = info.domicilio.minimo && sub < info.domicilio.minimo ? info.domicilio.minimo - sub : 0;
+      const sub = subtotalCarrito(), costo = recoge() ? 0 : envio?.valor ?? 0, total = sub + (carrito.length && (envio || recoge()) ? costo : 0);
+      const falta = !recoge() && info.domicilio.minimo && sub < info.domicilio.minimo ? info.domicilio.minimo - sub : 0;
       $('#totales').innerHTML = carrito.length ? `
         <div class="fila"><span>Granizados</span><b>${pesos(sub)}</b></div>
-        <div class="fila"><span>🛵 Domicilio${envio?.km != null ? ` (${envio.km.toLocaleString('es-CO')} km)` : envio?.zona ? ` (${esc(envio.zona)})` : ''}</span><b>${envio ? pesos(costo) : '<a href="#ubiCard" class="falta-ubi">📍 Falta tu ubicación</a>'}</b></div>
+        ${recoge() ? `<div class="fila"><span>🛍️ Lo recoges en el punto</span><b>$0</b></div>` : `<div class="fila"><span>🛵 Domicilio${envio?.km != null ? ` (${envio.km.toLocaleString('es-CO')} km)` : envio?.zona ? ` (${esc(envio.zona)})` : ''}</span><b>${envio ? pesos(costo) : '<a href="#ubiCard" class="falta-ubi">📍 Falta tu ubicación</a>'}</b></div>`}
         <div class="total"><span>Total</span><span>${pesos(total)}</span></div>
         ${falta ? `<div class="warnbar">El pedido mínimo es ${pesos(info.domicilio.minimo)}. Te faltan ${pesos(falta)}.</div>` : ''}` : '';
       renderPago(total);
-      $('#pedir').disabled = !carrito.length || !!falta || !metodo || !envio;
-      $('#pedir').textContent = !envio ? '📍 Primero comparte tu ubicación (arriba)' : !carrito.length ? '🛵 Agrega al menos un granizado' : !metodo ? '🛵 Escoge cómo vas a pagar' : `🛵 Pedir domicilio · ${pesos(total)}`;
+      const listoEnvio = recoge() || !!envio, ic = recoge() ? '🛍️' : '🛵';
+      $('#pedir').disabled = !carrito.length || !!falta || !metodo || !listoEnvio;
+      $('#pedir').textContent = !listoEnvio ? '📍 Primero comparte tu ubicación (arriba)' : !carrito.length ? `${ic} Agrega al menos un granizado` : !metodo ? `${ic} Escoge cómo vas a pagar` : recoge() ? `🛍️ Pedir para recoger · ${pesos(total)}` : `🛵 Pedir domicilio · ${pesos(total)}`;
     }
 
     function renderPago(total) {
       document.querySelectorAll('#metodos .opt').forEach((b) => b.classList.toggle('on', b.dataset.metodo === metodo));
       if (metodo === 'efectivo') {
         const v = $('#pagaCon')?.value || '';
-        $('#pagoDet').innerHTML = `<label class="campo" style="margin-top:12px"><span>¿Con cuánto vas a pagar? (para llevarte las vueltas)</span>
+        $('#pagoDet').innerHTML = `<label class="campo" style="margin-top:12px"><span>¿Con cuánto vas a pagar? (${recoge() ? 'para tener tus vueltas listas' : 'para llevarte las vueltas'})</span>
           <div class="precio"><span>$</span><input class="field" id="pagaCon" type="number" min="0" step="1" inputmode="numeric" value="${v}" placeholder="${total || ''}"></div></label>`;
       } else if (metodo === 'transferencia') {
         $('#pagoDet').innerHTML = info.qr ? `<div class="qr-box"><img src="${info.qr}" alt="QR para transferir"><div class="qr-monto">${pesos(total)}</div>
@@ -291,12 +312,12 @@
       const datos = Object.fromEntries(['cliente', 'telefono', 'barrio', 'direccion', 'referencia'].map((k) => [k, $('#' + k).value.trim()]));
       if (!datos.cliente) return ($('#error').textContent = 'Escribe tu nombre');
       if (datos.telefono.replace(/\D/g, '').length < 7) return ($('#error').textContent = 'Escribe tu número de celular');
-      if (datos.direccion.length < 5) return ($('#error').textContent = 'Escribe tu dirección completa');
+      if (!recoge() && datos.direccion.length < 5) return ($('#error').textContent = 'Escribe tu dirección completa');
       const btn = $('#pedir'); btn.disabled = true; btn.textContent = 'Enviando...';
       try {
         const r = await fetch(conSede('/api/publico'), {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...datos, nota: $('#notaPedido').value, items: carrito, web: $('#web').value,
+          body: JSON.stringify({ ...datos, entrega, nota: recoge() ? '' : $('#notaPedido').value, items: carrito, web: $('#web').value,
             ubicacion: envio?.ubicacion || null, zona: envio?.zona || null,
             pago: { metodo, pagaCon: Number($('#pagaCon')?.value) || 0 } }),
         });
@@ -311,7 +332,7 @@
     });
 
     // ---------- Seguimiento del pedido ----------
-    const PASOS = [['nuevo', '📥', 'Recibido'], ['preparando', '🍧', 'Preparando'], ['encamino', '🛵', 'En camino'], ['entregado', '✅', 'Entregado']];
+    const PASOS_DOM = [['nuevo', '📥', 'Recibido'], ['preparando', '🍧', 'Preparando'], ['encamino', '🛵', 'En camino'], ['entregado', '✅', 'Entregado']];
     let timer = null;
     async function seguir() {
       const p = leerLS(LS_PED);
@@ -321,11 +342,12 @@
         if (r.status === 404) { localStorage.removeItem(LS_PED); $('#seguimiento').hidden = true; return; }
         const d = await r.json();
         if (!r.ok) return;
+        const PASOS = d.recoger ? [['nuevo', '📥', 'Recibido'], ['preparando', '🍧', 'Preparando'], ['encamino', '🛍️', 'Listo para recoger'], ['entregado', '✅', 'Entregado']] : PASOS_DOM;
         const idx = PASOS.findIndex((x) => x[0] === d.estado);
         const terminado = d.estado === 'entregado' || d.estado === 'cancelado';
         $('#seguimiento').hidden = false;
         $('#seguimiento').innerHTML = `
-          <h2>${({ nuevo: '📥 ¡Recibimos tu pedido!', preparando: '🍧 Estamos preparando tu pedido', encamino: '🛵 ¡Tu pedido va en camino!', entregado: '🎉 ¡Entregado! Disfrútalo', cancelado: '❌ Tu pedido fue cancelado' })[d.estado] || 'Tu pedido'}</h2>
+          <h2>${({ nuevo: '📥 ¡Recibimos tu pedido!', preparando: '🍧 Estamos preparando tu pedido', encamino: d.recoger ? '🛍️ ¡Tu pedido está listo! Ya puedes recogerlo' : '🛵 ¡Tu pedido va en camino!', entregado: '🎉 ¡Entregado! Disfrútalo', cancelado: '❌ Tu pedido fue cancelado' })[d.estado] || 'Tu pedido'}</h2>
           <p class="hint" style="margin-top:-6px">Pedido <b>#${d.numero}</b> · ${esc(d.cliente)} · ${pesos(d.total)}</p>
           ${d.estado === 'cancelado' ? '<p>Si tienes dudas, escríbenos.</p>' : `<div class="pasos">${PASOS.map(([k, ic, n], i) => `
             <div class="paso ${i < idx ? 'hecho' : i === idx ? 'actual' : ''}"><span>${ic}</span><b>${n}</b></div>`).join('')}</div>`}
@@ -339,7 +361,7 @@
       } catch {}
     }
 
-    try { await cargar(); } catch { $('#estadoTienda').textContent = 'No pudimos cargar el menú. Intenta de nuevo en un momento.'; }
+    try { await cargar(); pintarEntrega(); } catch { $('#estadoTienda').textContent = 'No pudimos cargar el menú. Intenta de nuevo en un momento.'; }
     seguir();
   </script>
 </body>

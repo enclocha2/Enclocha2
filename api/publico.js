@@ -89,7 +89,7 @@ async function handler(req, res) {
       if (!(await limitar(`seg:${ip(req)}`, 120, 600))) return res.status(429).json({ error: 'Demasiadas consultas, espera un momento' });
       const p = await obtener(String(q.seguir));
       if (!p || p.tipo !== 'domicilio' || p.domicilio?.token !== q.t) return res.status(404).json({ error: 'Pedido no encontrado' });
-      return res.status(200).json({ numero: p.numero, estado: p.estado, total: p.total, cliente: p.cliente, creado: p.creado, pagado: !!p.pago?.pagado });
+      return res.status(200).json({ numero: p.numero, estado: p.estado, total: p.total, cliente: p.cliente, creado: p.creado, pagado: !!p.pago?.pagado, recoger: !!p.domicilio?.recoger });
     }
 
     if (req.method === 'GET') {
@@ -129,12 +129,14 @@ async function handler(req, res) {
       const est = estadoAbierto(dom, await leerDiasAbiertos());
       if (!est.abierto) return res.status(400).json({ error: est.motivo });
 
+      // ¿A domicilio o lo recoge en el punto? (recoger: sin dirección, sin valor de domicilio, sin pedido mínimo)
+      const recoger = b.entrega === 'recoger';
       const cliente = txt(b.cliente, 60);
       const telefono = String(b.telefono || '').replace(/[^0-9]/g, '');
-      const direccion = txt(b.direccion, 120);
+      const direccion = recoger ? '' : txt(b.direccion, 120);
       if (!cliente) return res.status(400).json({ error: 'Escribe tu nombre' });
       if (telefono.length < 7 || telefono.length > 12) return res.status(400).json({ error: 'Escribe un número de celular válido' });
-      if (direccion.length < 5) return res.status(400).json({ error: 'Escribe tu dirección completa' });
+      if (!recoger && direccion.length < 5) return res.status(400).json({ error: 'Escribe tu dirección completa' });
 
       const cfg = await configActual();
       const raw = Array.isArray(b.items) ? b.items.slice(0, 20) : [];
@@ -151,9 +153,9 @@ async function handler(req, res) {
       } catch (e) { return res.status(400).json({ error: e.message }); }
 
       const subtotal = items.reduce((s, i) => s + i.subtotal, 0);
-      if (dom.minimo && subtotal < dom.minimo) return res.status(400).json({ error: `El pedido mínimo a domicilio es de $${dom.minimo.toLocaleString('es-CO')}` });
+      if (!recoger && dom.minimo && subtotal < dom.minimo) return res.status(400).json({ error: `El pedido mínimo a domicilio es de $${dom.minimo.toLocaleString('es-CO')}` });
       // El valor del domicilio lo calcula el servidor con la ubicación (o el barrio) del cliente
-      const cot = cotizar(dom, { ubicacion: b.ubicacion, zona: b.zona });
+      const cot = recoger ? { valor: 0 } : cotizar(dom, { ubicacion: b.ubicacion, zona: b.zona });
       if (cot.error) return res.status(400).json({ error: cot.error });
       const metodo = b.pago?.metodo === 'transferencia' ? 'transferencia' : 'efectivo';
       const total = subtotal + cot.valor;
@@ -173,9 +175,10 @@ async function handler(req, res) {
         cliente, items, total, estado: 'nuevo',
         pago: { ahora: false, metodo, pagado: false },
         domicilio: {
-          telefono, direccion, barrio: txt(b.barrio, 60), referencia: txt(b.referencia, 120),
+          ...(recoger ? { recoger: true } : {}),
+          telefono, direccion, barrio: recoger ? '' : txt(b.barrio, 60), referencia: recoger ? '' : txt(b.referencia, 120),
           costo: cot.valor, km: cot.km ?? null, zona: cot.zona || null,
-          ubicacion: cot.km != null ? { lat: +b.ubicacion.lat, lng: +b.ubicacion.lng, precision: Math.round(Number(b.ubicacion.precision) || 0) || null } : null,
+          ubicacion: !recoger && cot.km != null ? { lat: +b.ubicacion.lat, lng: +b.ubicacion.lng, precision: Math.round(Number(b.ubicacion.precision) || 0) || null } : null,
           pagaCon, nota: txt(b.nota, 200), token: randomBytes(12).toString('hex'),
         },
         tomadoPor: '🛵 Web', creado: t,

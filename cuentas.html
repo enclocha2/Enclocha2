@@ -55,7 +55,7 @@
 
   <script type="module">
     import { pesos, vistaItem, agruparCuentas, normalizar, txtRondas } from '/catalog.js';
-    import { requerirSesion, puede, avisoHorario, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, dividirPago, pagoMixto, pedirComprobante, transferenciaDe, pedirEfectivo, avisoVueltas, mostrarQRCliente, verRecibo, rondasRecibo, verArchivo, textoPago, sedeActual } from '/sesion.js';
+    import { requerirSesion, puede, avisoHorario, api, esc, toast, traerPedidos, cadaTanto, leerQR, htmlQR, dividirPago, pagoMixto, pedirComprobante, transferenciaDe, pedirEfectivo, avisoVueltas, mostrarQRCliente, verRecibo, rondasRecibo, verArchivo, verComprobante, textoPago, sedeActual } from '/sesion.js';
     import { jornadaDe, jornadaActual, fechaCorta } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
@@ -188,7 +188,7 @@
       }
       if (ds.qrc) { const c = cuentaDeBtn(ds.qrc); return mostrarQRCliente(c.id, c.cliente); }
       if (ds.recibo) { const c = cuentaDeBtn(ds.recibo); return verRecibo({ cliente: c.cliente, rondas: rondasRecibo(c.rondas), abonos: c.abonos, saldoAbonos: c.abonado, sede: sedeActual()?.nombre || '' }); }
-      if (ds.vercomp) { try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(ds.vercomp)}`), '📲 Comprobante de transferencia'); } catch (err) { toast(err.message, true); } return; }
+      if (ds.vercomp) return verComprobante(ds.vercomp, { alBorrar: () => { for (const [k, v] of Object.entries(comprobantes)) if (v === ds.vercomp) delete comprobantes[k]; render(); } });
       if (ds.subircomp) {
         const c = cuentaDeBtn(ds.subircomp);
         const pagadas = c.pedidos.filter((p) => p.pago?.pagado && p.pago.metodo !== 'efectivo');

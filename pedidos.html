@@ -81,7 +81,7 @@
 
   <script type="module">
     import { pesos, vistaItem, METODOS_PAGO, agruparCuentas, cuentaDe, partesDe } from '/catalog.js';
-    import { requerirSesion, api, traerPedidos, leerQR, htmlQR, enHorarioOperacion, avisoHorario, puede, dividirPago, textoPago, toast, pagoMixto, pedirComprobante, verArchivo, transferenciaDe, pedirEfectivo, avisoVueltas } from '/sesion.js';
+    import { requerirSesion, api, traerPedidos, leerQR, htmlQR, enHorarioOperacion, avisoHorario, puede, dividirPago, textoPago, toast, pagoMixto, pedirComprobante, verArchivo, verComprobante, transferenciaDe, pedirEfectivo, avisoVueltas } from '/sesion.js';
     import { hoy, inicioJornada } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
@@ -246,16 +246,16 @@
       const d = p.domicilio || {};
       const domBox = esDom ? `<div class="dom-box">
           📞 <a href="tel:${esc(d.telefono)}">${esc(d.telefono)}</a> · <a href="https://wa.me/57${esc(d.telefono)}" target="_blank" rel="noopener">WhatsApp</a><br>
-          📍 <b>${esc(d.direccion)}</b>${d.barrio ? ' · ' + esc(d.barrio) : ''}${d.referencia ? `<br>🏠 ${esc(d.referencia)}` : ''}
-          ${d.ubicacion ? `<br>🗺️ <a href="https://www.google.com/maps/dir/?api=1&destination=${d.ubicacion.lat},${d.ubicacion.lng}" target="_blank" rel="noopener">Cómo llegar</a> · <a href="https://www.google.com/maps?q=${d.ubicacion.lat},${d.ubicacion.lng}" target="_blank" rel="noopener">Ver en mapa</a>${d.km != null ? ` · ${String(d.km).replace('.', ',')} km` : ''}` : d.zona ? `<br>🗺️ Zona: ${esc(d.zona)}` : ''}
+          ${d.recoger ? '🛍️ <b>RECOGE EN EL PUNTO</b> (no hay que llevarlo)' : `📍 <b>${esc(d.direccion)}</b>${d.barrio ? ' · ' + esc(d.barrio) : ''}${d.referencia ? `<br>🏠 ${esc(d.referencia)}` : ''}`}
+          ${d.recoger ? '' : d.ubicacion ? `<br>🗺️ <a href="https://www.google.com/maps/dir/?api=1&destination=${d.ubicacion.lat},${d.ubicacion.lng}" target="_blank" rel="noopener">Cómo llegar</a> · <a href="https://www.google.com/maps?q=${d.ubicacion.lat},${d.ubicacion.lng}" target="_blank" rel="noopener">Ver en mapa</a>${d.km != null ? ` · ${String(d.km).replace('.', ',')} km` : ''}` : d.zona ? `<br>🗺️ Zona: ${esc(d.zona)}` : ''}
           ${d.nota ? `<br>📝 ${esc(d.nota)}` : ''}
-          <br>${p.pago?.metodo === 'transferencia' ? '📲 Paga por transferencia' : `💵 Paga en efectivo${d.pagaCon ? ` con <b>${pesos(d.pagaCon)}</b> → llevar vueltas de <b>${pesos(d.pagaCon - p.total)}</b>` : ''}`}
+          <br>${p.pago?.metodo === 'transferencia' ? '📲 Paga por transferencia' : `💵 Paga en efectivo${d.pagaCon ? ` con <b>${pesos(d.pagaCon)}</b> → ${d.recoger ? 'vueltas' : 'llevar vueltas'} de <b>${pesos(d.pagaCon - p.total)}</b>` : ''}`}
         </div>` : '';
 
       let acts = '';
       if (p.estado === 'nuevo') acts = `<button data-id="${p.id}" data-e="preparando">Preparar</button><button class="ok" data-id="${p.id}" data-e="entregado">Entregar</button><button class="no" data-id="${p.id}" data-cancelar="1" title="Cancelar">✕</button>`;
       if (p.estado === 'preparando') acts = esDom
-        ? `<button class="back" data-id="${p.id}" data-e="nuevo" title="Devolver">↩</button><button class="sale" data-id="${p.id}" data-e="encamino">🛵 Salió</button>`
+        ? `<button class="back" data-id="${p.id}" data-e="nuevo" title="Devolver">↩</button><button class="sale" data-id="${p.id}" data-e="encamino">${d.recoger ? '🛍️ Listo para recoger' : '🛵 Salió'}</button>`
         : `<button class="back" data-id="${p.id}" data-e="nuevo" title="Devolver">↩</button><button class="ok" data-id="${p.id}" data-e="entregado">Entregado ✔</button>`;
       if (p.estado === 'encamino') acts = `<button class="back" data-id="${p.id}" data-e="preparando" title="Devolver">↩</button><button class="ok" data-id="${p.id}" data-e="entregado">✅ Entregado</button>`;
       if (p.estado === 'entregado') acts = `<button class="back" data-id="${p.id}" data-e="preparando">↩ Devolver</button>`;
@@ -269,7 +269,7 @@
       if (!puede('cancelar')) acts = acts.replace(/<button[^>]*data-cancelar[^>]*>.*?<\/button>/g, '');
       return `<div class="ped ${flash ? 'flash' : ''} ${p.estado === 'encamino' ? 'encamino' : ''}">
         <div class="head"><span class="num">#${p.numero}</span><span class="hora">${hora(p.creado)}</span></div>
-        <div class="cli">👤 ${esc(p.cliente)}${esDom ? '<span class="dom-tag">🛵 DOMICILIO</span>' : p.llevar ? ' <span class="tag-llevar">🥡 PARA LLEVAR</span>' : ''} <span class="hint">· ${n} producto${n === 1 ? '' : 's'}</span>${p.estado === 'encamino' ? ' <span class="dom-tag">EN CAMINO</span>' : ''}</div>
+        <div class="cli">👤 ${esc(p.cliente)}${esDom ? `<span class="dom-tag">${p.domicilio?.recoger ? '🛍️ RECOGE' : '🛵 DOMICILIO'}</span>` : p.llevar ? ' <span class="tag-llevar">🥡 PARA LLEVAR</span>' : ''} <span class="hint">· ${n} producto${n === 1 ? '' : 's'}</span>${p.estado === 'encamino' ? ` <span class="dom-tag">${p.domicilio?.recoger ? 'LISTO, ESPERANDO' : 'EN CAMINO'}</span>` : ''}</div>
         ${domBox}
         <div class="meta">✍️ Tomó: <b>${esc(p.tomadoPor || '—')}</b></div>
         ${bloquePago(p)}
@@ -420,7 +420,11 @@
         estado.rev = null; return cargar();
       }
       if (b.dataset.vercomp) {
-        try { verArchivo(await api(`/api/pedidos?r=comprobante&id=${encodeURIComponent(id)}`), '📲 Comprobante de transferencia'); } catch (err) { toast(err.message, true); }
+        try {
+          const clave = (await api(`/api/pedidos?r=comprobante&ids=${encodeURIComponent(id)}`)).comprobantes[id];
+          if (!clave) return toast('No tiene comprobante', true);
+          verComprobante(clave, { alBorrar: () => { for (const [k, v] of Object.entries(comprobantes)) if (v === clave || k === id) delete comprobantes[k]; render(); } });
+        } catch (err) { toast(err.message, true); }
         return;
       }
       if (b.dataset.subircomp) {

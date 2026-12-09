@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v78)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v79)
 
 | Ruta | Qué es |
 |---|---|
@@ -307,3 +307,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 ## v78 · Cervezas por color y "Otros"
 - En Tomar pedido → Cervezas, **Costeñita sale en verde** y **Coronita en amarillo** para encontrarlas rápido (por el nombre; si se renombran, se pierde el color).
 - Nueva pestaña **✏️ Otros**: se escribe qué se vendió, el valor (cada uno) y la cantidad, y se agrega al pedido. Sale con ese nombre en Pedidos, Cuentas, Ventas (categoría "Otros") y comprobantes; no descuenta inventario. Solo en el local (la página de domicilios no lo permite). Ítem `{ tipo: 'otro', nombre, precio, cantidad }` → `armarItem(raw, cfg, { libre: true })`.
+
+## v79 · Precios grandes, eliminar comprobante y recoger en el punto
+- Tomar pedido: el **precio** de cervezas y demás productos sale **más grande**.
+- **Eliminar la foto de una transferencia** ya montada: al abrir el comprobante (Cuentas, Ventas o Pedidos) sale **🗑 Eliminar foto** (pide confirmar). Se quita de todas las rondas a las que estaba pegada y se puede montar otra. `DELETE /api/pedidos?r=comprobante&clave=…`.
+- Página de **domicilios**: arriba se escoge **🛵 A domicilio** o **🛍️ Recoger en el punto** (muestra la dirección de la sede si está configurada). Al recoger: no pide ubicación ni dirección, no cobra domicilio y no aplica el pedido mínimo. En Pedidos sale "🛍️ RECOGE" y el botón "🛍️ Listo para recoger" en vez de "Salió"; el cliente ve "¡Tu pedido está listo! Ya puedes recogerlo". Se guarda `domicilio.recoger: true`.

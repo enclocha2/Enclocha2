@@ -88,7 +88,7 @@
 
   <script type="module">
     import { esStiv, pesos, partesDe, normalizar } from '/catalog.js';
-    import { requerirSesion, api, esc, toast, verArchivo, puede, verRecibo, pedirComprobante, sedeActual } from '/sesion.js';
+    import { requerirSesion, api, esc, toast, verArchivo, verComprobante, puede, verRecibo, pedirComprobante, sedeActual } from '/sesion.js';
     import { hoyCalendario, hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaHora, fechaLarga, fechaCorta, jornadaDe, diaDe, nombreDia, textoHorario, diasEntre } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
@@ -276,7 +276,7 @@
       const b = e.target.closest('button');
       if (!b) { const tr = e.target.closest('tr.vt-fila'); if (tr) { const k = tr.dataset.g; abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k); render(); } return; }
       const ds = b.dataset;
-      if (ds.comp) { try { verArchivo(await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(ds.comp)}`), '📲 Comprobante'); } catch (err) { toast(err.message, true); } return; }
+      if (ds.comp) return verComprobante(ds.comp, { alBorrar: cargar });
       if (ds.subir) {
         const g = grupo(ds.subir), conTr = g.ventas.filter((v) => partesDe(v).transferencia > 0);
         if (await pedirComprobante({ ids: conTr.map((v) => v.id), monto: g.tr, nombre: g.c })) cargar();

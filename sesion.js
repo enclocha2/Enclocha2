@@ -89,7 +89,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '78';
+export const VERSION = '79';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -683,4 +683,18 @@ export async function abrirSinStockOtros(aj) {
     c.disabled = false;
   });
   m.addEventListener('click', (e) => { if (e.target === m || e.target.id === 'ssListo') m.remove(); });
+}
+
+// Ver la foto del comprobante de una transferencia, con el botón para eliminarla (si se montó la que no era)
+export async function verComprobante(clave, { alBorrar } = {}) {
+  let a;
+  try { a = await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(clave)}`); } catch (e) { return toast(e.message, true); }
+  const puedeBorrar = puede('cobrar', 'tomar');
+  verArchivo(a, '📲 Comprobante de transferencia', {
+    sub: a.subidoPor ? `Lo montó ${esc(a.subidoPor)}` : '',
+    acciones: puedeBorrar ? [{ txt: '🗑 Eliminar foto', peligro: true, fn: async () => {
+      try { await api(`/api/pedidos?r=comprobante&clave=${encodeURIComponent(clave)}`, { method: 'DELETE' }); toast('🗑 Foto eliminada: puedes montar otra'); alBorrar?.(); }
+      catch (e) { toast(e.message, true); return false; }
+    } }] : [],
+  });
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { vendeSinStock, conPrecioManual, esStiv, vaParaLlevar, armarItem, ESTADOS, METODOS_PAGO, agruparCuentas, cuentaDe, consumoDe, faltantes, textoFaltantes, repartirPago, validarPartes, sinReutilizables, stockDisponible, prestamoDe } from '../catalog.js';
-import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, registrarVentaSuelta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
+import { siguienteNumero, guardar, obtener, listar, borrar, usandoRedis, configActual, leerRev, registrarVenta, registrarVentaSuelta, anularVenta, leerInventario, moverStock, invertir, leerStock, leerPrestados, moverPrestados, leerAjustes, moverVenta, guardarAdjunto, leerAdjunto, marcarComprobantes, comprobantesDe, quitarComprobante, borrarVentaRegistro, buscarVenta, reemplazarVenta, nombreItem, sedeActual, SEDE_PRINCIPAL, jornadaAbierta } from './_lib/store.js';
 import { sesion, firmaCuenta } from './_lib/auth.js';
 import { conSede } from './_lib/sede.js';
 import { hoyCalendario, jornadaDe, jornadaActual } from '../fechas.js';
@@ -113,6 +113,14 @@ async function handler(req, res) {
         await guardarAdjunto(clave, { data: b.data, nombre: String(b.nombre || 'comprobante').slice(0, 80), tipo: b.data.slice(5, b.data.indexOf(';')), subidoPor: usuario });
         await marcarComprobantes(ids, clave);
         return res.status(200).json({ ok: true, clave });
+      }
+      // Eliminar la foto (si se montó la que no era): DELETE ?r=comprobante&clave=…
+      if (req.method === 'DELETE') {
+        if (!yo.puede('cobrar') && !yo.puede('tomar')) return prohibido('No tienes permiso');
+        const clave = String(q.clave || '').slice(0, 80);
+        if (!clave.startsWith('pago-')) throw new ErrorUsuario('Comprobante inválido');
+        const ids = await quitarComprobante(clave);
+        return res.status(200).json({ ok: true, pedidos: ids.length });
       }
     }
 
