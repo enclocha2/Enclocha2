@@ -1,6 +1,6 @@
 import { partesDe } from '../catalog.js';
 import { sesion } from './_lib/auth.js';
-import { saleDeCaja } from '../catalog.js';
+import { saleDeCaja, efectivoCompra } from '../catalog.js';
 import { ahorroDelCajon } from './_lib/ahorro.js';
 import { ventasEntre, listar, leerCierre, guardarCierre, listarCierres, migrarVentas, comprasEntre, leerChecklist, guardarChecklist, leerMarcas, marcarCheck } from './_lib/store.js';
 import { esStiv } from '../catalog.js';
@@ -34,7 +34,8 @@ async function sistema(jornada) {
   const compras = (await comprasEntre(jornada, jornada)).filter(saleDeCaja);
   // también la plata que se pasó del cajón al ahorro ese día
   const alAhorro = (await ahorroDelCajon(jornada)).map((m) => ({ insumo: `🐷 Al ahorro${m.concepto && m.concepto !== 'Ahorro' ? ': ' + m.concepto : ''}`, valor: m.valor, por: m.por }));
-  const salidas = [...compras.map((c) => ({ insumo: c.insumo, valor: c.valor, por: c.registradoPor })), ...alAhorro];
+  // de una compra pagada "efectivo + transferencia", del cajón solo sale la parte en efectivo
+  const salidas = [...compras.map((c) => ({ insumo: c.insumo + (c.pago === 'mixto' ? ' (parte en efectivo)' : ''), valor: efectivoCompra(c), por: c.registradoPor })), ...alAhorro];
   r.comprasCaja = { n: salidas.length, total: salidas.reduce((s, c) => s + c.valor, 0), lista: salidas };
   r.pendientes = { n: pendientes.length, total: pendientes.reduce((s, p) => s + p.total, 0), clientes: [...new Set(pendientes.map((p) => p.cliente))].slice(0, 20) };
   return r;

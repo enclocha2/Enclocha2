@@ -419,7 +419,7 @@ export const ORIGENES_COMPRA = [
 // Solo hay dos lados: presupuesto o ventas. (Compras viejas marcadas "caja" = ventas en efectivo.)
 export const origenDe = (c) => c.origen === 'ahorro' ? 'ahorro' : c.origen === 'presupuesto' ? 'presupuesto' : c.origen === 'ventas' || c.origen === 'caja' ? 'ventas' : c.pago === 'caja' ? 'ventas' : 'presupuesto';
 // Ventas + efectivo = la plata salió del cajón → se descuenta en el cierre de caja de ese día
-export const saleDeCaja = (c) => origenDe(c) === 'ventas' && c.pago === 'caja';
+export const saleDeCaja = (c) => origenDe(c) === 'ventas' && (c.pago === 'caja' || (c.pago === 'mixto' && efectivoCompra(c) > 0));
 // Como se muestra: "Sale de caja" (ventas + efectivo del cajón), presupuesto, ventas o ahorro
 export const origenVista = (c) => (saleDeCaja(c) ? 'caja' : origenDe(c));
 // Reparte el presupuesto del mes entre sus compras en orden (fecha, hora de registro, línea).
@@ -439,8 +439,12 @@ export function repartirPresupuesto(compras, monto) {
 export const PAGOS_COMPRA = [
   { id: 'caja', nombre: 'Efectivo', icono: '💵', ayuda: 'Sale de la caja: se descuenta en el cierre' },
   { id: 'transferencia', nombre: 'Transferencia', icono: '📲' },
+  { id: 'mixto', nombre: 'Efectivo + transferencia', corto: 'Las dos', icono: '💵📲', ayuda: 'Una parte en efectivo y otra por transferencia' },
   { id: 'otro', nombre: 'Otro (bolsillo propio)', corto: 'Otro', icono: '👛' },
 ];
+// Cuánto de una compra se pagó en efectivo y cuánto por transferencia (pago "mixto": c.efectivo es la parte en efectivo)
+export const efectivoCompra = (c) => (c.pago === 'caja' ? c.valor : c.pago === 'mixto' ? Math.min(c.valor, c.efectivo || 0) : 0);
+export const transferCompra = (c) => (c.pago === 'transferencia' ? c.valor : c.pago === 'mixto' ? c.valor - efectivoCompra(c) : 0);
 
 // ---------- Gastos fijos ----------
 export const CATEGORIAS_FIJO = [

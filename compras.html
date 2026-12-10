@@ -64,7 +64,13 @@
         <div class="campo ancho detalles-compra">
           <div class="campo"><span>¿De dónde sale la plata?</span><div class="seg-pago" id="origenes"></div>
             <div class="origen-info" id="origenInfo"></div>
-            <div class="origen-ef" id="pagoBox"><span class="hint">¿Cómo se pagó?</span> <div class="seg-pago seg-mini" id="pagos"></div></div></div>
+            <div class="origen-ef" id="pagoBox"><span class="hint">¿Cómo se pagó?</span> <div class="seg-pago seg-mini" id="pagos"></div>
+              <!-- Efectivo + transferencia: cuánto de cada uno (de toda la factura) -->
+              <div class="mixto-compra" id="mixtoBox" hidden>
+                <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="mixEf" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+                <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="mixTr" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+                <small class="hint" id="mixInfo"></small>
+              </div></div></div>
           <div class="campo"><span>¿A quién se le compró?</span>
             <select class="field" id="provSel"></select>
             <small class="hint" id="provInfo"></small></div>
@@ -187,7 +193,7 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { saleDeCaja, origenDe, origenVista, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
+    import { saleDeCaja, efectivoCompra, transferCompra, origenDe, origenVista, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
     import { verArchivo, requerirSesion, api, esc, toast, bannerPresupuesto, puede } from '/sesion.js';
     import { hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaLarga, fechaCorta } from '/fechas.js';
 
@@ -316,7 +322,22 @@
 
     // ---------- Formulario (compras estandarizadas) ----------
     const form = $('#fCompra');
-    const pintarPagos = () => { $('#pagoBox').hidden = origenSel === 'caja'; $('#pagos').innerHTML = PAGOS_COMPRA.map((p) => `<button type="button" class="${pagoSel === p.id ? 'on' : ''}" data-pago="${p.id}">${p.icono} ${p.corto || p.nombre}</button>`).join(''); pintarOrigen(); };
+    // Efectivo + transferencia: se escribe uno y el otro se completa solo con el total de la factura
+    function pintarMixto(desde) {
+      const on = pagoSel === 'mixto' && origenSel !== 'caja';
+      $('#mixtoBox').hidden = !on;
+      if (!on) return;
+      let tot; try { tot = totalActual(); } catch { return; } // (al cargar la página todavía no existe la lista de productos)
+      const ef = Math.round(Number($('#mixEf').value) || 0), tr = Math.round(Number($('#mixTr').value) || 0);
+      if (desde === 'tr') $('#mixEf').value = tot && tr <= tot ? tot - tr : '';
+      else if (desde === 'ef' || (desde === 'total' && ef)) $('#mixTr').value = tot && ef <= tot ? tot - ef : '';
+      const e2 = Math.round(Number($('#mixEf').value) || 0);
+      $('#mixInfo').innerHTML = !tot ? 'Escribe primero el valor de la compra.' : e2 > 0 && e2 < tot ? `Total ${pesos(tot)} = 💵 ${pesos(e2)} + 📲 ${pesos(tot - e2)}` : `<span class="error">El efectivo debe ser más de $0 y menos de ${pesos(tot)}</span>`;
+    }
+    $('#mixEf').addEventListener('input', () => pintarMixto('ef'));
+    $('#mixTr').addEventListener('input', () => pintarMixto('tr'));
+    const efectivoMixto = () => (pagoSel === 'mixto' && origenSel !== 'caja' ? Math.round(Number($('#mixEf').value) || 0) : undefined);
+    const pintarPagos = () => { $('#pagoBox').hidden = origenSel === 'caja'; setTimeout(() => pintarMixto('total')); $('#pagos').innerHTML = PAGOS_COMPRA.map((p) => `<button type="button" class="${pagoSel === p.id ? 'on' : ''}" data-pago="${p.id}">${p.icono} ${p.corto || p.nombre}</button>`).join(''); pintarOrigen(); };
     $('#pagos').addEventListener('click', (e) => { const b = e.target.closest('[data-pago]'); if (b) { pagoSel = b.dataset.pago; pintarPagos(); } });
     // ¿De dónde sale la plata? presupuesto (con tope), ventas o caja del día (solo cositas del diario)
     let origenSel = 'presupuesto', ahorroSaldo = null;
@@ -334,6 +355,7 @@
           : `<span class="hint">🐷 En el ahorro hay <b>${pesos(sal)}</b>${tot ? ` · después de esta compra quedan ${pesos(sal - tot)}` : ''}.</span>`;
       } else if (origenSel === 'ventas') info.innerHTML = pagoSel === 'caja'
         ? '<span class="hint">💵 Sale del efectivo del cajón: se descuenta en el cierre de caja de ese día.</span>'
+        : pagoSel === 'mixto' ? '<span class="hint">💵 La parte en efectivo sale del cajón (se descuenta en el cierre de ese día); la de transferencia no.</span>'
         : '<span class="hint">Sale de la plata de ventas (no del cajón de hoy). No toca el presupuesto.</span>';
       else {
         const r = presu?.resumen, monto = presu?.presupuesto?.monto || 0;
@@ -415,6 +437,7 @@
     $('#insumoSel').addEventListener('click', (e) => { if (e.target.id === 'cambiarInsumo') { insumo = null; $('#insumoSel').hidden = true; $('#recientes').hidden = false; pintarInsumos(); $('#buscaInsumo').focus(); } });
     $('#presentaciones').addEventListener('click', (e) => { const b = e.target.closest('[data-pres]'); if (b) { presSel = b.dataset.pres; pintarPres(); } });
     form.cantidad.addEventListener('input', calcular); form.valor.addEventListener('input', calcular);
+    form.valor.addEventListener('input', () => pintarMixto('total'));
 
     // Nuevo insumo
     $('#niCat').innerHTML = CATEGORIAS_COMPRA.map((c) => `<option value="${c.id}">${c.icono} ${c.nombre}</option>`).join('');
@@ -439,6 +462,7 @@
       const total = lineas.reduce((t, l) => t + l.valor, 0);
       $('#lineas').innerHTML = lineas.map((l, k) => `<div class="linea"><span><b>${esc(l.nombre)}</b><br><span class="hint">${fmt(l.cantidad)} × ${esc(l.presentacion || 'unidad')}</span></span><b>${pesos(l.valor)}</b><button type="button" class="del" data-quitar-linea="${k}" title="Quitar">✕</button></div>`).join('')
         + (lineas.length ? `<div class="linea total"><span>${lineas.length} producto${lineas.length === 1 ? '' : 's'}</span><b>${pesos(total)}</b><span></span></div>` : '');
+      pintarMixto('total');
       const extra = lineaActual() ? 1 : 0;
       $('#btnGuardar').textContent = editando ? '💾 Guardar cambios' : lineas.length ? `💾 Guardar compra (${lineas.length + extra} productos · ${pesos(total + (extra ? lineaActual().valor : 0))})` : '💾 Guardar compra';
     }
@@ -458,7 +482,7 @@
 
     function limpiarForm() {
       lineas = [];
-      form.reset(); form.fecha.value = hoy(); pagoSel = 'caja'; origenSel = 'presupuesto'; editando = null; insumo = null; presSel = '';
+      form.reset(); form.fecha.value = hoy(); pagoSel = 'caja'; $('#mixEf').value = ''; $('#mixTr').value = ''; origenSel = 'presupuesto'; editando = null; insumo = null; presSel = '';
       $('#insumoSel').hidden = true; ['#presBox', '#cantBox', '#valorBox'].forEach((x) => { $(x).hidden = true; });
       $('#cantInfo').textContent = ''; $('#valorInfo').textContent = '';
       $('#formTitulo').textContent = '➕ Registrar compra';
@@ -472,7 +496,7 @@
       if (it) escogerInsumo(it, c.presentacion ?? '');
       else { limpiarForm(); $('#buscaInsumo').value = c.insumo; pintarInsumos(); toast('Esta compra es de antes: escoge el insumo de la lista', true); }
       provSel = c.proveedorId && PROV()[c.proveedorId] ? c.proveedorId : ''; pintarProv();
-      if (conFecha) { form.fecha.value = c.fecha; form.cantidad.value = c.cantidad ?? ''; form.valor.value = c.valor; form.nota.value = c.nota || ''; pagoSel = c.pago; origenSel = origenVista(c); if (c.nota) { form.nota.hidden = false; $('#btnNota').hidden = true; } }
+      if (conFecha) { form.fecha.value = c.fecha; form.cantidad.value = c.cantidad ?? ''; form.valor.value = c.valor; form.nota.value = c.nota || ''; pagoSel = c.pago; origenSel = origenVista(c); $('#mixEf').value = c.pago === 'mixto' ? c.efectivo || '' : ''; $('#mixTr').value = c.pago === 'mixto' ? c.valor - (c.efectivo || 0) : ''; if (c.nota) { form.nota.hidden = false; $('#btnNota').hidden = true; } }
       calcular(); pintarPagos();
     }
     $('#btnCancelarEdicion').addEventListener('click', limpiarForm);
@@ -491,7 +515,7 @@
         const todas = [...lineas, ...(l ? [l] : [])];
         const btn = $('#btnGuardar'); btn.disabled = true;
         try {
-          const r = await api('/api/compras', { method: 'POST', body: JSON.stringify({ fecha: form.fecha.value, pago: pagoSel, origen: origenSel, proveedorId: provSel, nota: form.nota.value,
+          const r = await api('/api/compras', { method: 'POST', body: JSON.stringify({ fecha: form.fecha.value, pago: pagoSel, pagoEfectivo: efectivoMixto(), origen: origenSel, proveedorId: provSel, nota: form.nota.value,
             lineas: todas.map(({ insumoId, presentacion, cantidad, valor }) => ({ insumoId, presentacion, cantidad, valor })) }) });
           await adjuntarDespues(r.factura);
           toast(`✅ Compra guardada: ${todas.length} productos · ${pesos(todas.reduce((t, x) => t + x.valor, 0))}`); avisarReparto(r.reparto); if (ahorroSaldo !== null) cargarAhorro();
@@ -504,7 +528,7 @@
       if (!insumo) return toast('Escoge qué se compró', true);
       const datos = {
         insumoId: insumo.id, presentacion: presSel, cantidad: form.cantidad.value, valor: form.valor.value, fecha: form.fecha.value,
-        pago: pagoSel, origen: origenSel, proveedorId: provSel, nota: form.nota.value,
+        pago: pagoSel, pagoEfectivo: efectivoMixto(), origen: origenSel, proveedorId: provSel, nota: form.nota.value,
       };
       const btn = $('#btnGuardar'); btn.disabled = true;
       let rep = null;
@@ -610,12 +634,12 @@
       const total = lista.reduce((s, c) => s + c.valor, 0);
       const por = (fn) => { const m = new Map(); for (const c of lista) m.set(fn(c), (m.get(fn(c)) || 0) + c.valor); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
       const sumR = (k) => lista.reduce((t, c) => t + (c.reparto?.[k] || 0), 0);
-      const sumP = (id) => lista.filter((c) => c.pago === id).reduce((t, c) => t + c.valor, 0);
+      const sumP = (id) => lista.reduce((t, c) => t + (id === 'caja' ? efectivoCompra(c) : id === 'transferencia' ? transferCompra(c) : 0), 0);
       pintarFiltroOrigen();
       $('#kpis').innerHTML = `
         <div class="kpi"><span>Total compras</span><b>${pesos(total)}</b><small>${new Set(lista.map((c) => c.factura || c.id)).size} compras · 💵 ${pesos(sumP('caja'))} · 📲 ${pesos(sumP('transferencia'))}</small></div>
         <div class="kpi"><span>💼 Presupuesto</span><b>${pesos(sumR('pres'))}</b><small>nunca se pasa del monto</small></div>
-        <div class="kpi"><span>💰 Ventas</span><b>${pesos(sumR('ventas'))}</b><small>${pesos(lista.filter(saleDeCaja).reduce((t, c) => t + c.valor, 0))} en efectivo del cajón (cierre)</small></div>
+        <div class="kpi"><span>💰 Ventas</span><b>${pesos(sumR('ventas'))}</b><small>${pesos(lista.filter(saleDeCaja).reduce((t, c) => t + efectivoCompra(c), 0))} en efectivo del cajón (cierre)</small></div>
         ${sumR('ahorro') ? `<div class="kpi"><span>🐷 Ahorro</span><b>${pesos(sumR('ahorro'))}</b><small>pagado con lo ahorrado</small></div>` : ''}`;
       $('#porCat').innerHTML = barras(por((c) => c.categoria).map(([k, v]) => [`${CAT[k]?.icono || ''} ${esc(CAT[k]?.nombre || k)}`, v]));
       // Por insumo: unidades compradas y costo por unidad (solo compras de la lista)
@@ -641,7 +665,8 @@
         const nit = fijo ? c0.nit || PROV()[c0.proveedorId]?.nit || '' : '';
         const prev = cs.length === 1 ? esc(c0.insumo) : `${esc(c0.insumo)} <span class="hint">y ${cs.length - 1} más</span>`;
         const pills = [
-          `<span class="pill">${PAGO[c0.pago]?.icono || ''} ${esc(PAGO[c0.pago]?.corto || PAGO[c0.pago]?.nombre || '')}</span>`,
+          c0.pago === 'mixto' ? `<span class="pill">💵 ${pesos(cs.reduce((t, c) => t + efectivoCompra(c), 0))} + 📲 ${pesos(cs.reduce((t, c) => t + transferCompra(c), 0))}</span>`
+            : `<span class="pill">${PAGO[c0.pago]?.icono || ''} ${esc(PAGO[c0.pago]?.corto || PAGO[c0.pago]?.nombre || '')}</span>`,
           r.pres ? `<span class="pill p-pres">💼 ${r.ventas ? pesos(r.pres) : 'Presupuesto'}</span>` : '',
           r.ventas ? `<span class="pill p-ventas">💰 ${r.pres ? pesos(r.ventas) : 'Ventas'}${cs.some(saleDeCaja) ? ' · cajón' : ''}</span>` : '',
           r.ahorro ? '<span class="pill p-pres">🐷 Ahorro</span>' : '',
@@ -712,7 +737,7 @@
       const c = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
       const nCompra = new Map(); for (const x of lista) { const k = x.factura || x.id; if (!nCompra.has(k)) nCompra.set(k, nCompra.size + 1); }
       const filas = [['Compra #', 'Fecha', 'Insumo', 'Categoría', 'Cantidad', 'Unidad', 'Valor', 'Pagó con', 'Proveedor', 'NIT', 'Factura adjunta', 'Nota', 'Registró']]
-        .concat(lista.map((x) => [nCompra.get(x.factura || x.id), x.fecha, x.insumo, CAT[x.categoria]?.nombre, x.cantidad ?? '', x.unidad, x.valor, PAGO[x.pago]?.nombre, x.proveedor || 'Tienda de barrio', x.nit || '', adjuntos[x.factura || x.id] ? 'Sí' : 'No', x.nota, x.registradoPor]));
+        .concat(lista.map((x) => [nCompra.get(x.factura || x.id), x.fecha, x.insumo, CAT[x.categoria]?.nombre, x.cantidad ?? '', x.unidad, x.valor, x.pago === 'mixto' ? `Efectivo ${efectivoCompra(x)} + Transferencia ${transferCompra(x)}` : PAGO[x.pago]?.nombre, x.proveedor || 'Tienda de barrio', x.nit || '', adjuntos[x.factura || x.id] ? 'Sí' : 'No', x.nota, x.registradoPor]));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['﻿' + filas.map((f) => f.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       a.download = `compras_${$('#desde').value}_a_${$('#hasta').value}.csv`; a.click();

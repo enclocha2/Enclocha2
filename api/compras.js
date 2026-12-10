@@ -4,7 +4,7 @@ import gastosFijos from './_lib/gastosfijos.js';
 import presupuesto, { presupuestoDe } from './_lib/presupuesto.js';
 import ahorro, { saldoAhorro } from './_lib/ahorro.js';
 import { guardarCompra, leerCompra, borrarCompra, comprasEntre, leerInventario, guardarInventario, moverStock, leerProveedores, guardarProveedores, guardarAdjunto, leerAdjunto, borrarAdjunto, metaAdjuntos, marcarCompraAhorro, quitarCompraAhorro, leerCostosManual, guardarCostosManual } from './_lib/store.js';
-import { CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, normalizar, slug, empaquesSugeridos } from '../catalog.js';
+import { CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, efectivoCompra, normalizar, slug, empaquesSugeridos } from '../catalog.js';
 import { repartirPresupuesto } from '../catalog.js';
 import { conSede } from './_lib/sede.js';
 
@@ -12,6 +12,13 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const txt = (s, n) => String(s ?? '').trim().slice(0, n);
 const leer = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {});
 
+// Pago mixto: cuánto fue en efectivo (el resto, por transferencia)
+function efectivoMixto(b, valor) {
+  const ef = Math.round(Number(b.pagoEfectivo) || 0);
+  if (b._parteDeFactura) return Math.min(valor, Math.max(0, ef)); // una línea de una compra grande (ya repartido)
+  if (!(ef > 0) || ef >= valor) throw new Error(`En "efectivo + transferencia", escribe cuánto fue en efectivo (más de $0 y menos de $${valor.toLocaleString('es-CO')})`);
+  return ef;
+}
 function validar(b) {
   const insumo = txt(b.insumo, 80) || (b.insumoId ? '…' : '');
   if (!insumo) throw new Error('Escoge qué se compró');
@@ -26,6 +33,7 @@ function validar(b) {
     unidad: UNIDADES.includes(b.unidad) ? b.unidad : 'und',
     valor,
     pago: b.origen === 'caja' ? 'caja' : PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja', // "sale de caja" = efectivo del cajón
+    ...(b.origen !== 'caja' && b.pago === 'mixto' ? { efectivo: efectivoMixto(b, valor) } : {}),
     origen: b.origen === 'ahorro' ? 'ahorro' : b.origen === 'ventas' || b.origen === 'caja' ? 'ventas' : 'presupuesto',
     proveedor: txt(b.proveedor, 60),
     nota: txt(b.nota, 200),
@@ -237,9 +245,17 @@ async function handler(req, res) {
         if (!b.lineas.length) return res.status(400).json({ error: 'La compra no tiene productos' });
         if (b.lineas.length > 60) return res.status(400).json({ error: 'Máximo 60 productos por compra' });
         const comun = { fecha: b.fecha, pago: b.pago, origen: b.origen, proveedor: b.proveedor, nota: b.nota };
+        // Pago mixto de toda la factura: el efectivo se reparte entre los productos según su valor
+        const efLineas = [];
+        if (b.pago === 'mixto' && b.origen !== 'caja') {
+          const vals = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), tot = vals.reduce((a, c) => a + c, 0), ef = Math.round(Number(b.pagoEfectivo) || 0);
+          if (!(ef > 0) || ef >= tot) return res.status(400).json({ error: `Escribe cuánto fue en efectivo (más de $0 y menos de $${tot.toLocaleString('es-CO')})` });
+          let resto = ef;
+          vals.forEach((v, k) => { const p = k === vals.length - 1 ? resto : Math.min(v, Math.round((ef * v) / tot)); efLineas.push(p); resto -= p; });
+        }
         const lista = [];
         for (const [k, l] of b.lineas.entries()) {
-          try { const x = { ...comun, ...l, proveedorId: b.proveedorId }; let d = validar(x); d.inventario = await validarInventario(x); d = await estandarizar(x, d); d = await conProveedor(x, d); lista.push(d); }
+          try { const x = { ...comun, ...l, proveedorId: b.proveedorId, ...(efLineas.length ? { pagoEfectivo: efLineas[k], _parteDeFactura: true } : {}) }; let d = validar(x); d.inventario = await validarInventario(x); d = await estandarizar(x, d); d = await conProveedor(x, d); lista.push(d); }
           catch (e) { return res.status(400).json({ error: `Producto ${k + 1}: ${e.message}` }); }
         }
         if (lista[0]?.origen === 'ahorro') { const { saldo } = await saldoAhorro(); const tot = lista.reduce((t, d) => t + d.valor, 0); if (tot > saldo) return res.status(400).json({ error: `En el ahorro solo hay $${saldo.toLocaleString('es-CO')} y la compra es de $${tot.toLocaleString('es-CO')}` }); }

@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v79)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v80)
 
 | Ruta | Qué es |
 |---|---|
@@ -312,3 +312,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Tomar pedido: el **precio** de cervezas y demás productos sale **más grande**.
 - **Eliminar la foto de una transferencia** ya montada: al abrir el comprobante (Cuentas, Ventas o Pedidos) sale **🗑 Eliminar foto** (pide confirmar). Se quita de todas las rondas a las que estaba pegada y se puede montar otra. `DELETE /api/pedidos?r=comprobante&clave=…`.
 - Página de **domicilios**: arriba se escoge **🛵 A domicilio** o **🛍️ Recoger en el punto** (muestra la dirección de la sede si está configurada). Al recoger: no pide ubicación ni dirección, no cobra domicilio y no aplica el pedido mínimo. En Pedidos sale "🛍️ RECOGE" y el botón "🛍️ Listo para recoger" en vez de "Salió"; el cliente ve "¡Tu pedido está listo! Ya puedes recogerlo". Se guarda `domicilio.recoger: true`.
+
+## v80 · Compras pagadas en efectivo + transferencia
+- En Compras → "¿Cómo se pagó?" hay **💵📲 Las dos**: se escribe cuánto fue en **efectivo** y cuánto por **transferencia** (al escribir uno, el otro se completa con el total de la factura). Sirve para una compra sola o una compra grande con varios productos (el efectivo se reparte entre los productos según su valor).
+- Si la plata sale de **Ventas**, solo la parte en efectivo se descuenta del cajón en el cierre de caja. Los totales de efectivo/transferencia (Compras, Reportes, Excel) usan cada parte.
+- Cada compra guarda `pago: 'mixto'` y `efectivo` (su parte en efectivo). Ayudas: `efectivoCompra(c)` / `transferCompra(c)` en catalog.js.

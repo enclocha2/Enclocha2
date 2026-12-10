@@ -1,3 +1,4 @@
+import { efectivoCompra, transferCompra } from '../../catalog.js';
 // Estadísticas mensuales: ventas vs gastos de los últimos meses + detalle del mes escogido.
 import { sesion } from './auth.js';
 import { leerHistorico, guardarHistorico, leerResumen, comprasEntre, pagosFijosAnio, listarCierres, ventasEntre, migrarVentas, recalcularResumenJornadas, leerPagosFijos, enSede, sedeActual } from './store.js';
@@ -92,8 +93,8 @@ export default async function handler(req, res) {
         compras: c.filter((x) => hastaDia(x.fecha)).reduce((s, x) => s + x.valor, 0),
         n: diasC.reduce((s, [, v]) => s + (v.n || 0), 0), jornadas: diasC.filter(([, v]) => (v.total || 0) > 0).length,
       } : null;
-      const comprasEf = c.filter((x) => x.pago === 'caja').reduce((s, x) => s + x.valor, 0);
-      const comprasTr = c.filter((x) => x.pago === 'transferencia').reduce((s, x) => s + x.valor, 0);
+      const comprasEf = c.reduce((s, x) => s + efectivoCompra(x), 0);
+      const comprasTr = c.reduce((s, x) => s + transferCompra(x), 0);
       const h = historico[mes];
       if (h && !dias.length && !c.length) {
         // mes de antes de la app: se usan los totales escritos a mano

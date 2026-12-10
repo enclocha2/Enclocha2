@@ -94,7 +94,7 @@
 
     const CAT = Object.fromEntries(CATEGORIAS_FIJO.map((c) => [c.id, c]));
     const PER = Object.fromEntries(PERIODOS_FIJO.map((p) => [p.id, p]));
-    const METODOS = PAGOS_COMPRA;
+    const METODOS = PAGOS_COMPRA.filter((p) => p.id !== 'mixto');
     let mes = hoy().slice(0, 7);
     let adjuntos = {}, gastos = [], original = [], pagos = [], sucio = false, aPagar = null, metodoSel = 'transferencia';
 

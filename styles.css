@@ -1602,3 +1602,8 @@ body.cierre-bloqueado main > section.card:not(.check-card) { opacity: .35; point
 .entrega .opt.on span { color: inherit; opacity: .9; }
 @media (max-width: 480px) { .entrega { grid-template-columns: 1fr; } }
 label[hidden] { display: none !important; }
+
+/* Compras: pago en efectivo + transferencia */
+.mixto-compra { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.mixto-compra[hidden] { display: none; }
+.mixto-compra .hint { grid-column: 1 / -1; }
