@@ -4,7 +4,7 @@ import gastosFijos from './_lib/gastosfijos.js';
 import presupuesto, { presupuestoDe } from './_lib/presupuesto.js';
 import ahorro, { saldoAhorro } from './_lib/ahorro.js';
 import { guardarCompra, leerCompra, borrarCompra, comprasEntre, leerInventario, guardarInventario, moverStock, leerProveedores, guardarProveedores, guardarAdjunto, leerAdjunto, borrarAdjunto, metaAdjuntos, marcarCompraAhorro, quitarCompraAhorro, leerCostosManual, guardarCostosManual } from './_lib/store.js';
-import { CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, efectivoCompra, normalizar, slug, empaquesSugeridos } from '../catalog.js';
+import { CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, efectivoCompra, esStiv, normalizar, slug, empaquesSugeridos } from '../catalog.js';
 import { repartirPresupuesto } from '../catalog.js';
 import { conSede } from './_lib/sede.js';
 
@@ -229,12 +229,40 @@ async function handler(req, res) {
       }
     }
 
+    // Solo Stiv: cambiar cómo se pagó una compra (toda la factura): efectivo, transferencia, otro o las dos
+    if (r === 'pago' && req.method === 'PUT') {
+      if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv puede corregir las compras' });
+      const b = leer(req);
+      if (!PAGOS_COMPRA.some((p) => p.id === b.pago)) return res.status(400).json({ error: 'Escoge cómo se pagó' });
+      if (!FECHA.test(b.fecha || '')) return res.status(400).json({ error: 'Fecha inválida' });
+      const lineas = (await comprasEntre(b.fecha, b.fecha)).filter((c) => (c.factura || c.id) === b.factura)
+        .sort((x, y) => (x.linea || 0) - (y.linea || 0));
+      if (!lineas.length) return res.status(404).json({ error: 'Compra no encontrada' });
+      const total = lineas.reduce((t, c) => t + c.valor, 0);
+      let ef = 0;
+      if (b.pago === 'mixto') {
+        ef = Math.round(Number(b.efectivo) || 0);
+        if (!(ef > 0) || ef >= total) return res.status(400).json({ error: `Escribe cuánto fue en efectivo (más de $0 y menos de $${total.toLocaleString('es-CO')})` });
+      }
+      let resto = ef;
+      for (const [i, c] of lineas.entries()) {
+        const nuevo = { ...c, pago: b.pago, editadoPor: usuario, editado: Date.now() };
+        delete nuevo.efectivo;
+        if (b.pago === 'mixto') {
+          const parte = i === lineas.length - 1 ? resto : Math.min(resto, Math.round((ef * c.valor) / total));
+          nuevo.efectivo = parte; resto -= parte;
+        }
+        await guardarCompra(nuevo);
+      }
+      return res.status(200).json({ ok: true, lineas: lineas.length });
+    }
+
     if (req.method === 'GET') {
       if (!FECHA.test(q.desde || '') || !FECHA.test(q.hasta || '')) return res.status(400).json({ error: 'Fechas inválidas' });
       const compras = (await conReparto(q.desde, q.hasta)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0) || (a.linea || 0) - (b.linea || 0));
       const facturas = [...new Set(compras.map((c) => c.factura || c.id))];
       const adjuntos = await metaAdjuntos(facturas);
-      return res.status(200).json({ compras, adjuntos, admin: yo.puede('compras_editar') });
+      return res.status(200).json({ compras, adjuntos, admin: yo.puede('compras_editar'), stiv: esStiv(usuario) });
     }
 
     if (req.method === 'POST') {
@@ -281,7 +309,7 @@ async function handler(req, res) {
     }
 
     if (req.method === 'PUT' || req.method === 'DELETE') {
-      if (!yo.puede('compras_editar')) return res.status(403).json({ error: 'No tienes permiso para editar o borrar compras' });
+      if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv puede corregir o borrar compras' });
       const id = req.method === 'DELETE' ? q.id : leer(req).id;
       const actual = id && (await leerCompra(String(id)));
       if (!actual) return res.status(404).json({ error: 'Compra no encontrada' });
@@ -300,6 +328,7 @@ async function handler(req, res) {
       await entrada(datos.inventario, 1, { tipo: 'compra-editada', nota: datos.insumo, usuario });
       if (datos.fecha !== actual.fecha) await borrarCompra(actual.id); // reindexar por fecha
       const compra = { ...actual, ...datos, editadoPor: usuario, editado: Date.now() };
+      if (compra.pago !== 'mixto' || compra.origen === 'caja') delete compra.efectivo;
       await guardarCompra(compra);
       if (compra.origen === 'ahorro') await marcarCompraAhorro(compra); else await quitarCompraAhorro(compra.id);
       return res.status(200).json({ compra, reparto: await repartoFactura([compra]) });

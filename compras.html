@@ -158,6 +158,20 @@
       </section>
     </div>
   </main>
+  <div class="modal" id="modalPago">
+    <div class="box">
+      <h3 id="cpTit">💳 ¿Cómo se pagó?</h3>
+      <p class="hint" id="cpSub" style="margin:0"></p>
+      <div class="seg-pago" id="cpOpts"></div>
+      <div class="mixto-compra" id="cpMixto" hidden>
+        <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="cpEf" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+        <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="cpTr" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+        <small class="hint" id="cpInfo"></small>
+      </div>
+      <small class="hint" id="cpCajon" hidden>💰 Esta plata sale de Ventas: lo que quede en efectivo se descuenta del cajón en el cierre de ese día.</small>
+      <div class="g2"><button type="button" class="btn ghost" id="cpCancelar">Cancelar</button><button type="button" class="btn" id="cpGuardar">💾 Guardar</button></div>
+    </div>
+  </div>
 
   <div class="modal" id="modalProv">
     <div class="box">
@@ -193,12 +207,13 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { saleDeCaja, efectivoCompra, transferCompra, origenDe, origenVista, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
+    import { esStiv, saleDeCaja, efectivoCompra, transferCompra, origenDe, origenVista, ORIGENES_COMPRA, pesos, normalizar, CATEGORIAS_COMPRA, UNIDADES, UNIDADES_INV, PAGOS_COMPRA, GRUPOS, recetaDe, itemBase, armarItem, consumoDe, sinReutilizables } from '/catalog.js';
     import { verArchivo, requerirSesion, api, esc, toast, bannerPresupuesto, puede } from '/sesion.js';
     import { hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaLarga, fechaCorta } from '/fechas.js';
 
     const $ = (s) => document.querySelector(s);
-    await requerirSesion('compras', 'compras_editar', 'presupuesto');
+    const yo = await requerirSesion('compras', 'compras_editar', 'presupuesto');
+    const stiv = esStiv(yo.usuario); // solo Stiv corrige o borra compras
     const admin = puede('compras_editar');
     if (!puede('gastos')) document.querySelector('a[href="/gastos"]')?.remove();
     if (!puede('presupuesto')) $('#presBanner').remove();
@@ -687,10 +702,11 @@
               <span class="fl-nom"><b>${CAT[c.categoria]?.icono || ''} ${esc(c.insumo)}</b>
                 <small>${c.cantidad ? `${c.cantidad.toLocaleString('es-CO')} ${esc(c.unidad)} · ${pesos(Math.round(c.valor / c.cantidad))} c/u` : ''}${c.inventario ? `${c.cantidad ? ' · ' : ''}📦 +${fmt(c.inventario.cantidad)} ${esc(pl(c.inventario.cantidad, c.inventario.unidad))}${c.inventario.tapa ? ` + ${fmt(c.inventario.cantidad)} tapas` : ''}` : ''}${!c.insumoId ? ' · ⚠️ sin homologar' : ''}${r.pres && r.ventas && c.reparto?.pres && c.reparto?.ventas ? ` · 💼 ${pesos(c.reparto.pres)} + 💰 ${pesos(c.reparto.ventas)}` : ''}</small></span>
               <b class="fl-val">${pesos(c.valor)}</b>
-              ${admin ? `<span class="fl-acc"><button class="icon-btn" data-edit="${c.id}" title="Editar">✏️</button><button class="icon-btn del" data-del="${c.id}" title="Borrar">🗑</button></span>` : ''}
+              ${stiv ? `<span class="fl-acc"><button class="icon-btn" data-edit="${c.id}" title="Editar">✏️</button><button class="icon-btn del" data-del="${c.id}" title="Borrar">🗑</button></span>` : ''}
             </div>`).join('')}
             <div class="fact-pie">
               <span class="hint">${c0.nota ? `📝 ${esc(c0.nota)} · ` : ''}Registró ${esc(c0.registradoPor)}</span>
+              ${stiv ? `<button class="mini" data-cpago="${esc(fid)}">💳 Cambiar pago</button>` : ''}
               ${adj ? `<button class="mini adj-on" data-ver-fact="${esc(fid)}">📎 Ver factura</button>` : subir ? `<button class="mini" data-adj="${esc(fid)}">📷 Adjuntar factura</button>` : ''}
             </div>
           </div>
@@ -713,6 +729,7 @@
       }
       if (b.dataset.fc) { filtroCat = b.dataset.fc; pintarFiltros(); render(); }
       if (b.dataset.verFact) abrirFactura(b.dataset.verFact);
+      if (b.dataset.cpago) abrirCambioPago(b.dataset.cpago);
       if (b.dataset.adj) { adjPara = b.dataset.adj; $('#adjFile').click(); }
       if (b.dataset.edit) {
         const c = compras.find((x) => x.id === b.dataset.edit);
@@ -728,6 +745,48 @@
         try { await api(`/api/compras?id=${b.dataset.del}`, { method: 'DELETE' }); toast('Compra borrada'); cargar(); } catch (err) { toast(err.message, true); }
       }
     });
+    // ---------- Solo Stiv: cambiar cómo se pagó una compra ya registrada ----------
+    let cpFid = null, cpPago = 'caja';
+    const cpLineas = () => compras.filter((c) => (c.factura || c.id) === cpFid);
+    const cpTotal = () => cpLineas().reduce((t, c) => t + c.valor, 0);
+    function pintarCambioPago(desde) {
+      $('#cpOpts').innerHTML = PAGOS_COMPRA.map((p) => `<button type="button" class="${cpPago === p.id ? 'on' : ''}" data-cp="${p.id}">${p.icono} ${p.corto || p.nombre}</button>`).join('');
+      const on = cpPago === 'mixto', tot = cpTotal();
+      $('#cpMixto').hidden = !on;
+      if (on) {
+        const efI = $('#cpEf'), trI = $('#cpTr');
+        if (desde === 'ef') trI.value = efI.value === '' ? '' : Math.max(0, tot - Number(efI.value));
+        if (desde === 'tr') efI.value = trI.value === '' ? '' : Math.max(0, tot - Number(trI.value));
+        const ef = Number(efI.value) || 0;
+        $('#cpInfo').innerHTML = ef > 0 && ef < tot ? `Total ${pesos(tot)} = 💵 ${pesos(ef)} + 📲 ${pesos(tot - ef)}` : `<span style="color:var(--warn,#ffb020)">El efectivo debe ser más de $0 y menos de ${pesos(tot)}</span>`;
+      }
+      const c0 = cpLineas()[0];
+      $("#cpCajon").hidden = !(c0 && c0.origen === "ventas" && (cpPago === "caja" || cpPago === "mixto"));
+    }
+    function abrirCambioPago(fid) {
+      cpFid = fid; const cs = cpLineas(); if (!cs.length) return;
+      const c0 = cs[0]; cpPago = PAGOS_COMPRA.some((p) => p.id === c0.pago) ? c0.pago : 'caja';
+      $('#cpTit').textContent = `💳 ¿Cómo se pagó? · ${c0.proveedor || 'Tienda de barrio'}`;
+      $('#cpSub').textContent = `${cs.length === 1 ? c0.insumo : `${c0.insumo} y ${cs.length - 1} más`} · ${pesos(cpTotal())}`;
+      const ef = cs.reduce((t, c) => t + efectivoCompra(c), 0);
+      $('#cpEf').value = cpPago === 'mixto' ? ef : ''; $('#cpTr').value = cpPago === 'mixto' ? cpTotal() - ef : '';
+      pintarCambioPago(); $('#modalPago').classList.add('show');
+    }
+    const cerrarCambioPago = () => $('#modalPago').classList.remove('show');
+    $('#cpOpts').addEventListener('click', (e) => { const b = e.target.closest('[data-cp]'); if (!b) return; cpPago = b.dataset.cp; pintarCambioPago(); if (cpPago === 'mixto') $('#cpEf').focus(); });
+    $('#cpEf').addEventListener('input', () => pintarCambioPago('ef'));
+    $('#cpTr').addEventListener('input', () => pintarCambioPago('tr'));
+    $('#cpCancelar').addEventListener('click', cerrarCambioPago);
+    $('#modalPago').addEventListener('click', (e) => { if (e.target.id === 'modalPago') cerrarCambioPago(); });
+    $('#cpGuardar').addEventListener('click', async () => {
+      const c0 = cpLineas()[0]; if (!c0) return;
+      const b = $('#cpGuardar'); b.disabled = true;
+      try {
+        await api('/api/compras?r=pago', { method: 'PUT', body: JSON.stringify({ factura: cpFid, fecha: c0.fecha, pago: cpPago, efectivo: Number($('#cpEf').value) || 0 }) });
+        toast('✅ Pago corregido'); cerrarCambioPago(); cargar();
+      } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+    });
+
     $('#aplicar').addEventListener('click', () => { periodo = ''; pintarFiltros(); cargar(); });
     $('#buscar').addEventListener('input', render);
 

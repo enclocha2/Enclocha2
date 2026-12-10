@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v80)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v81)
 
 | Ruta | Qué es |
 |---|---|
@@ -317,3 +317,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - En Compras → "¿Cómo se pagó?" hay **💵📲 Las dos**: se escribe cuánto fue en **efectivo** y cuánto por **transferencia** (al escribir uno, el otro se completa con el total de la factura). Sirve para una compra sola o una compra grande con varios productos (el efectivo se reparte entre los productos según su valor).
 - Si la plata sale de **Ventas**, solo la parte en efectivo se descuenta del cajón en el cierre de caja. Los totales de efectivo/transferencia (Compras, Reportes, Excel) usan cada parte.
 - Cada compra guarda `pago: 'mixto'` y `efectivo` (su parte en efectivo). Ayudas: `efectivoCompra(c)` / `transferCompra(c)` en catalog.js.
+
+## v81 · Solo Stiv corrige compras · cambiar cómo se pagó
+- En Compras, los botones ✏️ editar y 🗑 borrar solo le salen a **Stiv**, y la API también rechaza a los demás ("Solo Stiv puede corregir o borrar compras").
+- En cada compra, Stiv tiene **💳 Cambiar pago**: cambia toda la factura a efectivo, transferencia, las dos (escribiendo cuánto de cada una) u otro. El cierre de caja se ajusta solo (únicamente descuenta lo que quede en efectivo si salió de Ventas).
+- API: `PUT /api/compras?r=pago` `{ factura, fecha, pago, efectivo }` (solo Stiv). Al cambiar a un pago que no es "las dos", se borra el `efectivo` guardado.
