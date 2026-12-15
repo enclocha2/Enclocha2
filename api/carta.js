@@ -20,6 +20,8 @@ const ip = (req) => String(req.headers?.['x-forwarded-for'] || req.socket?.remot
 
 // Lo que sale en la carta (no sale: lo inactivo, lo que no tiene precio, ni "Otros" que se escribe a mano)
 // Promociones (secciones "Promociones" y "Jueves", o nombre/categoría con "promo", "2x1" o "jueves"): NO salen hasta que Stiv las activa.
+// Lo que nunca sale en la carta de clientes (se sigue vendiendo en Tomar pedido)
+const NO_CARTA = /jeringa/i;
 const ES_PROMO = /promo|2\s*x\s*1|jueves/i; // los jueves también se activan a mano
 function armarCarta(cfg, carta, editor) {
   const oc = new Set(carta.ocultos), act = new Set(carta.activas);
@@ -39,10 +41,10 @@ function armarCarta(cfg, carta, editor) {
   const out = {
     granizados: secciones,
     sabores: cfg.sabores.filter((s) => s.activo).map((s) => marca('s:' + s.id, { id: s.id, nombre: s.nombre })).filter(ver),
-    adicionales: cfg.toppings.filter((t) => t.activo && t.precio > 0).map((t) => marca('x:' + t.id, { id: t.id, nombre: t.nombre, grupo: t.grupo, precio: t.precio })).filter(ver),
+    adicionales: cfg.toppings.filter((t) => t.activo && t.precio > 0 && !NO_CARTA.test(t.nombre)).map((t) => marca('x:' + t.id, { id: t.id, nombre: t.nombre, grupo: t.grupo, precio: t.precio })).filter(ver),
     categorias: cfg.categorias.filter((c) => usadas.has(c.id)).map((c) => ({
       id: c.id, nombre: c.nombre, icono: c.icono,
-      items: cfg.productos.filter((p) => p.categoria === c.id && p.activo && p.precio > 0 && p.id !== 'otro')
+      items: cfg.productos.filter((p) => p.categoria === c.id && p.activo && p.precio > 0 && p.id !== 'otro' && !NO_CARTA.test(p.nombre))
         .map((p) => marca('p:' + p.id, { id: p.id, nombre: p.nombre, precio: p.precio }, ES_PROMO.test(c.nombre) || ES_PROMO.test(p.nombre), c.nombre)).filter(ver),
     })).filter((c) => c.items.length),
   };

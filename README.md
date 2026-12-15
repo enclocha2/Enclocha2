@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v94)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v95)
 
 | Ruta | Qué es |
 |---|---|
@@ -394,3 +394,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Pie de la carta: "Enclocha2 Granizados".
 - **Colores de los granizados** según la carta de cócteles (The Miami Cocktails): por el nombre del sabor (Ojo del diablo, Kriptonita, Saturno, Beso negro, Passion purple, Mojito, Tequila sunrise, Bobbaloo, Nerds…), o si no por sus ingredientes entre paréntesis (sandía, maracuyá, fresa, mora azul, manzana verde, mango biche…). **Strawberry Passion = Smirnoff mora azul → azul** (y lleva moras azules).
 - Los ingredientes que son **frutas** se dibujan como frutas (sandía, naranja, limón, maracuyá, fresa, frambuesa, cereza, kiwi, coco, mora azul, uva, hierbabuena, manzana, mango, mango biche, piña, lulo, tamarindo) y salen primero.
+
+## v95 · Sin jeringas en la carta
+- La "Adición jeringa" (y cualquier producto o adicional con "jeringa" en el nombre) ya no sale en la carta de clientes. Se sigue pudiendo vender desde Tomar pedido; para quitarla del todo, se desactiva en Productos.
