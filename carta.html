@@ -24,7 +24,7 @@
       radial-gradient(700px 600px at 50% 120%, rgba(139, 92, 246, .3), transparent 60%), #12052a; background-attachment: fixed; min-height: 100vh; }
     .cw { max-width: 1100px; margin: 0 auto; padding: 18px 14px 60px; }
     .c-hero { text-align: center; padding: 8px 0 4px; }
-    .c-hero img { width: 150px; filter: drop-shadow(0 0 22px rgba(255, 63, 209, .55)); }
+    .c-hero .logo { width: 150px; filter: drop-shadow(0 0 22px rgba(255, 63, 209, .55)); }
     .c-hero h1 { font-family: var(--font-title); font-size: clamp(2rem, 7vw, 3.2rem); margin: 0; line-height: 1;
       background: linear-gradient(90deg, #ff3fd1, #ffb703, #33e1ff, #b07cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .c-hero p { margin: 6px 0 0; color: var(--muted); font-weight: 700; }
@@ -88,7 +88,7 @@
     @keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
     @keyframes subir { 0% { transform: translateY(0) scale(.6); opacity: 0; } 10% { opacity: .8; } 100% { transform: translateY(-110vh) scale(1.1); opacity: 0; } }
     .c-hero h1 { background-size: 200% auto; animation: brillo 6s linear infinite; }
-    .c-hero img { animation: flotar 4s ease-in-out infinite; }
+    .c-hero .logo { animation: flotar 4s ease-in-out infinite; }
     .c-item, .c-sabor { opacity: 0; }
     .c-item.vis, .c-sabor.vis { animation: entrar .6s cubic-bezier(.2, .8, .2, 1.2) both; animation-delay: var(--d, 0s); }
     .c-item .c-img > *, .c-sabor .c-img > * { animation: flotar 3.6s ease-in-out infinite; animation-delay: var(--f, 0s); }
@@ -100,39 +100,37 @@
     .hielo { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
     .hielo i { position: absolute; bottom: -30px; width: var(--t); height: var(--t); border-radius: 50%; background: var(--c); opacity: 0; filter: blur(.5px); box-shadow: 0 0 12px var(--c); animation: subir var(--dur) linear infinite; animation-delay: var(--del); }
     .cw { position: relative; z-index: 1; }
-    /* Arma tu granizado */
-    .arma { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 18px; align-items: center; padding: 16px; border-radius: 26px; margin-bottom: 8px;
-      background: linear-gradient(140deg, rgba(255, 63, 209, .18), rgba(51, 225, 255, .1)); border: 1px solid rgba(255, 63, 209, .4); }
-    .arma-vaso { position: relative; height: 280px; display: grid; place-items: center; }
-    .arma-vaso svg { height: 280px; width: auto; max-width: 100%; pointer-events: none; overflow: visible; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .5)); }
-    .arma-vaso .cup { transform-origin: 60px 166px; transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
-    .arma-vaso .capa { transition: transform .9s cubic-bezier(.3, 1.2, .4, 1), fill .6s; }
-    .arma-vaso .domo { transition: opacity .5s, fill .6s; }
-    .arma-vaso .ola { animation: ola 2.2s linear infinite; }
-    @keyframes ola { from { transform: translateX(0); } to { transform: translateX(-60px); } }
-    .arma-vaso .flota { animation: flotar 3.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
-    .arma h3 { font-family: var(--font-title); margin: 0 0 4px; font-size: 1.5rem; }
-    .arma .apaso { font-weight: 800; color: var(--muted); margin: 10px 0 6px; font-size: .92rem; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .chips button { border: 2px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .07); color: var(--ink); font-weight: 800; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-family: inherit; font-size: .95rem; transition: transform .15s, background .2s, border-color .2s; }
-    .chips button:active { transform: scale(.94); }
-    .chips button.on { background: var(--grad); border-color: transparent; }
-    .chips.sab button { display: inline-flex; align-items: center; gap: 7px; }
-    .chips.sab button i { width: 16px; height: 16px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 10px var(--sc); }
-    .chips.sab button.on { background: color-mix(in srgb, var(--sc) 45%, transparent); border-color: var(--sc); }
-    .arma-total { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-    .arma-total b { font-family: var(--font-title); font-size: 1.9rem; animation: latido 2.4s ease-in-out infinite; display: inline-block; }
-    .arma-total span { color: var(--muted); font-weight: 700; }
-    @media (max-width: 620px) { .arma { grid-template-columns: 1fr; } .arma-vaso { height: 230px; } .arma-vaso svg { height: 230px; } }
+
+    /* ---------- Personaje E2 (cubito de hielo) ---------- */
+    @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
+    @keyframes llegar { from { transform: translateX(140%) rotate(10deg); } to { transform: none; } }
+    @keyframes sacudir { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-12deg) scale(1.08); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(4deg); } }
+    @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.1) rotate(-2deg); } 65% { transform: scale(.97) rotate(1deg); } 100% { transform: scale(1); } }
+    @keyframes globo { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
+    .c-hero { position: relative; }
+    .hero-masc { display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+    .hero-masc .logo { width: 150px; }
+    .hero-masc .heroe { width: 150px; height: 150px; object-fit: contain; animation: rebote 1.6s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .5)); cursor: pointer; }
+    .masc { position: fixed; right: 10px; bottom: 10px; z-index: 40; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; animation: llegar .9s cubic-bezier(.2, 1.3, .4, 1) both .3s; }
+    .masc img { width: 96px; height: 96px; object-fit: contain; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
+    .masc img.sacude { animation: sacudir .7s ease-in-out; }
+    .masc .dice { pointer-events: none; max-width: 210px; margin-bottom: 62px; background: #fff; color: #2a0b45; font-weight: 800; font-size: .92rem; line-height: 1.2; padding: 9px 12px; border-radius: 16px 16px 4px 16px; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); animation: globo .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .masc .dice b { color: #c026d3; }
+    .masc .dice[hidden] { display: none; }
+    .c-item, .c-sabor { cursor: pointer; -webkit-user-select: none; user-select: none; }
+    .c-item.toque, .c-sabor.toque { animation: pop .45s ease-out !important; opacity: 1; }
+    .c-item.elegido, .c-sabor.elegido { outline: 3px solid var(--acc, #fff); outline-offset: 2px; box-shadow: 0 0 26px var(--acc-glow, rgba(255, 255, 255, .3)); }
+    .c-sabor.elegido { outline-color: var(--sc); }
+    @media (max-width: 520px) { .hero-masc .logo { width: 120px; } .hero-masc .heroe { width: 140px; height: 140px; } .masc img { width: 100px; height: 100px; } .masc .dice { margin-bottom: 64px; font-size: .86rem; max-width: 180px; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
-    @media print { .hielo, .arma, .c-nav, .c-acc, .c-edit, .c-btns { display: none !important; } body.carta { background: #12052a; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    @media print { .hielo, .masc, .c-nav, .c-acc, .c-edit, .c-btns { display: none !important; } body.carta { background: #12052a; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
 </head>
 <body class="carta publico">
   <div class="hielo" id="hielo"></div>
   <main class="cw">
     <header class="c-hero">
-      <img src="/img/logo.png" alt="Enclocha 2 Granizados" />
+      <div class="hero-masc"><img class="logo" src="/img/logo.png" alt="Enclocha 2 Granizados" /><img class="heroe" id="heroe" src="/img/mascota/saluda.webp" alt="" /></div>
       <h1>Nuestra carta</h1>
       <p id="sede"></p>
       <div id="estado"></div>
@@ -143,6 +141,9 @@
     <div id="carta"><p class="c-pie">Cargando la carta…</p></div>
     <p class="c-pie">Precios en pesos colombianos · Enclocha 2 Granizados 💜</p>
   </main>
+
+  <!-- Personaje guía (E2): cambia de pose y habla según la sección y lo que toque el cliente -->
+  <div class="masc" id="masc"><div class="dice" id="dice" hidden></div><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" /></div>
 
   <!-- Subir foto (solo quien edita la carta) -->
   <div class="modal" id="modalFoto">
@@ -192,7 +193,6 @@
       if (D.granizados.length) {
         secs.push(['granizados', '🍧 Granizados', `<section class="c-sec acc-pink" id="granizados">
           <div class="c-tit"><span class="ico">🍧</span><h2>Granizados<small>Frescos, de colores y con dulces</small></h2></div>
-          ${htmlArma()}
           ${D.granizados.map((s) => `<h3 class="c-sub">${esc(SUB[s.nombre]?.[0] || s.nombre)}${SUB[s.nombre]?.[1] ? ` <small>${SUB[s.nombre][1]}</small>` : ''}</h3>
             <div class="c-grid">${s.items.map((t) => tarjeta({ ...t, nombre: nombreTam(t, s.nombre) }, dibujoPresentacion({ ...t, seccion: s.nombre }, D.sabores))).join('')}</div>`).join('')}
         </section>`]);
@@ -228,6 +228,7 @@
       obs = new IntersectionObserver((es) => {
         for (const e of es) if (e.isIntersecting) {
           document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.ir === e.target.id));
+          alEntrarSeccion(e.target.id);
           document.querySelector(`#nav a[data-ir="${e.target.id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
         }
       }, { rootMargin: '-40% 0px -55% 0px' });
@@ -251,80 +252,60 @@
     }
 
 
-    // ---------- Arma tu granizado (animado): tamaño → el vaso crece; sabores → se llena de sus colores ----------
-    const arma = { tam: null, sab: [] };
-    const tamanosArma = () => (D.granizados.find((s) => s.nombre === 'Tamaños')?.items || []).filter((t) => !t.oculto);
-    const ozDe = (t) => Number((String(t.nombre).match(/(\d+)\s*o/i) || [])[1]) || 0;
-    function htmlArma() {
-      const ts = tamanosArma(), ss = D.sabores.filter((x) => !x.oculto);
-      if (!ts.length || !ss.length) return '';
-      arma.tam = ts.some((t) => t.id === arma.tam) ? arma.tam : ts[Math.min(1, ts.length - 1)].id;
-      arma.sab = arma.sab.filter((id) => ss.some((x) => x.id === id));
-      if (!arma.sab.length) arma.sab = ss.slice(0, 2).map((x) => x.id);
-      return `<div class="arma" id="arma">
-        <div class="arma-vaso">${vasoArma()}</div>
-        <div><h3>🎨 Arma tu granizado</h3><span class="hint">Escoge el tamaño y hasta 3 sabores: mira cómo queda.</span>
-          <div class="apaso">1. Tamaño</div>
-          <div class="chips" id="armaTam">${ts.map((t) => `<button type="button" data-atam="${esc(t.id)}" class="${t.id === arma.tam ? 'on' : ''}">${esc(t.nombre)}</button>`).join('')}</div>
-          <div class="apaso">2. Sabores</div>
-          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i>${esc(x.nombre)}</button>`).join('')}</div>
-          <div class="arma-total"><b id="armaPrecio"></b><span id="armaTxt"></span></div>
-        </div></div>`;
+
+    // ---------- E2: el personaje que acompaña al cliente por la carta ----------
+    const POSES = ['camina', 'corre', 'celebra', 'rock', 'saluda', 'oof', 'yikes', 'ouch', 'escala', 'yay'];
+    POSES.forEach((p) => { const i = new Image(); i.src = `/img/mascota/${p}.webp`; }); // precargar
+    const pose = (el, p) => { el.src = `/img/mascota/${p}.webp`; };
+    let tDice;
+    function decir(html, p, ms = 3800) {
+      const img = $('#mascImg'), d = $('#dice');
+      if (p) pose(img, p);
+      img.classList.remove('sacude'); void img.offsetWidth; img.classList.add('sacude');
+      d.hidden = false; d.innerHTML = html; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
+      clearTimeout(tDice); tDice = setTimeout(() => { d.hidden = true; }, ms);
     }
-    function vasoArma() {
-      const capas = [0, 1, 2].map((k) => `<rect class="capa" data-k="${k}" x="0" y="60" width="120" height="120" fill="#fff" style="transform: translateY(110px)"/>`).reverse().join('');
-      return `<svg viewBox="-10 -10 140 185" aria-hidden="true"><defs>
-          <clipPath id="armaClip"><path d="M24 62 L96 62 L86 156 Q85 162 79 162 L41 162 Q35 162 34 156 Z"/></clipPath>
-          <clipPath id="armaDomo"><path d="M30 62 Q30 22 60 20 Q90 22 90 62 Z"/></clipPath></defs>
-        <g class="cup" id="armaCup">
-          <rect x="70" y="0" width="8" height="78" rx="4" transform="rotate(14 74 40)" fill="#ff3fd1"/>
-          <g clip-path="url(#armaDomo)"><rect class="domo" id="armaDomoFill" x="0" y="0" width="120" height="70" fill="#fff" opacity="0"/>
-            <path class="ola" d="M0 30 q15 -8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v40 h-180z" fill="#fff" opacity=".18"/></g>
-          <g class="flota" id="armaDulces" opacity="0" style="transition:opacity .5s">
-            <path d="M36 44 q6 -10 12 0 t12 0" stroke="#7CFF6B" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <circle cx="70" cy="36" r="7" fill="#ff5c8a"/><path d="M66 36 a4 4 0 0 1 8 0" stroke="#fff" stroke-width="2" fill="none"/></g>
-          <path d="M30 62 Q30 22 60 20 Q90 22 90 62" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-          <g clip-path="url(#armaClip)"><rect x="0" y="60" width="120" height="110" fill="rgba(255,255,255,.06)"/>${capas}
-            <path class="ola" d="M0 0 q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 v6 h-180z" fill="#fff" opacity=".3" id="armaOla" style="transition: transform .9s"/>
-            <rect x="34" y="66" width="8" height="92" rx="4" fill="#fff" opacity=".28"/></g>
-          <rect x="20" y="58" width="80" height="7" rx="3.5" fill="#f6eeff" opacity=".9"/>
-          <path d="M24 62 L96 62 L86 156 Q85 162 79 162 L41 162 Q35 162 34 156 Z" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-        </g></svg>`;
+    const FRASES = {
+      granizados: ['¡Escoge tu tamaño! 🧊', 'camina'], sabores: ['¿Cuál es tu sabor favorito? 🍓', 'celebra'],
+      adicionales: ['¡Ponle más dulces! 🍬', 'rock'],
+    };
+    const fraseCat = (c) => /cerve/i.test(c.nombre) ? ['¡Bien frías! 🍺', 'yay'] : /licor/i.test(c.nombre) ? ['Para la noche 🥃😎', 'rock'] : [`Mira: ${esc(c.nombre)} ${esc(c.icono)}`, 'camina'];
+    let secActual = '';
+    function alEntrarSeccion(id) {
+      if (id === secActual) return; secActual = id;
+      const c = D.categorias.find((x) => 'cat-' + x.id === id);
+      const [txt, p] = c ? fraseCat(c) : FRASES[id] || [];
+      if (txt) decir(txt, p, 2800);
     }
-    function animarArma() {
-      const box = $('#arma'); if (!box) return;
-      const ts = tamanosArma(), t = ts.find((x) => x.id === arma.tam) || ts[0];
-      const oz = ozDe(t), ozs = ts.map(ozDe).filter(Boolean), max = Math.max(20, ...ozs), min = Math.min(8, ...ozs);
-      const esc_ = oz ? 0.62 + 0.38 * (oz - min) / Math.max(1, max - min) : 0.9;
-      $('#armaCup').style.transform = `scale(${esc_})`;
-      const sab = arma.sab.map((id) => D.sabores.find((x) => x.id === id)).filter(Boolean);
-      const n = sab.length, alto = 100; // el vaso va de y=62 a y=162
-      document.querySelectorAll('#arma .capa').forEach((r) => {
-        const k = +r.dataset.k;
-        if (k >= n) { r.style.transform = 'translateY(110px)'; return; }
-        const tope = 162 - alto * (k + 1) / n; // de abajo hacia arriba
-        r.style.transform = `translateY(${tope - 60}px)`;
-        r.setAttribute('fill', colorSabor(sab[k].nombre)[k % 2 ? 0 : 1]);
-        r.style.fill = colorSabor(sab[k].nombre)[k % 2 ? 0 : 1];
-      });
-      const arriba = sab[n - 1];
-      $('#armaDomoFill').style.fill = arriba ? colorSabor(arriba.nombre)[0] : '#fff';
-      $('#armaDomoFill').style.opacity = n ? 1 : 0;
-      $('#armaDulces').style.opacity = n ? 1 : 0;
-      $('#armaOla').style.transform = n ? 'translateY(62px)' : 'translateY(162px)';
-      $('#armaPrecio').textContent = pesos(t.precio);
-      $('#armaTxt').textContent = n ? `${t.nombre} de ${sab.map((x) => x.nombre).join(' + ')}` : 'Escoge al menos un sabor';
-    }
+    // al bajar rápido, corre; al quedarse quieto, vuelve a la pose de la sección
+    let tScroll;
+    addEventListener('scroll', () => {
+      const img = $('#mascImg'); if (!img.src.endsWith('corre.webp')) pose(img, 'corre');
+      clearTimeout(tScroll); tScroll = setTimeout(() => { const c = D?.categorias.find((x) => 'cat-' + x.id === secActual); pose(img, (c ? fraseCat(c) : FRASES[secActual] || [])[1] || 'saluda'); }, 450);
+    }, { passive: true });
+    const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch'], ['¡Uy! Casi me derrito 🫠', 'yikes'], ['¡Oof! Qué calor hace… ¿un granizado? 🧊', 'oof'], ['¡Voy subiendo por más hielo! 🧗', 'escala'], ['¡Yeah! 🤘', 'rock']];
+    let nChiste = 0;
+    $('#mascImg').addEventListener('click', () => { const [t, p] = CHISTES[nChiste++ % CHISTES.length]; decir(t, p); });
+    // el de arriba (al lado del logo) va cambiando de pose
+    const HERO = ['saluda', 'rock', 'celebra', 'yay', 'camina'];
+    let nHero = 0;
+    setInterval(() => { if (!document.hidden) pose($('#heroe'), HERO[++nHero % HERO.length]); }, 3200);
+    $('#heroe').addEventListener('click', () => { pose($('#heroe'), 'yay'); decir('¡Hola! Soy E2 😎 Toca lo que te provoque', 'saluda'); });
+
+    // Menú interactivo: al tocar algo, la tarjeta salta, queda marcada y E2 te dice qué es y cuánto vale
+    const BUENAS = ['¡Buena elección!', '¡Ese está brutal!', '¡Uff, delicioso!', '¡Ese es de los favoritos!', '¡Qué rico!'];
+    let nBuena = 0;
     document.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-atam],[data-asab]'); if (!b) return;
-      if (b.dataset.atam) { arma.tam = b.dataset.atam; document.querySelectorAll('#armaTam button').forEach((x) => x.classList.toggle('on', x === b)); }
-      if (b.dataset.asab) {
-        const id = b.dataset.asab;
-        if (arma.sab.includes(id)) arma.sab = arma.sab.filter((x) => x !== id);
-        else { arma.sab.push(id); if (arma.sab.length > 3) arma.sab.shift(); }
-        document.querySelectorAll('#armaSab button').forEach((x) => x.classList.toggle('on', arma.sab.includes(x.dataset.asab)));
-      }
-      animarArma();
+      if (e.target.closest('.c-btns, button, a')) return;
+      const el = e.target.closest('.c-item, .c-sabor'); if (!el) return;
+      el.classList.remove('toque'); void el.offsetWidth; el.classList.add('toque');
+      document.querySelectorAll('.elegido').forEach((x) => x !== el && x.classList.remove('elegido'));
+      el.classList.toggle('elegido');
+      if (!el.classList.contains('elegido')) return;
+      const nom = el.querySelector('.c-nom, b')?.textContent || '', pre = el.querySelector('.c-pre')?.textContent || '';
+      const buena = BUENAS[nBuena++ % BUENAS.length];
+      if (el.classList.contains('c-sabor')) decir(`${buena} Tu granizado de <b>${esc(nom)}</b> 🍧 lo pides en el tamaño que quieras`, 'celebra');
+      else decir(`${buena} <b>${esc(nom)}</b>${pre ? ` · ${esc(pre)}` : ''}`, 'yay');
     });
 
     // Entradas escalonadas al hacer scroll y burbujas de hielo de colores
@@ -347,7 +328,8 @@
         if (D.sede && !D.sede.principal) $('#sede').textContent = `🏢 ${D.sede.nombre}${D.sede.direccion ? ' · ' + D.sede.direccion : ''}`;
         else if (D.sede?.direccion) $('#sede').textContent = '📍 ' + D.sede.direccion;
         $('#estado').innerHTML = D.hoyAtendemos ? '<span class="c-estado on">🟢 Hoy estamos atendiendo</span>' : '<span class="c-estado">💤 Hoy no estamos atendiendo</span>';
-        pintar(); pintarEdicion(); burbujas(); animarEntradas(); requestAnimationFrame(() => requestAnimationFrame(animarArma));
+        pintar(); pintarEdicion(); burbujas(); animarEntradas();
+        setTimeout(() => decir('¡Hola! Soy <b>E2</b> 😎 Toca cualquier cosa de la carta', 'saluda', 4500), 900);
       } catch (e) { $('#carta').innerHTML = `<p class="c-pie">😔 ${esc(e.message)}</p>`; }
     }
 

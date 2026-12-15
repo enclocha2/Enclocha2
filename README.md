@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v82)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v85)
 
 | Ruta | Qué es |
 |---|---|
@@ -330,3 +330,15 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Dibujos sin fondo hechos en la app (`carta-dibujos.js`, genéricos, sin marcas). Todo con animaciones: entradas al bajar, vasos flotando, burbujas de colores, precios con brillo (se apagan si el celular pide "reducir movimiento").
 - Stiv (o quien tenga permiso de Productos) ve la carta con botones: 📷 subir foto (se le **quita el fondo** automáticamente en el celular, con barra para ajustar), 🗑 volver al dibujo, 🙈/👁 ocultar o mostrar; además copiar link y QR para imprimir. Menú: "📖 Carta para clientes". Domicilios tiene "Ver la carta completa".
 - API `api/carta.js`: GET carta · GET `?foto=CLAVE&v=N` · PUT `{clave, foto}` · DELETE `?clave=` · PATCH `{clave, oculto}`. Claves `t:` presentación, `s:` sabor, `x:` adicional, `p:` producto.
+
+## v83 · E2 en la carta (menú interactivo)
+- Se quitó "Arma tu granizado": la carta es un menú interactivo.
+- **E2** (el personaje de la marca, 10 poses en `img/mascota/*.webp`, recortadas sin fondo de la hoja de personajes): saluda junto al logo cambiando de pose, y uno pequeño acompaña abajo a la derecha: corre al bajar, cambia de pose y habla en cada sección, y si lo tocan hace chistes.
+- Al tocar cualquier producto o sabor, la tarjeta salta, queda marcada y E2 dice qué es y cuánto vale.
+- Herramienta para volver a recortar poses: `python3 recortar_mascota.py hoja.jpg carpeta/` (fuera del proyecto).
+
+## v84 · El personaje se llama E2
+- En la carta, el personaje se presenta y se nombra **E2** en todos los mensajes.
+
+## v85 · Sticker de la marca en los vasos de la carta
+- Los vasos de granizado dibujados en la carta (tamaños, promociones, jueves, recargas y sabores) llevan pegado el sticker de Enclocha 2 sin fondo (`img/sticker-vaso.webp`). Para cambiarlo por otro (p. ej. después de Navidad), se reemplaza ese archivo con uno del mismo nombre.

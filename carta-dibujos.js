@@ -28,7 +28,9 @@ const ARCOIRIS = ['#ff4d8d', '#ffb703', '#5fd0ff', '#b07cff'];
 
 // ---------- Vaso de granizado ----------
 // cols: lista de colores (de abajo hacia arriba), escala 0.75–1, extras: { promo, recarga, dos }
-export function vaso(cols = ARCOIRIS, { escala = 1, badge = '', dulces = true } = {}) {
+// Sticker de la marca pegado en el vaso (sin fondo). Para cambiarlo, reemplaza /img/sticker-vaso.webp
+export const STICKER_VASO = '/img/sticker-vaso.webp';
+export function vaso(cols = ARCOIRIS, { escala = 1, badge = '', dulces = true, sticker = true } = {}) {
   const g = nid('g'), cl = nid('c'), sh = nid('s');
   const stops = cols.length === 1 ? [[0, cols[0]], [1, cols[0]]] : cols.map((c, i) => [i / (cols.length - 1), c]);
   const s = 0.62 + 0.38 * escala;
@@ -50,6 +52,7 @@ export function vaso(cols = ARCOIRIS, { escala = 1, badge = '', dulces = true } 
     <g clip-path="url(#${cl})"><rect x="0" y="60" width="120" height="110" fill="url(#${g})"/>
       <path d="M0 70 Q30 64 60 72 T120 68 V60 H0Z" fill="#fff" opacity=".25"/>
       <rect x="34" y="66" width="8" height="92" rx="4" fill="#fff" opacity=".28"/></g>
+    ${sticker ? `<image href="${STICKER_VASO}" x="31" y="80" width="58" height="60" preserveAspectRatio="xMidYMid meet" style="filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))"/>` : ''}
     <path d="M24 62 L96 62 L86 156 Q85 162 79 162 L41 162 Q35 162 34 156 Z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
   </g>
   ${badge}</svg>`;
