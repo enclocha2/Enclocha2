@@ -150,7 +150,7 @@
     .c-item .c-img > .dib-lata { animation: lataSalta 2.6s ease-in-out infinite; animation-delay: var(--f, 0s); transform-origin: 50% 100%; }
     .c-item .c-img > .dib-tetra { animation: bambolea 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
     .c-item .c-img > .dib-vasob { animation: flotar 3s ease-in-out infinite; }
-    @keyframes bambolea { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) translateY(-4px); } }
+    @keyframes bambolea { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg) translateY(-4px); } }
     @keyframes lataSalta { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 70% { transform: translateY(-16px) rotate(-8deg); } 80% { transform: translateY(0) scale(1.06, .94); } 88% { transform: translateY(-5px) rotate(4deg); } }
     .dib .burb { opacity: 0; animation: burbujaD 2.4s ease-in infinite; }
     .dib .b2 { animation-delay: .8s; } .dib .b3 { animation-delay: 1.6s; }
@@ -161,7 +161,7 @@
     @media (max-width: 520px) { .c-sabores { grid-template-columns: repeat(2, 1fr); } .c-sabor .c-img { height: 110px; } }
 
     /* ---------- E2 con vida: camina, baila, duerme, escala, patina, vuela… ---------- */
-    .masc { position: fixed; left: 0; bottom: 4px; z-index: 40; width: 96px; height: 100px; pointer-events: none; will-change: transform; }
+    .masc { position: fixed; left: 0; bottom: 4px; z-index: 40; width: 74px; height: 78px; transition: opacity .3s; pointer-events: none; will-change: transform; }
     .e2-cuerpo { position: absolute; inset: 0; transform-origin: 50% 100%; }
     .e2-cuerpo img { width: 100%; height: 100%; object-fit: contain; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none;
       filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
@@ -173,7 +173,7 @@
     @keyframes paso { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
     @keyframes colgado { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
     @keyframes respira { 0%, 100% { transform: rotate(-14deg) translateY(8px) scale(1, 1); } 50% { transform: rotate(-14deg) translateY(8px) scale(1.04, .96); } }
-    .masc .dice { position: absolute; bottom: calc(100% - 4px); width: max-content; max-width: 210px; pointer-events: none; background: #fff; color: #2a0b45; font-weight: 800; font-size: .92rem; line-height: 1.2;
+    .masc .dice { position: absolute; bottom: calc(100% - 4px); width: max-content; max-width: 180px; pointer-events: none; background: #fff; color: #2a0b45; font-weight: 800; font-size: .84rem; line-height: 1.2;
       padding: 9px 12px; border-radius: 16px; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); animation: globo .35s cubic-bezier(.2, 1.4, .4, 1) both; }
     .masc.a-der .dice { right: 30px; border-bottom-right-radius: 4px; } .masc.a-izq .dice { left: 30px; border-bottom-left-radius: 4px; }
     .masc.a-der .dice { max-width: min(210px, calc(100vw - 70px)); }
@@ -182,7 +182,19 @@
     .e2-fx { position: fixed; pointer-events: none; z-index: 39; font-size: 1.4rem; will-change: transform, opacity; }
     .e2-globo { position: absolute; left: 50%; bottom: 88%; width: 56px; height: 120px; margin-left: -18px; pointer-events: none; animation: e2Pop .4s both; }
     .e2-charco { position: absolute; left: 10%; right: 10%; bottom: -2px; height: 14px; border-radius: 50%; background: radial-gradient(#5fd0ff, rgba(95, 208, 255, .2) 70%, transparent); animation: e2Pop .5s both; }
-    @media (max-width: 520px) { .masc { width: 86px; height: 90px; } .masc .dice { font-size: .86rem; max-width: 180px; } }
+    @media (max-width: 520px) { .masc { width: 64px; height: 68px; } .masc .dice { font-size: .8rem; max-width: 160px; padding: 7px 10px; } }
+    .masc.escondido { opacity: .75; }
+    .masc.escondido .dice { right: 46px; }
+    .cw { padding-bottom: 100px; } /* que E2 no tape lo último de la carta */
+
+    /* vapes: bocanadas de vapor que suben y se deshacen, la luz titila */
+    .dib-vape .vapor { opacity: 0; transform-box: fill-box; transform-origin: center; animation: vapor 3s ease-out infinite; }
+    .dib-vape .v2 { animation-delay: 1s; } .dib-vape .v3 { animation-delay: 2s; }
+    @keyframes vapor { 0% { opacity: 0; transform: translate(0, 6px) scale(.5); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(var(--vx, 6px), -26px) scale(2.2); } }
+    .dib-vape .v1 { --vx: -8px; } .dib-vape .v3 { --vx: 10px; }
+    .dib-vape .led { animation: led 1.6s ease-in-out infinite; }
+    @keyframes led { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+    .c-item .c-img > .dib-vape { animation: flotar 3.2s ease-in-out infinite; animation-delay: var(--f, 0s); }
     @media (prefers-reduced-motion: reduce) { .e2-fx { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
     /* ---------- Personaje E2 (cubito de hielo) ---------- */
     @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
@@ -463,7 +475,7 @@
     const truco = (frames, ops) => QUIETO ? Promise.resolve() : C.animate(frames, ops).finished.catch(() => {});
     const saltar = (alto = 40) => truco([{ transform: `${C.style.transform} translateY(0)` }, { transform: `${C.style.transform} translateY(-${alto}px) scale(1.05, .95)`, offset: .4 }, { transform: `${C.style.transform} translateY(0) scale(.92, 1.08)`, offset: .75 }, { transform: C.style.transform }], { duration: 650, easing: 'ease-out' });
     let tDice;
-    function decir(html, p, ms = 3800) {
+    function decir(html, p, ms = 2600) {
       const d = $('#dice');
       if (p) pose(IMG, p);
       d.hidden = false; d.innerHTML = html; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
@@ -485,7 +497,7 @@
 
     // ---------- Lo que hace E2 solo ----------
     const ACCIONES = {
-      async pasear() { await ir(Math.random() * maxX()); pose(IMG, e2.poseBase); },
+      async pasear() { await ir(maxX() - Math.random() * Math.min(150, maxX())); pose(IMG, e2.poseBase); }, // pasea cerca de su rincón
       async bailar() {
         decir(azar(['¡A bailar! 🎶', '¡Esta es mi canción! 🕺', '¡Pasos prohibidos! 💃']), 'rock', 3000);
         for (let k = 0; k < 9; k++) { pose(IMG, ['rock', 'celebra', 'yay'][k % 3]); mirar(k % 2 ? 1 : -1); fx(['🎵', '🎶', '✨'], { n: 1 }); await truco([{ transform: C.style.transform }, { transform: `${C.style.transform} translateY(-14px) rotate(${k % 2 ? 8 : -8}deg)` }, { transform: C.style.transform }], { duration: 340 }); }
@@ -553,13 +565,14 @@
       async nevar() { decir(azar(['¡Navidad con granizado! ❄️🎄', '¡Que caiga nieve! ☃️', '¡Feliz Navidad! 🎅']), 'celebra', 2800); fx(['❄️', '❅', '❆', '⛄'], { n: 22, cae: true, dx: 40, dur: 2400 }); await saltar(30); await espera(1200); pose(IMG, e2.poseBase); },
       async saludar() { mirar(-1); decir(azar(['¡Hola! 👋 ¿Qué se te antoja hoy?', '¡Bienvenido a Enclocha 2! 💜', '¿Ya escogiste tu granizado? 🍧']), 'saluda', 3000); await saltar(20); },
     };
-    const PESOS = [['pasear', 5], ['bailar', 2], ['saltar', 2], ['girar', 1], ['voltereta', 1], ['asomarse', 2], ['escalar', 1], ['patinar', 2], ['derretirse', 1], ['globo', 1], ['nevar', 2], ['saludar', 2]];
+    // solo cosas cortas y abajo, para no tapar la carta (escalar y el globo solo si lo tocan)
+    const PESOS = [['pasear', 4], ['bailar', 2], ['saltar', 2], ['girar', 1], ['voltereta', 1], ['asomarse', 2], ['derretirse', 1], ['nevar', 2], ['saludar', 1]];
     function accionAlAzar() { let t = Math.random() * PESOS.reduce((a, [, w]) => a + w, 0); for (const [k, w] of PESOS) { if ((t -= w) < 0) return k; } return 'pasear'; }
     async function hacer(nombre) {
       if (e2.ocupado || e2.arrastre) return;
       if (e2.dormido) { e2.dormido = false; M.classList.remove('dormido'); }
       e2.ocupado = true;
-      try { await ACCIONES[nombre](); } catch { /* nada */ } finally { e2.ocupado = false; C.getAnimations().forEach((a) => a.cancel()); mirar(e2.dir); }
+      try { await ACCIONES[nombre](); if (e2.x < maxX() - 160 || e2.y > 0) await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina' }); } catch { /* nada */ } finally { e2.ocupado = false; C.getAnimations().forEach((a) => a.cancel()); mirar(-1); pose(IMG, e2.poseBase); }
     }
     // dormirse si nadie hace nada
     async function dormir() {
@@ -572,15 +585,32 @@
     if (!QUIETO) setInterval(() => {
       if (document.hidden || e2.arrastre) return;
       if (Date.now() - e2.ultimo > 35000) return dormir();
-      if (!e2.dormido && !e2.ocupado && Math.random() < .55) hacer(accionAlAzar());
-    }, 6500);
+      if (!e2.dormido && !e2.ocupado && !e2.escondido && Math.random() < .4) hacer(accionAlAzar());
+    }, 14000);
     const actividad = () => { e2.ultimo = Date.now(); };
     ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, actividad, { passive: true }));
 
     // tocar a E2: reacciona (o se despierta)
     const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch', 'saltar'], ['¡Uy! Casi me derrito 🫠', 'yikes', 'derretirse'], ['¡Oof! Qué calor… ¿un granizado? 🧊', 'oof', 'girar'], ['¡Voy subiendo por más hielo! 🧗', 'escala', 'escalar'], ['¡Yeah! 🤘', 'rock', 'bailar'], ['¡Mira, mira! 🤸', 'yay', 'voltereta'], ['¡Me voy de paseo! 🎈', 'yay', 'globo'], ['¡Que nieve! ❄️', 'celebra', 'nevar']];
     let nChiste = 0;
+    async function esconder() {
+      if (e2.ocupado) return; e2.escondido = true; e2.ocupado = true;
+      decir('¡Me escondo! Tócame para volver 🙈', 'saluda', 2200);
+      await ir(maxX(), 0, { modo: 'corriendo', p: 'corre' }); mirar(-1); pose(IMG, 'saluda'); M.classList.add('escondido');
+      e2.x = innerWidth - anchoE2() * .38; M.animate([{ transform: M.style.transform }, { transform: `translate3d(${e2.x}px,0,0)` }], { duration: 400, easing: 'ease-out' }); ubicar();
+      C.style.transform = 'scaleX(1) rotate(-16deg)'; e2.ocupado = false;
+    }
+    async function volver() {
+      e2.escondido = false; M.classList.remove('escondido'); mirar(-1);
+      await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina', ms: 450 }); decir('¡Aquí estoy! 😎', 'yay', 1800); saltar(20);
+    }
+    let tToque = null;
     function tocarE2() {
+      if (e2.escondido) return volver();
+      if (tToque) { clearTimeout(tToque); tToque = null; return esconder(); } // doble toque: se esconde
+      tToque = setTimeout(() => { tToque = null; unToque(); }, 320);
+    }
+    function unToque() {
       if (despertar()) return;
       const [t, p, acc] = CHISTES[nChiste++ % CHISTES.length];
       decir(t, p); if (acc) hacer(acc);
@@ -606,13 +636,11 @@
     IMG.addEventListener('pointercancel', () => { inicio = null; e2.arrastre = false; M.classList.remove('arrastrado'); });
 
     // cuando el cliente toca algo, E2 camina hasta allá
-    async function irA(el) {
-      if (QUIETO || e2.arrastre) return;
-      despertar('¡Voy, voy! 🏃');
-      if (e2.ocupado) return;
-      const r = el.getBoundingClientRect(); e2.ocupado = true;
-      try { await ir(r.left + r.width / 2 - anchoE2() / 2, 0, { modo: 'corriendo', p: 'corre' }); mirar(-1); await saltar(24); } finally { e2.ocupado = false; }
+    async function irA() {
+      if (QUIETO || e2.arrastre || e2.escondido || e2.ocupado) return;
+      despertar('¡Uy, me desperté! 😳'); saltar(26); // celebra desde su rincón, sin tapar la carta
     }
+
 
     const FRASES = {
       granizados: ['¡Escoge tu granizado! 🧊', 'camina'], sabores: ['¿Cuál es tu sabor favorito? 🍓', 'celebra'],
@@ -631,7 +659,7 @@
     let tScroll, yAnt = scrollY;
     addEventListener('scroll', () => {
       const dy = scrollY - yAnt; yAnt = scrollY; e2.ultimo = Date.now();
-      if (e2.ocupado || e2.arrastre || QUIETO) return;
+      if (e2.ocupado || e2.arrastre || e2.escondido || QUIETO) return;
       if (e2.dormido) despertar('¡Uy! ¿Ya nos vamos? 🏃');
       pose(IMG, 'corre'); M.classList.add('corriendo');
       clearTimeout(tScroll); tScroll = setTimeout(() => { M.classList.remove('corriendo'); pose(IMG, e2.poseBase); }, 380);
@@ -649,7 +677,7 @@
       if (e.target.closest('.c-btns, button, a')) return;
       const el = e.target.closest('.c-item, .c-sabor'); if (!el) return;
       el.classList.remove('toque'); void el.offsetWidth; el.classList.add('toque');
-      irA(el);
+      irA();
       document.querySelectorAll('.elegido').forEach((x) => x !== el && x.classList.remove('elegido'));
       el.classList.toggle('elegido');
       if (!el.classList.contains('elegido')) return;

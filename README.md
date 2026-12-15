@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v89)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v91)
 
 | Ruta | Qué es |
 |---|---|
@@ -363,3 +363,13 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Sabores con sus ingredientes**: lo que va entre paréntesis en el nombre del sabor (ej. "Mango Loco (Monster mango, Tequila)") se dibuja al lado del vaso y se inclina como sirviéndose; en la tarjeta sale el nombre corto y "con Monster mango + Tequila". En Escoge tu granizado aparecen alrededor del vaso.
 - **Productos animados** según lo que son: botellas se bambolean con burbujas, latas brincan (el rayo de los energizantes titila), gaseosas con burbujas. Nuevos dibujos: tequila, vodka, ginebra; FourLoko según su color.
 - **E2 con vida**: entra caminando, pasea por la pantalla, corre al bajar, baila, salta, gira, da volteretas, se asoma por los bordes, escala la pantalla, patina sobre hielo, se derrite, vuela en globo (y se le revienta), hace nevar, y si nadie lo toca se duerme (Zzz). Se puede **arrastrar con el dedo** (al soltarlo se cae: "¡Ouch!") y **camina hasta el producto que toque el cliente**. Desde la consola: `E2.hacer("bailar")`.
+
+## v90 · Gaseosas mejor dibujadas
+- Botella plástica nueva (forma real, etiqueta dentro de la botella) con el **nombre de la gaseosa escrito en la etiqueta**, ajustado para que nunca se salga.
+- Reconoce "Cuatro" (además de Quatro) y "Coca-Cola zero" (etiqueta negra). Lo que no reconoce (ej. "Premio") sale con un color propio y su nombre.
+- Las botellas se mueven menos al bambolearse.
+
+## v91 · E2 sin estorbar · latas, agua, soda y vapes
+- **E2 más discreto**: más pequeño, vive en su rincón (abajo a la derecha) y vuelve ahí después de cada cosa; hace algo solo cada ~14 s y solo cosas cortas y abajo (escalar y el globo solo si lo tocan); al tocar un producto ya no cruza la pantalla; globos de texto más cortos. **Doble toque**: se esconde en el borde ("¡Me escondo!"); un toque lo trae de vuelta. La carta tiene espacio abajo para que no tape lo último.
+- **Latas** con su nombre (gaseosas en lata, cervezas en lata con sus colores, FourLoko, energizantes). Gaseosas, soda y agua con el nombre en la etiqueta.
+- **Vaporizadores** (categoría con "vape/vapo/vaporizador/pod" o nombres como Elf Bar, Ignite, Waka, Lost Mary…): dibujo de vape desechable del color de su sabor, con el nombre, luz que titila y vapor que sale.
