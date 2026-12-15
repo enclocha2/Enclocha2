@@ -165,12 +165,41 @@
     .e2-cuerpo { position: absolute; inset: 0; transform-origin: 50% 100%; }
     .e2-cuerpo img { width: 100%; height: 100%; object-fit: contain; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none;
       filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
-    .masc.andando .e2-cuerpo img { animation: paso .34s ease-in-out infinite; }
-    .masc.corriendo .e2-cuerpo img { animation: paso .2s ease-in-out infinite; }
+    .masc.andando .e2-cuerpo img { animation: paso .42s linear infinite; }
+    .masc.corriendo .e2-cuerpo img { animation: carrera .26s linear infinite; }
+    .masc.trepando .e2-cuerpo img { animation: trepa .5s ease-in-out infinite; }
     .masc.quieto .e2-cuerpo img { animation: none; }
     .masc.arrastrado .e2-cuerpo img { cursor: grabbing; animation: colgado .5s ease-in-out infinite; }
     .masc.dormido .e2-cuerpo img { animation: respira 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)) brightness(.85) saturate(.8); }
-    @keyframes paso { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
+    /* caminar: pisa (se aplasta), sube (se estira), pisa con el otro pie… inclinado hacia adelante */
+    @keyframes paso {
+      0%, 50%, 100% { transform: translateY(0) rotate(-5deg) scale(1.07, .93); }
+      12%, 62% { transform: translateY(-3px) rotate(-7deg) scale(.98, 1.03); }
+      25% { transform: translateY(-10px) rotate(-3deg) scale(.95, 1.06); }
+      75% { transform: translateY(-10px) rotate(-8deg) scale(.95, 1.06); }
+      40%, 90% { transform: translateY(-2px) rotate(-5deg) scale(1.02, .98); }
+    }
+    /* correr: más inclinado, pasos largos y rápidos */
+    @keyframes carrera {
+      0%, 100% { transform: translateY(0) rotate(-13deg) scale(1.1, .9); }
+      30% { transform: translateY(-14px) rotate(-10deg) scale(.93, 1.08); }
+      50% { transform: translateY(0) rotate(-14deg) scale(1.1, .9); }
+      80% { transform: translateY(-14px) rotate(-16deg) scale(.93, 1.08); }
+    }
+    /* trepar: mano sobre mano */
+    @keyframes trepa { 0%, 100% { transform: rotate(-7deg) translateY(0); } 50% { transform: rotate(7deg) translateY(-6px); } }
+    @keyframes frenar { 0% { transform: rotate(9deg) scale(1.08, .92); } 35% { transform: rotate(-6deg) scale(.96, 1.05); } 65% { transform: rotate(3deg); } 100% { transform: none; } }
+    @keyframes arranque { 0% { transform: none; } 50% { transform: rotate(6deg) scale(1.1, .88) translateY(2px); } 100% { transform: rotate(-6deg) scale(.96, 1.04); } }
+    .masc.frena .e2-cuerpo img { animation: frenar .45s ease-out; }
+    .masc.arranca .e2-cuerpo img { animation: arranque .16s ease-in; }
+    .e2-sombra { position: absolute; left: 18%; right: 18%; bottom: -3px; height: 9px; border-radius: 50%; background: radial-gradient(rgba(0, 0, 0, .55), transparent 70%); pointer-events: none; animation: sombra 1.8s ease-in-out infinite; }
+    .masc.andando .e2-sombra { animation: sombraPaso .21s linear infinite alternate; }
+    .masc.corriendo .e2-sombra { animation: sombraPaso .13s linear infinite alternate; }
+    .masc.quieto .e2-sombra, .masc.trepando .e2-sombra { opacity: 0; }
+    @keyframes sombra { 0%, 100% { transform: scaleX(1); } 45% { transform: scaleX(.8); opacity: .7; } }
+    @keyframes sombraPaso { from { transform: scaleX(1.05); } to { transform: scaleX(.75); opacity: .6; } }
+    .e2-polvo { position: fixed; z-index: 39; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(#fff 0, rgba(255, 255, 255, .55) 45%, transparent 70%); pointer-events: none; }
+    .e2-raya { position: fixed; z-index: 39; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8), transparent); pointer-events: none; }
     @keyframes colgado { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
     @keyframes respira { 0%, 100% { transform: rotate(-14deg) translateY(8px) scale(1, 1); } 50% { transform: rotate(-14deg) translateY(8px) scale(1.04, .96); } }
     .masc .dice { position: absolute; bottom: calc(100% - 4px); width: max-content; max-width: 180px; pointer-events: none; background: #fff; color: #2a0b45; font-weight: 800; font-size: .84rem; line-height: 1.2;
@@ -195,7 +224,7 @@
     .dib-vape .led { animation: led 1.6s ease-in-out infinite; }
     @keyframes led { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
     .c-item .c-img > .dib-vape { animation: flotar 3.2s ease-in-out infinite; animation-delay: var(--f, 0s); }
-    @media (prefers-reduced-motion: reduce) { .e2-fx { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .e2-fx, .e2-polvo, .e2-raya { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
     /* ---------- Personaje E2 (cubito de hielo) ---------- */
     @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
     @keyframes llegar { from { transform: translateX(140%) rotate(10deg); } to { transform: none; } }
@@ -235,7 +264,7 @@
   </main>
 
   <!-- E2: acompaña al cliente, cambia de pose y habla según la sección y lo que toque -->
-  <div class="masc a-der" id="masc"><div class="dice" id="dice" hidden></div><div class="e2-cuerpo" id="e2c"><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" draggable="false" /></div></div>
+  <div class="masc a-der" id="masc"><div class="dice" id="dice" hidden></div><div class="e2-sombra"></div><div class="e2-cuerpo" id="e2c"><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" draggable="false" /></div></div>
 
   <!-- Subir foto (solo quien edita la carta) -->
   <div class="modal" id="modalFoto">
@@ -461,16 +490,52 @@
     function ubicar() { M.style.transform = `translate3d(${e2.x}px, ${-e2.y}px, 0)`; M.classList.toggle('a-der', e2.x > innerWidth / 2 - 48); M.classList.toggle('a-izq', e2.x <= innerWidth / 2 - 48); }
     function mirar(dir) { e2.dir = dir; C.style.transform = `scaleX(${dir > 0 ? -1 : 1})`; } // las poses miran a la izquierda: se voltea para ir a la derecha
     // mover con animación (devuelve cuando llega)
+    // ---- caminar con vida: alterna dos poses (pasos), levanta polvo, rayas al correr ----
+    const PASOS = { camina: ['camina', 'corre'], corre: ['corre', 'camina'] };
+    function polvo(fuerte = false) {
+      if (QUIETO) return;
+      const r = M.getBoundingClientRect(), atras = e2.dir > 0 ? -1 : 1; // el polvo sale hacia atrás
+      const el = document.createElement('div'); el.className = 'e2-polvo';
+      el.style.left = (r.left + r.width / 2 + atras * r.width * .18 - 6) + 'px'; el.style.top = (r.bottom - 10) + 'px'; document.body.append(el);
+      const t = fuerte ? 1.9 : 1.3;
+      el.animate([{ transform: 'translate(0,0) scale(.4)', opacity: .9 }, { transform: `translate(${atras * (14 + Math.random() * 14)}px, ${-6 - Math.random() * 10}px) scale(${t + Math.random() * .6})`, opacity: 0 }],
+        { duration: 520 + Math.random() * 200, easing: 'ease-out' }).finished.then(() => el.remove());
+    }
+    function raya() {
+      if (QUIETO) return;
+      const r = M.getBoundingClientRect(), atras = e2.dir > 0 ? -1 : 1, w = 18 + Math.random() * 22;
+      const el = document.createElement('div'); el.className = 'e2-raya'; el.style.width = w + 'px';
+      el.style.left = (atras > 0 ? r.right - 6 : r.left - w + 6) + 'px'; el.style.top = (r.top + r.height * (.3 + Math.random() * .45)) + 'px'; document.body.append(el);
+      el.animate([{ transform: 'translateX(0)', opacity: .9 }, { transform: `translateX(${atras * 26}px)`, opacity: 0 }], { duration: 320, easing: 'ease-out' }).finished.then(() => el.remove());
+    }
+    function cicloPasos(modo, p) {
+      if (QUIETO) return () => {};
+      const trepando = p === 'escala', frames = PASOS[p], ms = modo === 'corriendo' ? 130 : 210;
+      if (trepando) { M.classList.remove(modo); M.classList.add('trepando'); }
+      let k = 0;
+      const iv = setInterval(() => {
+        k++;
+        if (frames) pose(IMG, frames[k % 2]);
+        if (!trepando && modo !== 'quieto') { if (k % 2 === 0) polvo(modo === 'corriendo'); if (modo === 'corriendo' && k % 2) raya(); }
+      }, ms);
+      return () => { clearInterval(iv); M.classList.remove('trepando'); };
+    }
+    const asentarse = () => { if (QUIETO) return; M.classList.remove('frena'); void M.offsetWidth; M.classList.add('frena'); setTimeout(() => M.classList.remove('frena'), 460); };
     async function ir(x, y = e2.y, { ms, modo = 'andando', p = 'camina', curva = 'linear', libre = false } = {}) {
       if (!libre) x = Math.max(0, Math.min(maxX(), x)); // libre: puede salirse por el borde (para asomarse)
       const dist = Math.hypot(x - e2.x, y - e2.y); if (dist < 2) return;
       ms ??= Math.max(350, dist / (modo === 'corriendo' ? 0.55 : 0.18));
       if (Math.abs(x - e2.x) > 4) mirar(x > e2.x ? 1 : -1);
-      pose(IMG, p); M.classList.add(modo);
+      pose(IMG, p);
+      const pisa = modo !== 'quieto' && dist > 30;
+      if (pisa && !QUIETO) { M.classList.add('arranca'); await espera(150); M.classList.remove('arranca'); } // toma impulso
+      M.classList.add(modo);
       M.classList.toggle('a-der', x > innerWidth / 2 - 48); M.classList.toggle('a-izq', x <= innerWidth / 2 - 48); // el globo de texto hacia donde hay espacio
+      const parar = pisa || p === 'escala' ? cicloPasos(modo, p) : () => {};
       const de = `translate3d(${e2.x}px, ${-e2.y}px, 0)`, a = `translate3d(${x}px, ${-y}px, 0)`;
       await M.animate([{ transform: de }, { transform: a }], { duration: QUIETO ? 1 : ms, easing: curva }).finished.catch(() => {});
-      M.classList.remove(modo);
+      parar(); M.classList.remove(modo);
+      if (pisa && p !== 'escala') { pose(IMG, p); asentarse(); if (modo === 'corriendo') { polvo(true); polvo(true); } } // frena: se tambalea y levanta polvo
       if (e2.cancelado) throw new Error('cancelado');
       e2.x = x; e2.y = y; ubicar();
     }
@@ -485,6 +550,7 @@
       M.classList.remove('quieto');
       if (e2.cancelado) throw new Error('cancelado');
       e2.x = x; e2.y = y; ubicar();
+      if (y < 4) { polvo(true); polvo(true); asentarse(); } // aterriza en el piso
     }
     // posición de E2 para que sus pies queden en la altura "yPantalla" (coordenada de pantalla)
     const yPies = (yPantalla) => Math.max(0, innerHeight - 4 - yPantalla);
@@ -690,6 +756,11 @@
     function despertar(texto = '¡Ah! ¡Estaba soñando con granizados! 😳') {
       if (!e2.dormido) return false; e2.dormido = false; M.classList.remove('dormido'); decir(texto, 'yikes', 2400); saltar(30); return true;
     }
+    // en reposo: a veces mira para los lados
+    if (!QUIETO) setInterval(async () => {
+      if (e2.ocupado || e2.dormido || e2.arrastre || e2.escondido || document.hidden || Math.random() < .5) return;
+      mirar(1); await espera(700); if (!e2.ocupado) mirar(-1);
+    }, 5200);
     if (!QUIETO) setInterval(() => {
       if (document.hidden || e2.arrastre) return;
       if (Date.now() - e2.ultimo > 35000) return dormir();
@@ -776,7 +847,7 @@
       clearTimeout(tScroll); tScroll = setTimeout(() => { M.classList.remove('corriendo'); pose(IMG, e2.poseBase); }, 380);
     }, { passive: true });
     addEventListener('resize', () => { e2.x = Math.min(e2.x, maxX()); ubicar(); });
-    window.E2 = { hacer, dormir, despertar }; // para probar desde la consola: E2.hacer('bailar')
+    window.E2 = { hacer, dormir, despertar, ir: (x, o) => ir(x, 0, o) }; // para probar desde la consola: E2.hacer('bailar')
     // entra caminando desde la derecha
     e2.x = innerWidth; ubicar();
     setTimeout(async () => { e2.ocupado = true; await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina', ms: QUIETO ? 1 : 1300 }); mirar(-1); e2.ocupado = false; }, 300);

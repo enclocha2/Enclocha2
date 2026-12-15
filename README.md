@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v92)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v93)
 
 | Ruta | Qué es |
 |---|---|
@@ -381,3 +381,9 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **¡Sorpresa!**: sale de golpe por el borde derecho a la altura de una tarjeta y la sacude.
 - **Baja del techo** con su cuerda por la orilla derecha.
 - Nunca se queda parado en medio: todo pasa por las orillas o en el aire, y siempre vuelve a su rincón. Si el cliente mueve la carta en medio de una de estas, E2 vuelve de una a su rincón. Si lo sueltan en medio después de arrastrarlo, camina a la orilla más cercana.
+
+## v93 · E2 camina con más vida
+- **Caminar**: alterna dos poses (pasos), se aplasta al pisar y se estira al subir, va inclinado hacia adelante y levanta polvito hacia atrás; tiene **sombra** que se achica cuando está en el aire.
+- **Correr**: pasos más largos y rápidos, más inclinado, **rayas de velocidad** y más polvo.
+- **Arranca y frena**: toma impulso antes de salir y al parar se tambalea (y al aterrizar de un salto levanta polvo).
+- **Trepar**: mano sobre mano. En reposo, de vez en cuando mira para los lados.
