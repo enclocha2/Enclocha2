@@ -412,11 +412,11 @@
       // el vaso arranca vacío: el cliente lo llena tocando los sabores
       return `<div class="arma" id="arma">
         <div class="arma-vaso">${vasoArma()}<div class="arma-ings" id="armaIngs"></div></div>
-        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Mezcla los sabores que quieras y escoge el tamaño: mira cómo se llena.</span>
-          <div class="apaso">1. Sabores</div>
-          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i><span class="sab-txt"><b>${esc(nombreCorto(x.nombre))}</b>${ingredientesDe(x.nombre).length ? `<small>${esc(ingredientesDe(x.nombre).join(' + '))}</small>` : ''}</span></button>`).join('')}</div>
-          <div class="apaso">2. Tamaño</div>
+        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Escoge el tamaño y mezcla los sabores que quieras: mira cómo se llena.</span>
+          <div class="apaso">1. Tamaño</div>
           <div class="chips" id="armaTam">${ts.map((t) => `<button type="button" data-atam="${esc(t.id)}" class="${t.id === arma.tam ? 'on' : ''}">${esc(t.nombre)}</button>`).join('')}</div>
+          <div class="apaso">2. Sabores</div>
+          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i><span class="sab-txt"><b>${esc(nombreCorto(x.nombre))}</b>${ingredientesDe(x.nombre).length ? `<small>${esc(ingredientesDe(x.nombre).join(' + '))}</small>` : ''}</span></button>`).join('')}</div>
           <div class="arma-total"><b id="armaPrecio"></b><span id="armaTxt"></span></div>
         </div></div>`;
     }

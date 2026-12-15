@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v98)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v99)
 
 | Ruta | Qué es |
 |---|---|
@@ -410,3 +410,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 ## v98 · Sabores solo arriba, con lo que trae cada uno
 - Se quitó la sección "Sabores" de abajo: los sabores están arriba, en "Escoge tu granizado".
 - Cada botón de sabor muestra su descripción (lo que va entre paréntesis en Productos), ej. "Mango Loco · Monster mango + Tequila".
+
+## v99 · Tamaño arriba, sabores abajo
+- En "Escoge tu granizado" vuelve el orden: **1. Tamaño** y **2. Sabores** (cada sabor con lo que trae).
