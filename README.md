@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v93)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v94)
 
 | Ruta | Qué es |
 |---|---|
@@ -387,3 +387,10 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Correr**: pasos más largos y rápidos, más inclinado, **rayas de velocidad** y más polvo.
 - **Arranca y frena**: toma impulso antes de salir y al parar se tambalea (y al aterrizar de un salto levanta polvo).
 - **Trepar**: mano sobre mano. En reposo, de vez en cuando mira para los lados.
+
+## v94 · E2 con piernas · colores de los granizados · frutas
+- **E2 camina de verdad**: al caminar y correr se cambia por un muñeco de 3 capas (`img/mascota/rig/`: cuerpo, pierna izquierda y derecha) y las piernas se balancean desde la cadera; el cuerpo rebota. Correr: piernas más abiertas y más rápido.
+- E2 ya **no reacciona al desplazar la página** ni **anuncia cada sección** (si estaba en una tarjeta, vuelve a su rincón).
+- Pie de la carta: "Enclocha2 Granizados".
+- **Colores de los granizados** según la carta de cócteles (The Miami Cocktails): por el nombre del sabor (Ojo del diablo, Kriptonita, Saturno, Beso negro, Passion purple, Mojito, Tequila sunrise, Bobbaloo, Nerds…), o si no por sus ingredientes entre paréntesis (sandía, maracuyá, fresa, mora azul, manzana verde, mango biche…). **Strawberry Passion = Smirnoff mora azul → azul** (y lleva moras azules).
+- Los ingredientes que son **frutas** se dibujan como frutas (sandía, naranja, limón, maracuyá, fresa, frambuesa, cereza, kiwi, coco, mora azul, uva, hierbabuena, manzana, mango, mango biche, piña, lulo, tamarindo) y salen primero.

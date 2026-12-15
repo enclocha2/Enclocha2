@@ -19,10 +19,46 @@ function hashColor(s) {
   let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const hue = h % 360; return [`hsl(${hue} 95% 68%)`, `hsl(${(hue + 18) % 360} 85% 48%)`];
 }
+// Colores de los granizados según la carta de cócteles (The Miami Cocktails):
+// 1) el sabor por su nombre (ej. Strawberry Passion = Smirnoff mora azul → azul)
+// 2) si no, por sus ingredientes (lo que va entre paréntesis), de la fruta principal a la segunda
+// 3) si no, por palabras del nombre; y si nada, un color propio
+const COLOR_INGREDIENTE = [
+  [/mora azul|blue ?razz|blue/, '#3f6bff'], [/mango biche/, '#c6e33a'], [/manzana verde|manzana/, '#7fdc3a'], [/sandia|patilla/, '#ff3d5e'],
+  [/maracuy/, '#ffc21a'], [/fresa|strawberr/, '#ff2d55'], [/frambuesa/, '#e0115f'], [/cereza|cherry|granadina/, '#d0103a'],
+  [/arandano|blueberr/, '#5a3fd6'], [/naranja/, '#ff8a1f'], [/mango/, '#ffb000'], [/lima limon|limon tahiti|limon|lima/, '#b6f23a'],
+  [/hierbabuena|menta/, '#3ee8b0'], [/kiwi/, '#8fd14f'], [/coco/, '#fff6e6'], [/uva/, '#8a35e0'], [/kola|cola/, '#c8461f'],
+  [/tamarind/, '#a0582a'], [/lulo/, '#d4ef3a'], [/bon ?bon ?bum|bombom|bonbon/, '#ff5cc8'], [/chicle|tutt?i/, '#ff7ad9'],
+  [/pina/, '#ffd84a'], [/cafe/, '#6b3e1f'], [/baileys|crema/, '#d9b48a'], [/alpinito|leche/, '#fff1f6'], [/mora/, '#7a1f6b'],
+  [/red ?bull|jagger|jager/, '#6b2a12'], [/monster/, '#ffb000'],
+];
+const COLOR_SABOR = [ // por el nombre del sabor (carta de cócteles)
+  [/strawberry passion/, '#3f6bff', '#1f2fb8'], [/smirnoff mora azul|mora azul/, '#3f6bff', '#1f2fb8'],
+  [/ojo del diablo/, '#ff3d3d', '#a5121f'], [/maracutussi/, '#ffc21a', '#ff3d5e'], [/margarita hipnotiq|hipnotiq/, '#3ec6ff', '#ff2d55'],
+  [/kriptonita/, '#3dff4a', '#15b02a'], [/maracumango/, '#ffc21a', '#ff8a00'], [/bacardi/, '#d7f78a', '#9fd62c'], [/saturno/, '#b07cff', '#ffc21a'],
+  [/beso negro/, '#5a2a7a', '#241040'], [/frutos rojos/, '#e0144c', '#8a0f2e'], [/malibu/, '#ff3d7a', '#3f6bff'], [/passion purple/, '#a04cff', '#5a1fb0'],
+  [/mojito/, '#7dffcf', '#2bbf6a'], [/fourloko sandia/, '#ff3d5e', '#3f6bff'], [/fourloko/, '#ff3d5e', '#c0115f'], [/sex on the beach/, '#ff9a3d', '#ff3d7a'],
+  [/cuba libre/, '#a5461f', '#4a1a08'], [/imperial/, '#7fdc3a', '#a5461f'], [/caipiroska/, '#ff5c9a', '#e0115f'], [/lulada/, '#d4ef3a', '#7fdc3a'],
+  [/tequila sunrise/, '#ffb000', '#e8253f'], [/limonada de coco/, '#fffaf0', '#e8dcc4'], [/tussi/, '#ff5cc8', '#c026d3'],
+  [/chicle tutt?i fruti?t?y?/, '#ff7ad9', '#5fd0ff'], [/manzana verde limon/, '#9be84a', '#c8f560'], [/manzana verde/, '#7fdc3a', '#3fae2a'],
+  [/fresa kiwi/, '#ff2d55', '#8fd14f'], [/fresaboom/, '#ff2d55', '#ff5cc8'], [/smirnoff ice/, '#e9f6ff', '#9fd8ff'], [/limonada cerezada/, '#ff4d6d', '#d0103a'],
+  [/smirnoff (de )?lulo/, '#d4ef3a', '#86c22c'], [/bombo?m manzana verde/, '#7fdc3a', '#ff5cc8'], [/cosmopolitan/, '#ff3d7a', '#c0114a'],
+  [/california/, '#ff8a1f', '#ff3d5e'], [/sandia limon/, '#ff3d5e', '#b6f23a'], [/mango biche limon/, '#c6e33a', '#9fd62c'], [/mango biche/, '#c6e33a', '#8fbf1f'],
+  [/cherry sling/, '#d0103a', '#ff5c8a'], [/blueberry/, '#5a3fd6', '#2a1f8a'], [/nerds/, '#ff3d7a', '#8a35e0'], [/jaggerbull|jagger/, '#6b2a12', '#2a1208'],
+  [/jolly rancher/, '#ff3d5e', '#ff7a3d'], [/smirnoff (de )?tamarindo/, '#d08a4b', '#8a4a1c'], [/bobbaloo/, '#3f6bff', '#ff3d5e'], [/mango loco/, '#ffb000', '#ff7a00'],
+  [/margarita/, '#e9ff9a', '#b6f23a'], [/blo?o?dy mary/, '#e8253f', '#8a0f1f'], [/daiquiri/, '#d7f78a', '#9fd62c'], [/maracuya limon/, '#ffc21a', '#b6f23a'],
+  [/maracuya/, '#ffd21a', '#f5a300'], [/uva/, '#a04cff', '#5a1fb0'],
+];
 export function colorSabor(nombre) {
-  const n = norm(nombre);
+  const n = norm(nombre), solo = norm(nombreCorto(nombre));
+  for (const [re, a, b] of COLOR_SABOR) if (re.test(solo)) return [a, b];
+  const ings = ingredientesDe(nombre).map(norm);
+  const cols = [];
+  for (const i of ings) { const m = COLOR_INGREDIENTE.find(([re]) => re.test(i)); if (m && !cols.includes(m[1])) cols.push(m[1]); }
+  if (cols.length) return [cols[0], cols[1] || cols[0]];
   for (const [re, a, b] of SABOR_COLOR) if (re.test(n)) return [a, b];
-  return hashColor(n);
+  const m = COLOR_INGREDIENTE.find(([re]) => re.test(n));
+  return m ? [m[1], m[1]] : hashColor(n);
 }
 const ARCOIRIS = ['#ff4d8d', '#ffb703', '#5fd0ff', '#b07cff'];
 
@@ -331,12 +367,46 @@ export function dibujoPresentacion(t, sabores = []) {
 }
 export const dibujoSabor = (s) => vaso([...colorSabor(s.nombre)].reverse(), { escala: 0.9 });
 
+
+// ---------- Frutas (ingredientes de los sabores) ----------
+const svgF = (cont) => `<svg viewBox="0 0 100 100" class="dib dib-fruta" aria-hidden="true">${cont}</svg>`;
+const rodaja = (cascara, pulpa, centro, semillas = '') => svgF(`<circle cx="50" cy="56" r="40" fill="${cascara}"/><circle cx="50" cy="56" r="33" fill="${pulpa}"/>
+  ${[0, 45, 90, 135].map((a) => `<path d="M50 56 l${(Math.cos(a * Math.PI / 180) * 33).toFixed(1)} ${(Math.sin(a * Math.PI / 180) * 33).toFixed(1)} M50 56 l${(-Math.cos(a * Math.PI / 180) * 33).toFixed(1)} ${(-Math.sin(a * Math.PI / 180) * 33).toFixed(1)}" stroke="${centro}" stroke-width="2.5" opacity=".7"/>`).join('')}
+  <circle cx="50" cy="56" r="6" fill="${centro}" opacity=".8"/>${semillas}<ellipse cx="36" cy="40" rx="9" ry="5" fill="#fff" opacity=".35"/>`);
+const FRUTAS = [
+  [/sandia|patilla/, () => svgF(`<path d="M8 40 a42 42 0 0 0 84 0z" fill="#2fbf5a"/><path d="M14 40 a36 36 0 0 0 72 0z" fill="#e9ffe0"/><path d="M18 40 a32 32 0 0 0 64 0z" fill="#ff3d5e"/>
+    ${[[34, 52], [50, 60], [66, 52], [42, 66], [58, 66]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.5" ry="3.6" fill="#2a0b14"/>`).join('')}<path d="M24 44 q26 8 52 0" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none"/>`)],
+  [/mango biche/, () => svgF(`<path d="M50 14 c26 0 40 26 32 52 c-6 18 -30 26 -48 16 c-18 -10 -22 -40 -6 -58 c6 -6 14 -10 22 -10z" fill="#a6d93a"/><path d="M50 14 c8 -8 20 -8 26 -4 c-8 6 -16 8 -26 4z" fill="#2fbf5a"/><ellipse cx="40" cy="36" rx="8" ry="12" fill="#fff" opacity=".3"/>`)],
+  [/mango/, () => svgF(`<path d="M50 14 c26 0 40 26 32 52 c-6 18 -30 26 -48 16 c-18 -10 -22 -40 -6 -58 c6 -6 14 -10 22 -10z" fill="#ffb000"/><path d="M54 18 c16 6 24 22 20 40" stroke="#ff7a00" stroke-width="6" fill="none" opacity=".5"/><path d="M50 14 c8 -8 20 -8 26 -4 c-8 6 -16 8 -26 4z" fill="#2fbf5a"/><ellipse cx="40" cy="36" rx="8" ry="12" fill="#fff" opacity=".35"/>`)],
+  [/naranja|mandarina/, () => rodaja('#ff8a1f', '#ffb347', '#fff3d6')],
+  [/lima limon|limon|lima/, () => rodaja('#4caf2a', '#c8f560', '#f4ffd6')],
+  [/maracuy/, () => svgF(`<circle cx="50" cy="56" r="40" fill="#7a2f8f"/><circle cx="50" cy="56" r="33" fill="#ffc21a"/>${[[38, 46], [56, 44], [64, 58], [46, 64], [56, 70], [36, 60], [50, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#2a1208"/><circle cx="${x}" cy="${y}" r="5.5" fill="#fff" opacity=".18"/>`).join('')}<ellipse cx="36" cy="40" rx="9" ry="5" fill="#fff" opacity=".35"/>`)],
+  [/fresa|strawberr/, () => svgF(`<path d="M50 92 c-26 -12 -40 -34 -34 -52 c4 -12 18 -16 34 -8 c16 -8 30 -4 34 8 c6 18 -8 40 -34 52z" fill="#ff2d55"/>
+    ${[[36, 48], [50, 44], [64, 48], [42, 60], [58, 60], [50, 72], [34, 64], [66, 64]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.8" ry="2.6" fill="#ffe14d"/>`).join('')}<path d="M30 30 q10 -2 20 6 q10 -8 20 -6 q-6 -10 -20 -6 q-14 -4 -20 6z" fill="#2fbf5a"/><rect x="48" y="12" width="4" height="14" rx="2" fill="#2fbf5a"/>`)],
+  [/frambuesa/, () => svgF(`${[[38, 40], [50, 36], [62, 40], [34, 54], [46, 50], [58, 50], [68, 54], [40, 66], [52, 64], [62, 66], [50, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#e0115f"/><circle cx="${x - 2}" cy="${y - 2}" r="3" fill="#fff" opacity=".3"/>`).join('')}<path d="M38 28 q12 -6 24 0 q-12 6 -24 0z" fill="#2fbf5a"/>`)],
+  [/cereza|cherry|granadina/, () => svgF(`<path d="M36 64 q6 -34 26 -50 M66 60 q-2 -30 -4 -46" stroke="#5a3a12" stroke-width="3" fill="none"/><path d="M62 14 q14 -4 20 8 q-12 4 -20 -8z" fill="#2fbf5a"/><circle cx="34" cy="70" r="16" fill="#d0103a"/><circle cx="66" cy="66" r="16" fill="#e8253f"/><circle cx="29" cy="64" r="4" fill="#fff" opacity=".4"/><circle cx="61" cy="60" r="4" fill="#fff" opacity=".4"/>`)],
+  [/kiwi/, () => rodaja('#7a5a2a', '#8fd14f', '#f4ffd6', [...Array(10)].map((_, k) => { const a = k * 36 * Math.PI / 180; return `<ellipse cx="${(50 + Math.cos(a) * 15).toFixed(1)}" cy="${(56 + Math.sin(a) * 15).toFixed(1)}" rx="1.8" ry="2.8" fill="#2a1208"/>`; }).join(''))],
+  [/coco/, () => svgF(`<path d="M10 54 a40 40 0 0 0 80 0z" fill="#7a4a22"/><path d="M16 54 a34 34 0 0 0 68 0z" fill="#fffaf0"/><ellipse cx="50" cy="54" rx="40" ry="8" fill="#5a3412"/><ellipse cx="50" cy="54" rx="34" ry="6" fill="#fff6e6"/>`)],
+  [/mora azul|arandano|blueberr|blue/, () => svgF(`${[[36, 44], [56, 40], [46, 58], [66, 58], [34, 66], [56, 74]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13" fill="#3f4fd6"/><circle cx="${x - 4}" cy="${y - 4}" r="3.5" fill="#fff" opacity=".35"/><path d="M${x - 3} ${y - 11} l3 3 l3 -3" stroke="#1f2a8a" stroke-width="1.6" fill="none"/>`).join('')}`)],
+  [/uva/, () => svgF(`<path d="M50 10 v12" stroke="#5a3a12" stroke-width="3"/><path d="M52 16 q14 -6 20 4 q-12 4 -20 -4z" fill="#2fbf5a"/>${[[38, 34], [52, 32], [64, 36], [44, 48], [58, 48], [36, 50], [50, 62], [62, 60], [56, 74], [44, 74], [50, 86]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#8a35e0"/><circle cx="${x - 3}" cy="${y - 3}" r="2.5" fill="#fff" opacity=".35"/>`).join('')}`)],
+  [/hierbabuena|menta/, () => svgF(`<path d="M50 90 v-40" stroke="#1f8a3c" stroke-width="4"/><path d="M50 56 c-30 -6 -34 -34 -20 -44 c14 6 22 24 20 44z" fill="#3ee8b0"/><path d="M50 56 c30 -6 34 -34 20 -44 c-14 6 -22 24 -20 44z" fill="#2bbf8a"/><path d="M50 76 c-22 -2 -30 -18 -24 -26 c12 2 20 12 24 26z" fill="#2bbf8a"/>`)],
+  [/manzana/, () => svgF(`<path d="M50 30 c-24 -14 -44 6 -38 30 c4 20 22 34 38 26 c16 8 34 -6 38 -26 c6 -24 -14 -44 -38 -30z" fill="#7fdc3a"/><path d="M50 30 q-2 -12 4 -20" stroke="#5a3a12" stroke-width="3" fill="none"/><path d="M54 18 q14 -8 22 2 q-12 6 -22 -2z" fill="#2fbf5a"/><ellipse cx="32" cy="46" rx="7" ry="11" fill="#fff" opacity=".3"/>`)],
+  [/pina/, () => svgF(`<path d="M50 30 l-12 -22 l12 10 l12 -10z" fill="#2fbf5a"/><ellipse cx="50" cy="62" rx="26" ry="32" fill="#ffc21a"/><path d="M28 50 l44 26 M28 70 l44 -26 M34 38 l32 48 M34 86 l32 -48" stroke="#e08a00" stroke-width="2" opacity=".7"/>`)],
+  [/lulo/, () => rodaja('#ff9a1f', '#c8e04a', '#fff3c2')],
+  [/tamarind/, () => svgF(`<path d="M14 60 q10 -24 30 -16 q14 -14 30 -4 q16 -4 18 12 q-4 18 -24 14 q-12 12 -28 4 q-18 8 -26 -10z" fill="#a0582a"/><path d="M24 56 q24 -10 60 0" stroke="#5a3412" stroke-width="2" fill="none" opacity=".6"/>`)],
+];
+const esFruta = (n) => FRUTAS.some(([re]) => re.test(norm(n)));
+
 // ---------- Sabores con sus ingredientes ----------
 // "Mango Loco (Monster mango, Tequila)" → nombre "Mango Loco", ingredientes ["Monster mango", "Tequila"]
 export const nombreCorto = (n) => String(n || '').replace(/\s*\(.*\)\s*$/, '').trim() || String(n || '');
-export const ingredientesDe = (n) => ((String(n || '').match(/\(([^)]*)\)/) || [])[1] || '').split(/,|\+|\sy\s/).map((x) => x.trim()).filter(Boolean);
+export const ingredientesDeTodos = (n) => ((String(n || '').match(/\(([^)]*)\)/) || [])[1] || '').split(/,|\+|\sy\s/).map((x) => x.trim()).filter(Boolean);
+// primero las frutas, luego lo demás (para mostrar los 3 más vistosos)
+export const ingredientesDe = (n) => { const t = ingredientesDeTodos(n); if (/strawberry passion/.test(norm(n)) && !t.some((x) => /mora/.test(norm(x)))) t.unshift('Mora azul'); /* es el Smirnoff mora azul */ return [...t.filter(esFruta), ...t.filter((x) => !esFruta(x))]; };
 export function dibujoIngrediente(nombre) {
   const n = norm(nombre);
+  if (!/monster|red ?bull|smirnoff|four ?loko|vive|speed|volt/.test(n)) { const f = FRUTAS.find(([re]) => re.test(n)); if (f) return f[1](); } // frutas de verdad
+  if (/^kola|^cola/.test(n)) return dibujoProducto('Colombiana', 'Gaseosas');
   if (/smirnoff|vodka|tequila|ginebra|\bgin\b|ron\b|aguardiente|whisky|licor/.test(n)) return dibujoProducto(nombre, 'Licor');
   return dibujoProducto(nombre, /monster|red ?bull|vive|speed|volt|energ/.test(n) ? 'Energizantes' : '') || dibujoProducto(nombre, 'Licor');
 }

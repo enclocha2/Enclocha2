@@ -163,14 +163,14 @@
     /* ---------- E2 con vida: camina, baila, duerme, escala, patina, vuela… ---------- */
     .masc { position: fixed; left: 0; bottom: 4px; z-index: 40; width: 74px; height: 78px; transition: opacity .3s; pointer-events: none; will-change: transform; }
     .e2-cuerpo { position: absolute; inset: 0; transform-origin: 50% 100%; }
-    .e2-cuerpo img { width: 100%; height: 100%; object-fit: contain; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none;
+    .e2-cuerpo > img { width: 100%; height: 100%; object-fit: contain; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none;
       filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
-    .masc.andando .e2-cuerpo img { animation: paso .42s linear infinite; }
-    .masc.corriendo .e2-cuerpo img { animation: carrera .26s linear infinite; }
-    .masc.trepando .e2-cuerpo img { animation: trepa .5s ease-in-out infinite; }
-    .masc.quieto .e2-cuerpo img { animation: none; }
-    .masc.arrastrado .e2-cuerpo img { cursor: grabbing; animation: colgado .5s ease-in-out infinite; }
-    .masc.dormido .e2-cuerpo img { animation: respira 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)) brightness(.85) saturate(.8); }
+    .masc.andando .e2-cuerpo > img { animation: paso .42s linear infinite; }
+    .masc.corriendo .e2-cuerpo > img { animation: carrera .26s linear infinite; }
+    .masc.trepando .e2-cuerpo > img { animation: trepa .5s ease-in-out infinite; }
+    .masc.quieto .e2-cuerpo > img { animation: none; }
+    .masc.arrastrado .e2-cuerpo > img { cursor: grabbing; animation: colgado .5s ease-in-out infinite; }
+    .masc.dormido .e2-cuerpo > img { animation: respira 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)) brightness(.85) saturate(.8); }
     /* caminar: pisa (se aplasta), sube (se estira), pisa con el otro pie… inclinado hacia adelante */
     @keyframes paso {
       0%, 50%, 100% { transform: translateY(0) rotate(-5deg) scale(1.07, .93); }
@@ -190,8 +190,8 @@
     @keyframes trepa { 0%, 100% { transform: rotate(-7deg) translateY(0); } 50% { transform: rotate(7deg) translateY(-6px); } }
     @keyframes frenar { 0% { transform: rotate(9deg) scale(1.08, .92); } 35% { transform: rotate(-6deg) scale(.96, 1.05); } 65% { transform: rotate(3deg); } 100% { transform: none; } }
     @keyframes arranque { 0% { transform: none; } 50% { transform: rotate(6deg) scale(1.1, .88) translateY(2px); } 100% { transform: rotate(-6deg) scale(.96, 1.04); } }
-    .masc.frena .e2-cuerpo img { animation: frenar .45s ease-out; }
-    .masc.arranca .e2-cuerpo img { animation: arranque .16s ease-in; }
+    .masc.frena .e2-cuerpo > img { animation: frenar .45s ease-out; }
+    .masc.arranca .e2-cuerpo > img { animation: arranque .16s ease-in; }
     .e2-sombra { position: absolute; left: 18%; right: 18%; bottom: -3px; height: 9px; border-radius: 50%; background: radial-gradient(rgba(0, 0, 0, .55), transparent 70%); pointer-events: none; animation: sombra 1.8s ease-in-out infinite; }
     .masc.andando .e2-sombra { animation: sombraPaso .21s linear infinite alternate; }
     .masc.corriendo .e2-sombra { animation: sombraPaso .13s linear infinite alternate; }
@@ -224,6 +224,27 @@
     .dib-vape .led { animation: led 1.6s ease-in-out infinite; }
     @keyframes led { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
     .c-item .c-img > .dib-vape { animation: flotar 3.2s ease-in-out infinite; animation-delay: var(--f, 0s); }
+
+    /* ---------- E2 caminando de verdad: cuerpo + dos piernas que se balancean ---------- */
+    .e2-rig { position: absolute; left: 50%; bottom: 0; width: 100%; aspect-ratio: 357 / 360; transform: translateX(-50%) scaleX(-1); display: none; pointer-events: none; }
+    .e2-rig img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .45)); }
+    .e2-rig .pi { transform-origin: 34.7% 68.3%; } .e2-rig .pd { transform-origin: 50.4% 68.3%; }
+    .masc.andando .e2-rig, .masc.corriendo .e2-rig { display: block; }
+    .masc.andando .e2-cuerpo > img, .masc.corriendo .e2-cuerpo > img { visibility: hidden; }
+    .masc.andando .e2-rig .pi { animation: piernaA .5s ease-in-out infinite; } .masc.andando .e2-rig .pd { animation: piernaB .5s ease-in-out infinite; }
+    .masc.andando .e2-rig .cu { animation: cuerpoPaso .25s ease-in-out infinite alternate; }
+    .masc.andando .e2-rig { animation: inclina .5s ease-in-out infinite; }
+    .masc.corriendo .e2-rig .pi { animation: piernaRA .3s ease-in-out infinite; } .masc.corriendo .e2-rig .pd { animation: piernaRB .3s ease-in-out infinite; }
+    .masc.corriendo .e2-rig .cu { animation: cuerpoCarrera .15s ease-in-out infinite alternate; }
+    .masc.corriendo .e2-rig { animation: inclinaR .3s ease-in-out infinite; }
+    @keyframes piernaA { 0%, 100% { transform: rotate(26deg); } 50% { transform: rotate(-26deg); } }
+    @keyframes piernaB { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
+    @keyframes piernaRA { 0%, 100% { transform: rotate(40deg); } 50% { transform: rotate(-36deg); } }
+    @keyframes piernaRB { 0%, 100% { transform: rotate(-36deg); } 50% { transform: rotate(40deg); } }
+    @keyframes cuerpoPaso { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-5%) rotate(1.5deg); } }
+    @keyframes cuerpoCarrera { from { transform: translateY(0) rotate(4deg); } to { transform: translateY(-8%) rotate(7deg); } }
+    @keyframes inclina { 0%, 50%, 100% { transform: translateX(-50%) scaleX(-1) translateY(0); } 25%, 75% { transform: translateX(-50%) scaleX(-1) translateY(-6%); } }
+    @keyframes inclinaR { 0%, 50%, 100% { transform: translateX(-50%) scaleX(-1) translateY(0) rotate(6deg); } 25%, 75% { transform: translateX(-50%) scaleX(-1) translateY(-10%) rotate(8deg); } }
     @media (prefers-reduced-motion: reduce) { .e2-fx, .e2-polvo, .e2-raya { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
     /* ---------- Personaje E2 (cubito de hielo) ---------- */
     @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
@@ -260,11 +281,11 @@
     <section class="c-edit" id="editBox" hidden></section>
     <nav class="c-nav" id="nav"></nav>
     <div id="carta"><p class="c-pie">Cargando la carta…</p></div>
-    <p class="c-pie">Precios en pesos colombianos · Enclocha 2 Granizados 💜</p>
+    <p class="c-pie">Precios en pesos colombianos · Enclocha2 Granizados 💜</p>
   </main>
 
   <!-- E2: acompaña al cliente, cambia de pose y habla según la sección y lo que toque -->
-  <div class="masc a-der" id="masc"><div class="dice" id="dice" hidden></div><div class="e2-sombra"></div><div class="e2-cuerpo" id="e2c"><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" draggable="false" /></div></div>
+  <div class="masc a-der" id="masc"><div class="dice" id="dice" hidden></div><div class="e2-sombra"></div><div class="e2-cuerpo" id="e2c"><div class="e2-rig" aria-hidden="true"><img class="pi" src="/img/mascota/rig/pierna-i.webp" alt=""><img class="pd" src="/img/mascota/rig/pierna-d.webp" alt=""><img class="cu" src="/img/mascota/rig/cuerpo.webp" alt=""></div><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" draggable="false" /></div></div>
 
   <!-- Subir foto (solo quien edita la carta) -->
   <div class="modal" id="modalFoto">
@@ -480,6 +501,7 @@
     // Se puede arrastrar con el dedo (y se cae con un "¡Ouch!") y camina hasta lo que toque el cliente.
     const POSES = ['camina', 'corre', 'celebra', 'rock', 'saluda', 'oof', 'yikes', 'ouch', 'escala', 'yay'];
     POSES.forEach((p) => { const i = new Image(); i.src = `/img/mascota/${p}.webp`; }); // precargar
+    ['cuerpo', 'pierna-i', 'pierna-d'].forEach((p) => { const i = new Image(); i.src = `/img/mascota/rig/${p}.webp`; });
     const pose = (el, p) => { if (!el.src.endsWith(`/${p}.webp`)) el.src = `/img/mascota/${p}.webp`; };
     const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -515,7 +537,7 @@
       let k = 0;
       const iv = setInterval(() => {
         k++;
-        if (frames) pose(IMG, frames[k % 2]);
+        if (frames && trepando) pose(IMG, frames[k % 2]);
         if (!trepando && modo !== 'quieto') { if (k % 2 === 0) polvo(modo === 'corriendo'); if (modo === 'corriendo' && k % 2) raya(); }
       }, ms);
       return () => { clearInterval(iv); M.classList.remove('trepando'); };
@@ -834,17 +856,13 @@
       const c = D.categorias.find((x) => 'cat-' + x.id === id);
       const [txt, p] = c ? fraseCat(c) : FRASES[id] || [];
       if (p) e2.poseBase = p;
-      if (txt && !e2.ocupado && !e2.dormido) decir(txt, p, 2800);
+      // (ya no anuncia cada sección: solo cambia su pose de reposo)
     }
-    // al bajar, corre (y se inclina); al quedarse quieto, vuelve a su pose
-    let tScroll, yAnt = scrollY;
+    // al mover la página E2 no hace nada (solo, si estaba en una tarjeta, vuelve a su rincón)
+    let yAnt = scrollY;
     addEventListener('scroll', () => {
       const dy = scrollY - yAnt; yAnt = scrollY; e2.ultimo = Date.now();
-      if (e2.ocupado && e2.enMenu && Math.abs(dy) > 2) { e2.cancelado = true; M.getAnimations().forEach((x) => x.cancel()); C.getAnimations().forEach((x) => x.cancel()); return; }
-      if (e2.ocupado || e2.arrastre || e2.escondido || QUIETO) return;
-      if (e2.dormido) despertar('¡Uy! ¿Ya nos vamos? 🏃');
-      pose(IMG, 'corre'); M.classList.add('corriendo');
-      clearTimeout(tScroll); tScroll = setTimeout(() => { M.classList.remove('corriendo'); pose(IMG, e2.poseBase); }, 380);
+      if (e2.ocupado && e2.enMenu && Math.abs(dy) > 2) { e2.cancelado = true; M.getAnimations().forEach((x) => x.cancel()); C.getAnimations().forEach((x) => x.cancel()); }
     }, { passive: true });
     addEventListener('resize', () => { e2.x = Math.min(e2.x, maxX()); ubicar(); });
     window.E2 = { hacer, dormir, despertar, ir: (x, o) => ir(x, 0, o) }; // para probar desde la consola: E2.hacer('bailar')
