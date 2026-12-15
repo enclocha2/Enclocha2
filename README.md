@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v91)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v92)
 
 | Ruta | Qué es |
 |---|---|
@@ -373,3 +373,11 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **E2 más discreto**: más pequeño, vive en su rincón (abajo a la derecha) y vuelve ahí después de cada cosa; hace algo solo cada ~14 s y solo cosas cortas y abajo (escalar y el globo solo si lo tocan); al tocar un producto ya no cruza la pantalla; globos de texto más cortos. **Doble toque**: se esconde en el borde ("¡Me escondo!"); un toque lo trae de vuelta. La carta tiene espacio abajo para que no tape lo último.
 - **Latas** con su nombre (gaseosas en lata, cervezas en lata con sus colores, FourLoko, energizantes). Gaseosas, soda y agua con el nombre en la etiqueta.
 - **Vaporizadores** (categoría con "vape/vapo/vaporizador/pod" o nombres como Elf Bar, Ignite, Waka, Lost Mary…): dibujo de vape desechable del color de su sabor, con el nombre, luz que titila y vapor que sale.
+
+## v92 · E2 juega con la carta
+- **Clavado**: salta en arco y se mete en un vaso de granizado (un sabor o el de "Escoge tu granizado"); el vaso se sacude y salpica hielo, y sale diciendo qué tan rico está ese sabor. Si el cliente **toca un sabor**, E2 se tira de clavado a ese.
+- **Escala una tarjeta** de la orilla por el borde, se sienta arriba y comenta el producto y su precio; luego se baja.
+- **Se cuelga de un título** de sección por la orilla izquierda, se columpia y se resbala.
+- **¡Sorpresa!**: sale de golpe por el borde derecho a la altura de una tarjeta y la sacude.
+- **Baja del techo** con su cuerda por la orilla derecha.
+- Nunca se queda parado en medio: todo pasa por las orillas o en el aire, y siempre vuelve a su rincón. Si el cliente mueve la carta en medio de una de estas, E2 vuelve de una a su rincón. Si lo sueltan en medio después de arrastrarlo, camina a la orilla más cercana.

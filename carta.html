@@ -461,8 +461,8 @@
     function ubicar() { M.style.transform = `translate3d(${e2.x}px, ${-e2.y}px, 0)`; M.classList.toggle('a-der', e2.x > innerWidth / 2 - 48); M.classList.toggle('a-izq', e2.x <= innerWidth / 2 - 48); }
     function mirar(dir) { e2.dir = dir; C.style.transform = `scaleX(${dir > 0 ? -1 : 1})`; } // las poses miran a la izquierda: se voltea para ir a la derecha
     // mover con animación (devuelve cuando llega)
-    async function ir(x, y = e2.y, { ms, modo = 'andando', p = 'camina', curva = 'linear' } = {}) {
-      x = Math.max(0, Math.min(maxX(), x));
+    async function ir(x, y = e2.y, { ms, modo = 'andando', p = 'camina', curva = 'linear', libre = false } = {}) {
+      if (!libre) x = Math.max(0, Math.min(maxX(), x)); // libre: puede salirse por el borde (para asomarse)
       const dist = Math.hypot(x - e2.x, y - e2.y); if (dist < 2) return;
       ms ??= Math.max(350, dist / (modo === 'corriendo' ? 0.55 : 0.18));
       if (Math.abs(x - e2.x) > 4) mirar(x > e2.x ? 1 : -1);
@@ -470,8 +470,29 @@
       M.classList.toggle('a-der', x > innerWidth / 2 - 48); M.classList.toggle('a-izq', x <= innerWidth / 2 - 48); // el globo de texto hacia donde hay espacio
       const de = `translate3d(${e2.x}px, ${-e2.y}px, 0)`, a = `translate3d(${x}px, ${-y}px, 0)`;
       await M.animate([{ transform: de }, { transform: a }], { duration: QUIETO ? 1 : ms, easing: curva }).finished.catch(() => {});
-      e2.x = x; e2.y = y; ubicar(); M.classList.remove(modo);
+      M.classList.remove(modo);
+      if (e2.cancelado) throw new Error('cancelado');
+      e2.x = x; e2.y = y; ubicar();
     }
+    // salto en arco hasta un punto (pasa por el aire, no se queda en medio)
+    async function arco(x, y, { ms = 750, alto = 90, p = 'yay', escala = null } = {}) {
+      x = Math.max(-anchoE2() * .3, Math.min(innerWidth - anchoE2() * .7, x)); y = Math.max(0, y);
+      if (Math.abs(x - e2.x) > 4) mirar(x > e2.x ? 1 : -1);
+      pose(IMG, p); M.classList.add('quieto');
+      const mx = (x + e2.x) / 2, my = Math.max(y, e2.y) + alto;
+      await M.animate([{ transform: `translate3d(${e2.x}px, ${-e2.y}px, 0)` }, { transform: `translate3d(${mx}px, ${-my}px, 0)`, offset: .5 }, { transform: `translate3d(${x}px, ${-y}px, 0)` }],
+        { duration: QUIETO ? 1 : ms, easing: 'ease-in-out' }).finished.catch(() => {});
+      M.classList.remove('quieto');
+      if (e2.cancelado) throw new Error('cancelado');
+      e2.x = x; e2.y = y; ubicar();
+    }
+    // posición de E2 para que sus pies queden en la altura "yPantalla" (coordenada de pantalla)
+    const yPies = (yPantalla) => Math.max(0, innerHeight - 4 - yPantalla);
+    // lo que se ve de la carta ahora (debajo de la barra de arriba y encima de E2)
+    const visibles = (sel, { margen = 90 } = {}) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 20 && r.top > 74 && r.bottom < innerHeight - margen && !el.closest('.oculto'); });
+    const enOrilla = (r) => r.right > innerWidth * .72 || r.left < innerWidth * .28; // tarjetas de las orillas (para no pararse en medio)
+    const sacude = (el) => el?.animate([{ transform: 'none' }, { transform: 'rotate(-3deg) scale(1.03)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(-2deg)' }, { transform: 'none' }], { duration: 600 });
+    const nombreDe = (el) => (el.querySelector('.c-nom, b')?.textContent || '').trim();
     const truco = (frames, ops) => QUIETO ? Promise.resolve() : C.animate(frames, ops).finished.catch(() => {});
     const saltar = (alto = 40) => truco([{ transform: `${C.style.transform} translateY(0)` }, { transform: `${C.style.transform} translateY(-${alto}px) scale(1.05, .95)`, offset: .4 }, { transform: `${C.style.transform} translateY(0) scale(.92, 1.08)`, offset: .75 }, { transform: C.style.transform }], { duration: 650, easing: 'ease-out' });
     let tDice;
@@ -563,16 +584,103 @@
         pose(IMG, 'ouch'); await saltar(18); await espera(400); pose(IMG, e2.poseBase);
       },
       async nevar() { decir(azar(['¡Navidad con granizado! ❄️🎄', '¡Que caiga nieve! ☃️', '¡Feliz Navidad! 🎅']), 'celebra', 2800); fx(['❄️', '❅', '❆', '⛄'], { n: 22, cae: true, dx: 40, dur: 2400 }); await saltar(30); await espera(1200); pose(IMG, e2.poseBase); },
+      // ---- Con la carta ----
+      // se tira de clavado a un granizado (un sabor o el vaso de "Escoge tu granizado") y sale feliz
+      async clavado(objetivo) {
+        let el = objetivo;
+        if (!el) { const op = visibles('.c-sabor .sc-vaso, .arma-vaso svg, #granizados .c-item .dib-vaso'); if (!op.length) return ACCIONES.asomarse(); el = azar(op); }
+        const card = el.closest('.c-sabor, .c-item, .arma') || el, vaso = el.matches('.c-sabor') ? el.querySelector('.sc-vaso') || el : el;
+        const r = vaso.getBoundingClientRect(), cx = r.left + r.width / 2 - anchoE2() / 2, cima = r.top + r.height * .18;
+        e2.enMenu = true;
+        decir(azar(['¡Al agua… digo, al granizado! 🤿', '¡Ese se ve delicioso! 😋', '¡Clavado! 🏊']), 'yay', 1800);
+        await arco(cx, yPies(cima) - anchoE2() * .35, { ms: 800, alto: 120, p: 'yay' });
+        await truco([{ transform: C.style.transform }, { transform: `${C.style.transform} scale(.2) translateY(60px)`, opacity: .2 }], { duration: 380, easing: 'ease-in', fill: 'forwards' });
+        fx(['💦', '💧', '🧊'], { n: 8, dy: -70, dx: 60 }); sacude(card);
+        await espera(900);
+        const sab = card.matches?.('.c-sabor') ? nombreDe(card) : '';
+        C.getAnimations().forEach((x) => x.cancel());
+        pose(IMG, 'celebra'); await truco([{ transform: `${C.style.transform} scale(.2) translateY(40px)` }, { transform: `${C.style.transform} scale(1.15) translateY(-20px)` }, { transform: C.style.transform }], { duration: 450, easing: 'ease-out' });
+        decir(sab ? `¡Mmm! El de <b>${esc(sab)}</b> está buenísimo 😋` : '¡Mmm! ¡Qué rico! 😋', 'celebra', 2400); fx(['✨', '🍧'], { n: 5, dy: -60 });
+        await espera(700);
+        await arco(maxX() - 4, 0, { ms: 850, alto: 110, p: 'yay' });
+        e2.enMenu = false;
+      },
+      // escala una tarjeta de la orilla por el borde, se sienta arriba y se baja
+      async escalarTarjeta() {
+        const op = visibles('.c-item, .c-sabor', { margen: 60 }).filter((el) => enOrilla(el.getBoundingClientRect()));
+        if (!op.length) return ACCIONES.asomarse();
+        const el = azar(op), r = el.getBoundingClientRect(), der = r.right > innerWidth / 2;
+        const x = der ? Math.min(maxX(), r.right - anchoE2() * .55) : Math.max(0, r.left - anchoE2() * .45);
+        e2.enMenu = true;
+        await ir(x, 0, { modo: 'corriendo', p: 'corre' }); mirar(der ? -1 : 1);
+        decir(azar(['¡Voy a subir! 🧗', '¡A escalar! 🧗', 'Desde arriba se ve mejor 👀']), 'escala', 1800);
+        await ir(x, yPies(r.top), { ms: 1600, modo: 'andando', p: 'escala', curva: 'ease-in-out' });
+        pose(IMG, azar(['rock', 'saluda', 'celebra'])); await saltar(12); sacude(el);
+        const nom = nombreDe(el); const pre = el.querySelector('.c-pre')?.textContent || '';
+        decir(nom ? `¡Este <b>${esc(nom)}</b>${pre ? ` (${esc(pre)})` : ''} está de lujo! 🤩` : '¡Qué vista! 🤩', null, 2600);
+        await espera(1900);
+        pose(IMG, 'yikes'); await ir(x, 0, { ms: 520, modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' });
+        pose(IMG, 'ouch'); await saltar(14); e2.enMenu = false;
+      },
+      // se cuelga de un título de sección (por la orilla izquierda) y se balancea
+      async colgarse() {
+        const op = visibles('.c-tit .ico, .c-sub', { margen: 160 });
+        if (!op.length) return ACCIONES.escalarTarjeta();
+        const el = azar(op), r = el.getBoundingClientRect();
+        const x = Math.max(0, Math.min(r.left - 4, innerWidth * .2));
+        e2.enMenu = true;
+        await arco(x, yPies(r.bottom + anchoE2() * .95), { ms: 900, alto: 60, p: 'escala' });
+        mirar(1); pose(IMG, 'escala'); decir(azar(['¡Me cuelgo de aquí! 🐒', '¡Wiii, columpio! 🎢', '¡No me suelto! 😬']), null, 2200);
+        C.style.transformOrigin = '50% 0';
+        await truco([{ transform: `${C.style.transform} rotate(0)` }, { transform: `${C.style.transform} rotate(16deg)` }, { transform: `${C.style.transform} rotate(-16deg)` }, { transform: `${C.style.transform} rotate(10deg)` }, { transform: `${C.style.transform} rotate(0)` }], { duration: 2000, easing: 'ease-in-out' });
+        C.style.transformOrigin = '';
+        sacude(el.closest('.c-tit, .c-sub') || el);
+        pose(IMG, 'yikes'); decir('¡Se me resbaló la mano! 😱', null, 1400);
+        await ir(x, 0, { ms: 560, modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' });
+        pose(IMG, 'ouch'); fx('⭐', { n: 4, dy: -40 }); await saltar(16); e2.enMenu = false;
+      },
+      // sale de detrás de una tarjeta de la orilla: ¡sorpresa!
+      async sorpresa() {
+        const op = visibles('.c-item, .c-sabor', { margen: 60 }).filter((el) => el.getBoundingClientRect().right > innerWidth * .72);
+        const el = op.length ? azar(op) : null, r = el?.getBoundingClientRect();
+        const fy = r ? r.top + r.height * .75 : innerHeight * .5;
+        e2.enMenu = true;
+        e2.x = innerWidth + 10; e2.y = yPies(fy); ubicar(); mirar(-1); pose(IMG, 'yay');
+        const asom = innerWidth - anchoE2() * .7;
+        await ir(asom, e2.y, { ms: 260, modo: 'quieto', p: 'yay', curva: 'cubic-bezier(.2,1.6,.4,1)', libre: true });
+        M.classList.add('a-der'); M.classList.remove('a-izq'); decir(azar(['¡Buu! 👻', '¡Sorpresa! 🎉', '¡Te pillé! 😜']), null, 1600); sacude(el); fx(['🎉', '✨'], { n: 5, dy: -50 });
+        await espera(1300);
+        await ir(innerWidth + 10, e2.y, { ms: 250, modo: 'quieto', p: 'yay', curva: 'ease-in', libre: true });
+        e2.x = innerWidth + 10; e2.y = 0; ubicar();
+        await ir(maxX() - 4, 0, { ms: 700, modo: 'andando', p: 'camina' }); e2.enMenu = false;
+      },
+      // baja del techo colgado de su cuerda, por la orilla derecha
+      async desdeArriba() {
+        e2.enMenu = true;
+        e2.x = maxX() - 2; e2.y = innerHeight + 10; ubicar(); mirar(-1);
+        const hasta = yPies(innerHeight * .4);
+        await ir(e2.x, hasta, { ms: 900, modo: 'quieto', p: 'escala', curva: 'cubic-bezier(.2,1.2,.4,1)' });
+        decir(azar(['¡Hola desde arriba! 🧗', '¿Ya probaste el Mango Loco? 🥭', '¡Llegó el hielo! 🧊']), null, 2200);
+        await truco([{ transform: `${C.style.transform} rotate(0)` }, { transform: `${C.style.transform} rotate(8deg)` }, { transform: `${C.style.transform} rotate(-8deg)` }, { transform: `${C.style.transform} rotate(0)` }], { duration: 1600 });
+        await ir(e2.x, 0, { ms: 650, modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' });
+        pose(IMG, 'ouch'); await saltar(14); e2.enMenu = false;
+      },
       async saludar() { mirar(-1); decir(azar(['¡Hola! 👋 ¿Qué se te antoja hoy?', '¡Bienvenido a Enclocha 2! 💜', '¿Ya escogiste tu granizado? 🍧']), 'saluda', 3000); await saltar(20); },
     };
     // solo cosas cortas y abajo, para no tapar la carta (escalar y el globo solo si lo tocan)
-    const PESOS = [['pasear', 4], ['bailar', 2], ['saltar', 2], ['girar', 1], ['voltereta', 1], ['asomarse', 2], ['derretirse', 1], ['nevar', 2], ['saludar', 1]];
+    const PESOS = [['clavado', 4], ['escalarTarjeta', 3], ['colgarse', 2], ['sorpresa', 2], ['desdeArriba', 1], ['pasear', 1], ['bailar', 1], ['saltar', 1], ['voltereta', 1], ['asomarse', 1], ['derretirse', 1], ['nevar', 1]];
     function accionAlAzar() { let t = Math.random() * PESOS.reduce((a, [, w]) => a + w, 0); for (const [k, w] of PESOS) { if ((t -= w) < 0) return k; } return 'pasear'; }
-    async function hacer(nombre) {
+    async function hacer(nombre, ...args) {
       if (e2.ocupado || e2.arrastre) return;
       if (e2.dormido) { e2.dormido = false; M.classList.remove('dormido'); }
       e2.ocupado = true;
-      try { await ACCIONES[nombre](); if (e2.x < maxX() - 160 || e2.y > 0) await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina' }); } catch { /* nada */ } finally { e2.ocupado = false; C.getAnimations().forEach((a) => a.cancel()); mirar(-1); pose(IMG, e2.poseBase); }
+      try { await ACCIONES[nombre](...args); if (e2.x < maxX() - 160 || e2.y > 0) await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina' }); }
+      catch { /* cancelado o falló: vuelve a su rincón */ }
+      finally {
+        C.getAnimations().forEach((a) => a.cancel()); M.getAnimations().forEach((a) => a.cancel()); C.style.transformOrigin = '';
+        if (e2.cancelado || e2.y > 0 || e2.x < 0 || e2.x > maxX()) { e2.x = maxX() - 4; e2.y = 0; ubicar(); }
+        e2.cancelado = false; e2.enMenu = false; e2.ocupado = false; mirar(-1); pose(IMG, e2.poseBase);
+      }
     }
     // dormirse si nadie hace nada
     async function dormir() {
@@ -585,13 +693,13 @@
     if (!QUIETO) setInterval(() => {
       if (document.hidden || e2.arrastre) return;
       if (Date.now() - e2.ultimo > 35000) return dormir();
-      if (!e2.dormido && !e2.ocupado && !e2.escondido && Math.random() < .4) hacer(accionAlAzar());
-    }, 14000);
+      if (!e2.dormido && !e2.ocupado && !e2.escondido && !inicio && Math.random() < .5) hacer(accionAlAzar());
+    }, 11000);
     const actividad = () => { e2.ultimo = Date.now(); };
     ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, actividad, { passive: true }));
 
     // tocar a E2: reacciona (o se despierta)
-    const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch', 'saltar'], ['¡Uy! Casi me derrito 🫠', 'yikes', 'derretirse'], ['¡Oof! Qué calor… ¿un granizado? 🧊', 'oof', 'girar'], ['¡Voy subiendo por más hielo! 🧗', 'escala', 'escalar'], ['¡Yeah! 🤘', 'rock', 'bailar'], ['¡Mira, mira! 🤸', 'yay', 'voltereta'], ['¡Me voy de paseo! 🎈', 'yay', 'globo'], ['¡Que nieve! ❄️', 'celebra', 'nevar']];
+    const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch', 'saltar'], ['¡Uy! Casi me derrito 🫠', 'yikes', 'derretirse'], ['¡Oof! Qué calor… ¿un granizado? 🧊', 'oof', 'girar'], ['¡Voy subiendo por más hielo! 🧗', 'escala', 'escalar'], ['¡Yeah! 🤘', 'rock', 'bailar'], ['¡Mira, mira! 🤸', 'yay', 'voltereta'], ['¡Me voy de paseo! 🎈', 'yay', 'globo'], ['¡Que nieve! ❄️', 'celebra', 'nevar'], ['¡Voy por un granizado! 🏊', 'yay', 'clavado'], ['¡A escalar la carta! 🧗', 'escala', 'escalarTarjeta']];
     let nChiste = 0;
     async function esconder() {
       if (e2.ocupado) return; e2.escondido = true; e2.ocupado = true;
@@ -632,12 +740,14 @@
       const alto = e2.y;
       if (alto > 10) { await ir(e2.x, 0, { ms: Math.min(900, 250 + alto * 1.4), modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' }); pose(IMG, 'ouch'); decir('¡Ouch! 🤕', null, 1600); fx('⭐', { n: 5, dy: -40 }); await saltar(Math.min(50, alto / 5)); }
       e2.arrastre = false; await espera(700); pose(IMG, e2.poseBase);
+      if (e2.x > innerWidth * .2 && e2.x < maxX() - innerWidth * .2) { e2.ocupado = true; try { await ir(e2.x > innerWidth / 2 - anchoE2() / 2 ? maxX() - 4 : 4, 0, { modo: 'andando', p: 'camina' }); } catch {} e2.ocupado = false; } // nunca se queda en medio
     });
     IMG.addEventListener('pointercancel', () => { inicio = null; e2.arrastre = false; M.classList.remove('arrastrado'); });
 
     // cuando el cliente toca algo, E2 camina hasta allá
-    async function irA() {
+    async function irA(el) {
       if (QUIETO || e2.arrastre || e2.escondido || e2.ocupado) return;
+      if (el?.matches?.('.c-sabor') && !e2.dormido) return hacer('clavado', el);
       despertar('¡Uy, me desperté! 😳'); saltar(26); // celebra desde su rincón, sin tapar la carta
     }
 
@@ -659,6 +769,7 @@
     let tScroll, yAnt = scrollY;
     addEventListener('scroll', () => {
       const dy = scrollY - yAnt; yAnt = scrollY; e2.ultimo = Date.now();
+      if (e2.ocupado && e2.enMenu && Math.abs(dy) > 2) { e2.cancelado = true; M.getAnimations().forEach((x) => x.cancel()); C.getAnimations().forEach((x) => x.cancel()); return; }
       if (e2.ocupado || e2.arrastre || e2.escondido || QUIETO) return;
       if (e2.dormido) despertar('¡Uy! ¿Ya nos vamos? 🏃');
       pose(IMG, 'corre'); M.classList.add('corriendo');
@@ -677,7 +788,7 @@
       if (e.target.closest('.c-btns, button, a')) return;
       const el = e.target.closest('.c-item, .c-sabor'); if (!el) return;
       el.classList.remove('toque'); void el.offsetWidth; el.classList.add('toque');
-      irA();
+      irA(el);
       document.querySelectorAll('.elegido').forEach((x) => x !== el && x.classList.remove('elegido'));
       el.classList.toggle('elegido');
       if (!el.classList.contains('elegido')) return;
