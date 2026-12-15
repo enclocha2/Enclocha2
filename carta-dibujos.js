@@ -211,7 +211,7 @@ const GASEOSAS = [
 const ENERGIZANTES = [
   [/red ?bull/, '#1b3a8c', '#c9cfd8', '#e8102a'],
   [/monster/, '#16141a', '#16141a', '#7CFF2b'],
-  [/vive ?100|vive100/, '#e8102a', '#16141a', '#ffd23a'],
+  [/vive ?100|vive100/, '#4cd137', '#0f7a2a', '#ffd23a'], // Vive 100: verde
   [/speed/, '#16141a', '#e8102a', '#2fb5ff'],
   [/volt/, '#ffd400', '#16141a', '#7CFF2b'],
   [/predator/, '#c99a2e', '#16141a', '#ffd23a'],

@@ -409,10 +409,10 @@
       if (!ts.length || !ss.length) return '';
       arma.tam = ts.some((t) => t.id === arma.tam) ? arma.tam : ts[Math.min(1, ts.length - 1)].id;
       arma.sab = arma.sab.filter((id) => ss.some((x) => x.id === id));
-      if (!arma.sab.length) arma.sab = ss.slice(0, 2).map((x) => x.id);
+      // el vaso arranca vacío: el cliente lo llena tocando los sabores
       return `<div class="arma" id="arma">
         <div class="arma-vaso">${vasoArma()}<div class="arma-ings" id="armaIngs"></div></div>
-        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Escoge el tamaño y hasta 3 sabores: mira cómo queda.</span>
+        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Escoge el tamaño y mezcla los sabores que quieras: mira cómo se llena.</span>
           <div class="apaso">1. Tamaño</div>
           <div class="chips" id="armaTam">${ts.map((t) => `<button type="button" data-atam="${esc(t.id)}" class="${t.id === arma.tam ? 'on' : ''}">${esc(t.nombre)}</button>`).join('')}</div>
           <div class="apaso">2. Sabores</div>
@@ -421,7 +421,7 @@
         </div></div>`;
     }
     function vasoArma() {
-      const capas = [0, 1, 2].map((k) => `<rect class="capa" data-k="${k}" x="0" y="60" width="120" height="120" fill="#fff" style="transform: translateY(110px)"/>`).reverse().join('');
+      const capas = Array.from({ length: Math.max(1, D.sabores.length) }, (_, k) => k).map((k) => `<rect class="capa" data-k="${k}" x="0" y="60" width="120" height="120" fill="#fff" style="transform: translateY(110px)"/>`).reverse().join('');
       return `<svg viewBox="-10 -10 140 185" aria-hidden="true"><defs>
           <clipPath id="armaClip"><path d="M24 62 L96 62 L86 156 Q85 162 79 162 L41 162 Q35 162 34 156 Z"/></clipPath>
           <clipPath id="armaDomo"><path d="M30 62 Q30 22 60 20 Q90 22 90 62 Z"/></clipPath></defs>
@@ -463,7 +463,7 @@
       $('#armaDulces').style.opacity = n ? 1 : 0;
       $('#armaOla').style.transform = n ? 'translateY(62px)' : 'translateY(162px)';
       $('#armaPrecio').textContent = pesos(t.precio);
-      $('#armaTxt').textContent = n ? `${t.nombre} de ${sab.map((x) => nombreCorto(x.nombre)).join(' + ')}` : 'Escoge al menos un sabor';
+      $('#armaTxt').textContent = n ? `${t.nombre} de ${sab.map((x) => nombreCorto(x.nombre)).join(' + ')}` : 'Tu vaso está vacío: toca los sabores para llenarlo 👇';
       // los ingredientes de los sabores escogidos aparecen alrededor del vaso
       const ings = [...new Set(sab.flatMap((x) => ingredientesDe(x.nombre)))].slice(0, 4);
       $('#armaIngs').innerHTML = ings.map((i, k) => { const d = dibujoIngrediente(i); return d ? `<div class="ai ai${k}" title="${esc(i)}">${d}</div>` : ''; }).join('');
@@ -474,7 +474,7 @@
       if (b.dataset.asab) {
         const id = b.dataset.asab;
         if (arma.sab.includes(id)) arma.sab = arma.sab.filter((x) => x !== id);
-        else { arma.sab.push(id); if (arma.sab.length > 3) arma.sab.shift(); }
+        else arma.sab.push(id); // se pueden mezclar todos los sabores
         document.querySelectorAll('#armaSab button').forEach((x) => x.classList.toggle('on', arma.sab.includes(x.dataset.asab)));
       }
       animarArma();

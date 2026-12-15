@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v95)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v96)
 
 | Ruta | Qué es |
 |---|---|
@@ -397,3 +397,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v95 · Sin jeringas en la carta
 - La "Adición jeringa" (y cualquier producto o adicional con "jeringa" en el nombre) ya no sale en la carta de clientes. Se sigue pudiendo vender desde Tomar pedido; para quitarla del todo, se desactiva en Productos.
+
+## v96 · Vaso vacío al empezar · mezclar todos los sabores · Vive 100 verde
+- "Escoge tu granizado" arranca con el **vaso vacío** ("Tu vaso está vacío: toca los sabores para llenarlo"); se llena por capas a medida que el cliente toca sabores.
+- Se pueden **mezclar todos los sabores** (antes máximo 3): una capa de color por cada sabor.
+- El **Vive 100** se dibuja verde.
