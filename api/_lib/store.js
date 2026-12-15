@@ -688,3 +688,24 @@ export async function quitarComprobante(clave) {
   await borrarAdjunto(clave);
   return ids;
 }
+
+// ---------- Carta para clientes: qué se oculta y fotos (sin fondo) de cada cosa ----------
+// carta = { ocultos: ['p:aguila', 's:mango-loco', ...], fotos: { 'p:aguila': 1734300000000, ... } }
+export async function leerCarta() {
+  const c = redis ? await redis.get(K('carta')) : M().carta;
+  const o = (typeof c === 'string' ? JSON.parse(c) : c) || {};
+  return { ocultos: Array.isArray(o.ocultos) ? o.ocultos : [], fotos: o.fotos && typeof o.fotos === 'object' ? o.fotos : {} };
+}
+export async function guardarCarta(c) {
+  if (redis) await redis.set(K('carta'), JSON.stringify(c)); else M().carta = structuredClone(c);
+  return c;
+}
+export async function leerFotoCarta(clave) {
+  return redis ? await redis.get(K(`carta:foto:${clave}`)) : M().cartaFotos?.[clave] || null;
+}
+export async function guardarFotoCarta(clave, data) {
+  if (redis) await redis.set(K(`carta:foto:${clave}`), data); else (M().cartaFotos ||= {})[clave] = data;
+}
+export async function borrarFotoCarta(clave) {
+  if (redis) await redis.del(K(`carta:foto:${clave}`)); else if (M().cartaFotos) delete M().cartaFotos[clave];
+}

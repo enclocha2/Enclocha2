@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v81)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v82)
 
 | Ruta | Qué es |
 |---|---|
@@ -322,3 +322,11 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - En Compras, los botones ✏️ editar y 🗑 borrar solo le salen a **Stiv**, y la API también rechaza a los demás ("Solo Stiv puede corregir o borrar compras").
 - En cada compra, Stiv tiene **💳 Cambiar pago**: cambia toda la factura a efectivo, transferencia, las dos (escribiendo cuánto de cada una) u otro. El cierre de caja se ajusta solo (únicamente descuenta lo que quede en efectivo si salió de Ventas).
 - API: `PUT /api/compras?r=pago` `{ factura, fecha, pago, efectivo }` (solo Stiv). Al cambiar a un pago que no es "las dos", se borra el `efectivo` guardado.
+
+## v82 · Carta para clientes (animada)
+- Página pública **/carta** (sin iniciar sesión; para otra sede: `/carta?sede=<id>`): logo, "Hoy estamos atendiendo", botón para pedir a domicilio y una barra para saltar entre secciones.
+- **🎨 Arma tu granizado**: el cliente escoge tamaño (el vaso crece) y hasta 3 sabores (el vaso se llena por capas con el color de cada sabor) y ve el precio.
+- Secciones: Granizados (tamaños, promociones, jueves, recargas, especiales), **Sabores** (cada uno con su color), Adicionales, y cada categoría de Productos (cervezas, licor…). Solo sale lo activo y con precio.
+- Dibujos sin fondo hechos en la app (`carta-dibujos.js`, genéricos, sin marcas). Todo con animaciones: entradas al bajar, vasos flotando, burbujas de colores, precios con brillo (se apagan si el celular pide "reducir movimiento").
+- Stiv (o quien tenga permiso de Productos) ve la carta con botones: 📷 subir foto (se le **quita el fondo** automáticamente en el celular, con barra para ajustar), 🗑 volver al dibujo, 🙈/👁 ocultar o mostrar; además copiar link y QR para imprimir. Menú: "📖 Carta para clientes". Domicilios tiene "Ver la carta completa".
+- API `api/carta.js`: GET carta · GET `?foto=CLAVE&v=N` · PUT `{clave, foto}` · DELETE `?clave=` · PATCH `{clave, oculto}`. Claves `t:` presentación, `s:` sabor, `x:` adicional, `p:` producto.
