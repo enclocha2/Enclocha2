@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v87)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v88)
 
 | Ruta | Qué es |
 |---|---|
@@ -352,3 +352,7 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Las **promociones** salen apagadas en la carta: Stiv las ve marcadas "Promo apagada" y con 👁 las activa (🙈 las vuelve a quitar). Se guarda en `carta.activas`.
 - El inicio de la carta vuelve a ser el de la primera versión (logo flotando, "Nuestra carta", estado y botón de domicilio). E2 sigue abajo a la derecha.
 - **Gaseosas** se dibujan como botella plástica y **energizantes** como lata alta con rayo (Vive 100 y Volt en botellita), con los colores según el nombre: Coca-Cola, Pepsi, Colombiana, Manzana, Uva, Naranja, Sprite/7up, Quatro, Ginger, Pony Malta, Soda, Agua, Hit/jugos, té, hidratantes, Red Bull, Monster, Vive 100, Speed, Volt, Predator, Burn, Amper. Sin logos.
+
+## v88 · Carta como la v82 + promociones de verdad ocultas
+- La carta vuelve a la interfaz de la **v82** (Granizados con "Arma tu granizado" → Sabores → Adicionales → bebidas), conservando: E2 abajo a la derecha, el sticker en los vasos (también en el de Arma tu granizado) y los dibujos de gaseosas y energizantes.
+- **Promociones**: las apagadas ya no salen en la carta para nadie (tampoco para Stiv). Son promoción: la sección "Promociones" y cualquier tamaño, producto o categoría con "promo" o "2x1" en el nombre. Stiv las prende y apaga en el panel "🔥 Promociones" de la carta (✅ Activa / ⏸️ Apagada).

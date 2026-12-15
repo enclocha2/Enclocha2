@@ -19,28 +19,35 @@ const leer = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}
 const ip = (req) => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
 
 // Lo que sale en la carta (no sale: lo inactivo, lo que no tiene precio, ni "Otros" que se escribe a mano)
+// Promociones (sección "Promociones", o nombre/categoría con "promo" o "2x1"): NO salen hasta que Stiv las activa.
+const ES_PROMO = /promo|2\s*x\s*1/i;
 function armarCarta(cfg, carta, editor) {
   const oc = new Set(carta.ocultos), act = new Set(carta.activas);
-  // Las promociones arrancan ocultas: solo salen cuando Stiv las activa (👁) en la carta
-  const apagado = (clave, sec) => oc.has(clave) || (sec === 'Promociones' && !act.has(clave));
-  const marca = (clave, o, sec) => ({ ...o, clave, foto: carta.fotos[clave] || 0, ...(apagado(clave, sec) ? { oculto: true } : {}), ...(sec === 'Promociones' ? { promo: true } : {}) });
-  const ver = (o) => editor || !o.oculto;
+  const promos = [];
+  const marca = (clave, o, promo, donde) => {
+    const it = { ...o, clave, foto: carta.fotos[clave] || 0, ...(oc.has(clave) ? { oculto: true } : {}) };
+    if (promo) { const activa = act.has(clave) && !oc.has(clave); promos.push({ clave, nombre: o.nombre, precio: o.precio, donde, activa }); if (!activa) return null; delete it.oculto; it.promo = true; }
+    return it;
+  };
+  const ver = (o) => o && (editor || !o.oculto);
   const secciones = SECCIONES.map((sec) => ({
     nombre: sec,
     items: cfg.tamanos.filter((t) => t.activo && t.precio > 0 && (t.seccion || 'Tamaños') === sec)
-      .map((t) => marca('t:' + t.id, { id: t.id, nombre: t.nombre, precio: t.precio }, sec)).filter(ver),
+      .map((t) => marca('t:' + t.id, { id: t.id, nombre: t.nombre, precio: t.precio }, ES_PROMO.test(sec) || ES_PROMO.test(t.nombre), 'Granizados · ' + sec)).filter(ver),
   })).filter((s) => s.items.length);
   const usadas = new Set(cfg.productos.map((p) => p.categoria));
-  return {
+  const out = {
     granizados: secciones,
     sabores: cfg.sabores.filter((s) => s.activo).map((s) => marca('s:' + s.id, { id: s.id, nombre: s.nombre })).filter(ver),
     adicionales: cfg.toppings.filter((t) => t.activo && t.precio > 0).map((t) => marca('x:' + t.id, { id: t.id, nombre: t.nombre, grupo: t.grupo, precio: t.precio })).filter(ver),
     categorias: cfg.categorias.filter((c) => usadas.has(c.id)).map((c) => ({
       id: c.id, nombre: c.nombre, icono: c.icono,
       items: cfg.productos.filter((p) => p.categoria === c.id && p.activo && p.precio > 0 && p.id !== 'otro')
-        .map((p) => marca('p:' + p.id, { id: p.id, nombre: p.nombre, precio: p.precio })).filter(ver),
+        .map((p) => marca('p:' + p.id, { id: p.id, nombre: p.nombre, precio: p.precio }, ES_PROMO.test(c.nombre) || ES_PROMO.test(p.nombre), c.nombre)).filter(ver),
     })).filter((c) => c.items.length),
   };
+  if (editor) out.promos = promos; // solo Stiv: la lista para prender o apagar cada promoción
+  return out;
 }
 
 async function handler(req, res) {
