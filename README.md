@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v96)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v98)
 
 | Ruta | Qué es |
 |---|---|
@@ -402,3 +402,11 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - "Escoge tu granizado" arranca con el **vaso vacío** ("Tu vaso está vacío: toca los sabores para llenarlo"); se llena por capas a medida que el cliente toca sabores.
 - Se pueden **mezclar todos los sabores** (antes máximo 3): una capa de color por cada sabor.
 - El **Vive 100** se dibuja verde.
+
+## v97 · Los sabores van arriba
+- En la carta, la sección **Sabores** va primero (antes de Granizados); la barra de arriba sigue el mismo orden.
+- En "Escoge tu granizado": **1. Sabores** y luego **2. Tamaño**.
+
+## v98 · Sabores solo arriba, con lo que trae cada uno
+- Se quitó la sección "Sabores" de abajo: los sabores están arriba, en "Escoge tu granizado".
+- Cada botón de sabor muestra su descripción (lo que va entre paréntesis en Productos), ej. "Mango Loco · Monster mango + Tequila".

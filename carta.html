@@ -117,7 +117,12 @@
     .chips button { border: 2px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .07); color: var(--ink); font-weight: 800; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-family: inherit; font-size: .95rem; transition: transform .15s, background .2s, border-color .2s; }
     .chips button:active { transform: scale(.94); }
     .chips button.on { background: var(--grad); border-color: transparent; }
-    .chips.sab button { display: inline-flex; align-items: center; gap: 7px; }
+    .chips.sab { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    .chips.sab button { display: flex; align-items: center; gap: 9px; text-align: left; border-radius: 16px; padding: 9px 12px; }
+    .chips.sab button i { flex: none; }
+    .chips.sab .sab-txt { display: grid; gap: 1px; line-height: 1.15; }
+    .chips.sab .sab-txt small { font-weight: 700; font-size: .78rem; color: var(--muted); }
+    .chips.sab button.on .sab-txt small { color: #fff; opacity: .9; }
     .chips.sab button i { width: 16px; height: 16px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 10px var(--sc); }
     .chips.sab button.on { background: color-mix(in srgb, var(--sc) 45%, transparent); border-color: var(--sc); }
     .arma-total { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
@@ -333,19 +338,14 @@
     const composicionSabor = (s) => `<div class="sc-vaso">${dibujoSabor(s)}</div>${ingredientesDe(s.nombre).slice(0, 3).map((i, k) => { const d = dibujoIngrediente(i); return d ? `<div class="sc-ing k${k}" title="${esc(i)}">${d}</div>` : ''; }).join('')}`;
     function pintar() {
       const secs = [];
-      // Granizados
+      // (los sabores van arriba, dentro de "Escoge tu granizado", con lo que trae cada uno)
+      // Granizados (Escoge tu granizado, promos, especiales…)
       if (D.granizados.length) {
         secs.push(['granizados', '🍧 Granizados', `<section class="c-sec acc-pink" id="granizados">
           <div class="c-tit"><span class="ico">🍧</span><h2>Granizados<small>Frescos, de colores y con dulces</small></h2></div>
           ${htmlArma()}
           ${D.granizados.filter((s) => s.nombre !== 'Tamaños').map((s) => `<h3 class="c-sub">${esc(SUB[s.nombre]?.[0] || s.nombre)}${SUB[s.nombre]?.[1] ? ` <small>${SUB[s.nombre][1]}</small>` : ''}</h3>
             <div class="c-grid">${s.items.map((t) => tarjeta({ ...t, nombre: nombreTam(t, s.nombre) }, dibujoPresentacion({ ...t, seccion: s.nombre }, D.sabores))).join('')}</div>`).join('')}
-        </section>`]);
-      }
-      if (D.sabores.length) {
-        secs.push(['sabores', '🍓 Sabores', `<section class="c-sec acc-ice" id="sabores">
-          <div class="c-tit"><span class="ico">🍓</span><h2>Sabores<small>Tu granizado puede llevar uno o varios</small></h2></div>
-          <div class="c-sabores">${D.sabores.map((s) => `<div class="c-sabor${s.oculto ? ' oculto' : ''}" style="--sc:${colorSabor(s.nombre)[0]}55">${btns(s)}<div class="c-img${foto(s) ? '' : ' sab-comp'}">${foto(s) || composicionSabor(s)}</div><b>${esc(nombreCorto(s.nombre))}</b>${ingredientesDe(s.nombre).length ? `<small class="sc-con">con ${esc(ingredientesDe(s.nombre).join(' + '))}</small>` : ''}</div>`).join('')}</div>
         </section>`]);
       }
       if (D.adicionales.length) {
@@ -412,11 +412,11 @@
       // el vaso arranca vacío: el cliente lo llena tocando los sabores
       return `<div class="arma" id="arma">
         <div class="arma-vaso">${vasoArma()}<div class="arma-ings" id="armaIngs"></div></div>
-        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Escoge el tamaño y mezcla los sabores que quieras: mira cómo se llena.</span>
-          <div class="apaso">1. Tamaño</div>
+        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Mezcla los sabores que quieras y escoge el tamaño: mira cómo se llena.</span>
+          <div class="apaso">1. Sabores</div>
+          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i><span class="sab-txt"><b>${esc(nombreCorto(x.nombre))}</b>${ingredientesDe(x.nombre).length ? `<small>${esc(ingredientesDe(x.nombre).join(' + '))}</small>` : ''}</span></button>`).join('')}</div>
+          <div class="apaso">2. Tamaño</div>
           <div class="chips" id="armaTam">${ts.map((t) => `<button type="button" data-atam="${esc(t.id)}" class="${t.id === arma.tam ? 'on' : ''}">${esc(t.nombre)}</button>`).join('')}</div>
-          <div class="apaso">2. Sabores</div>
-          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i>${esc(nombreCorto(x.nombre))}</button>`).join('')}</div>
           <div class="arma-total"><b id="armaPrecio"></b><span id="armaTxt"></span></div>
         </div></div>`;
     }
