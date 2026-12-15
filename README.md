@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v85)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v86)
 
 | Ruta | Qué es |
 |---|---|
@@ -342,3 +342,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v85 · Sticker de la marca en los vasos de la carta
 - Los vasos de granizado dibujados en la carta (tamaños, promociones, jueves, recargas y sabores) llevan pegado el sticker de Enclocha 2 sin fondo (`img/sticker-vaso.webp`). Para cambiarlo por otro (p. ej. después de Navidad), se reemplaza ese archivo con uno del mismo nombre.
+
+## v86 · Carta en orden: sabores → tamaños animados
+- Orden de la carta: **1. Escoge tu sabor** → **2. Escoge tu tamaño** → Más granizados (promociones, jueves, recargas, especiales) → Adicionales → bebidas.
+- Tamaños en una **vitrina de vasos animados**: uno al lado del otro, más altos entre más onzas, con el sticker; se llenan (con olas y burbujas) cuando aparecen en pantalla.
+- Al tocar un sabor, los vasos se vacían y se vuelven a llenar con el color de ese sabor; al tocar un vaso, brinca y E2 dice el tamaño, el sabor y el precio.
