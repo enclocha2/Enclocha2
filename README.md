@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v86)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v87)
 
 | Ruta | Qué es |
 |---|---|
@@ -347,3 +347,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Orden de la carta: **1. Escoge tu sabor** → **2. Escoge tu tamaño** → Más granizados (promociones, jueves, recargas, especiales) → Adicionales → bebidas.
 - Tamaños en una **vitrina de vasos animados**: uno al lado del otro, más altos entre más onzas, con el sticker; se llenan (con olas y burbujas) cuando aparecen en pantalla.
 - Al tocar un sabor, los vasos se vacían y se vuelven a llenar con el color de ese sabor; al tocar un vaso, brinca y E2 dice el tamaño, el sabor y el precio.
+
+## v87 · Promociones solo si se activan · inicio como antes · gaseosas y energizantes
+- Las **promociones** salen apagadas en la carta: Stiv las ve marcadas "Promo apagada" y con 👁 las activa (🙈 las vuelve a quitar). Se guarda en `carta.activas`.
+- El inicio de la carta vuelve a ser el de la primera versión (logo flotando, "Nuestra carta", estado y botón de domicilio). E2 sigue abajo a la derecha.
+- **Gaseosas** se dibujan como botella plástica y **energizantes** como lata alta con rayo (Vive 100 y Volt en botellita), con los colores según el nombre: Coca-Cola, Pepsi, Colombiana, Manzana, Uva, Naranja, Sprite/7up, Quatro, Ginger, Pony Malta, Soda, Agua, Hit/jugos, té, hidratantes, Red Bull, Monster, Vive 100, Speed, Volt, Predator, Burn, Amper. Sin logos.

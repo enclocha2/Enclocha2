@@ -694,7 +694,7 @@ export async function quitarComprobante(clave) {
 export async function leerCarta() {
   const c = redis ? await redis.get(K('carta')) : M().carta;
   const o = (typeof c === 'string' ? JSON.parse(c) : c) || {};
-  return { ocultos: Array.isArray(o.ocultos) ? o.ocultos : [], fotos: o.fotos && typeof o.fotos === 'object' ? o.fotos : {} };
+  return { ocultos: Array.isArray(o.ocultos) ? o.ocultos : [], activas: Array.isArray(o.activas) ? o.activas : [], fotos: o.fotos && typeof o.fotos === 'object' ? o.fotos : {} };
 }
 export async function guardarCarta(c) {
   if (redis) await redis.set(K('carta'), JSON.stringify(c)); else M().carta = structuredClone(c);

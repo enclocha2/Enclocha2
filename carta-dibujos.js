@@ -135,8 +135,80 @@ function vasoBebida({ liquido = '#ffb703', escarchado = false, espuma = true } =
     ${escarchado ? '<path d="M70 20 a12 12 0 1 1 0 24 a12 12 0 1 1 0 -24z" fill="#b6f23a"/><path d="M70 22 v20 M60 32 h20" stroke="#6fcf2a" stroke-width="2"/>' : ''}</svg>`;
 }
 
+
+// ---------- Gaseosas (botella plástica) y energizantes (lata alta) ----------
+// Colores según el nombre de cada una (sin logos). liquido, etiqueta, franja, tapa
+const GASEOSAS = [
+  [/coca|coke/, '#3b1a0e', '#e8102a', '#fff', '#e8102a'],
+  [/pepsi/, '#3b1a0e', '#1f4fd6', '#e8102a', '#1f4fd6'],
+  [/colombiana|kola|cola roman|roman/, '#d9821f', '#ff6a13', '#ffd23a', '#e8102a'],
+  [/manzana/, '#f0cf7a', '#d6142a', '#2fbf5a', '#d6142a'],
+  [/uva/, '#6a1fd6', '#7d2fd0', '#ffd23a', '#7d2fd0'],
+  [/naranja|tangelo|fanta|mandarina/, '#ff8a1f', '#ff6a13', '#2f7dff', '#ff6a13'],
+  [/sprite|7 ?up|seven|limon|lima|lemon/, '#e9ffe0', '#1fae4a', '#ffe14d', '#1fae4a'],
+  [/quatro|toronja|pomelo/, '#ffd6dc', '#2fbf5a', '#ff5c8a', '#2fbf5a'],
+  [/ginger|canada dry/, '#f3dfa6', '#1f8a3c', '#d9b54a', '#1f8a3c'],
+  [/pony|malta/, '#4a2208', '#ffd23a', '#e8102a', '#2a2230'],
+  [/soda|bretana|bretaña|club/, '#eef8ff', '#2fb5ff', '#fff', '#2fb5ff'],
+  [/agua|cristal|brisa|manantial/, '#e6f6ff', '#2f7dff', '#9fe0ff', '#2f7dff'],
+  [/hit|jugo|tampico|del valle|frutto|mango|mora|lulo|maracuy/, '#ffb703', '#ff4d8d', '#7CFF6B', '#ff4d8d'],
+  [/te |te$|hatsu|fuze|lipton|mr tea|nestea|tea/, '#c9731d', '#2a2230', '#ffd23a', '#ffd23a'],
+  [/gatorade|powerade|electrolit|suero/, '#5fd0ff', '#ff6a13', '#2a2230', '#ff6a13'],
+];
+const ENERGIZANTES = [
+  [/red ?bull/, '#1b3a8c', '#c9cfd8', '#e8102a'],
+  [/monster/, '#16141a', '#16141a', '#7CFF2b'],
+  [/vive ?100|vive100/, '#e8102a', '#16141a', '#ffd23a'],
+  [/speed/, '#16141a', '#e8102a', '#2fb5ff'],
+  [/volt/, '#ffd400', '#16141a', '#7CFF2b'],
+  [/predator/, '#c99a2e', '#16141a', '#ffd23a'],
+  [/burn/, '#16141a', '#ff6a13', '#ffd23a'],
+  [/amper/, '#1fae4a', '#16141a', '#2fb5ff'],
+  [/squash|bomba/, '#7d2fd0', '#16141a', '#ff3fd1'],
+];
+export function botellaPet({ liquido = '#3b1a0e', etiqueta = '#e8102a', franja = '#fff', tapa = '#e8102a', escala = 1 } = {}) {
+  const g = nid('pet'), s = 0.62 + 0.38 * escala, tx = 50 - 50 * s, ty = 170 - 170 * s;
+  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".3" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+  <g transform="translate(${tx} ${ty}) scale(${s})">
+    <rect x="40" y="4" width="20" height="12" rx="3" fill="${tapa}"/><rect x="38" y="15" width="24" height="4" rx="2" fill="${tapa}" opacity=".8"/>
+    <path d="M42 19 h16 q0 14 12 24 q8 7 8 18 v14 q-4 6 0 12 v40 q-4 6 0 12 v10 q0 8 -8 10 q-6 2 -6 -2 q-4 4 -8 0 q-4 4 -8 0 q0 4 -6 2 q-8 -2 -8 -10 v-10 q4 -6 0 -12 v-40 q4 -6 0 -12 v-14 q0 -11 8 -18 q12 -10 12 -24z" fill="${liquido}"/>
+    <path d="M42 19 h16 q0 14 12 24 q8 7 8 18 v14 q-4 6 0 12 v40 q-4 6 0 12 v10 q0 8 -8 10 q-6 2 -6 -2 q-4 4 -8 0 q-4 4 -8 0 q0 4 -6 2 q-8 -2 -8 -10 v-10 q4 -6 0 -12 v-40 q4 -6 0 -12 v-14 q0 -11 8 -18 q12 -10 12 -24z" fill="url(#${g})"/>
+    <rect x="21" y="88" width="58" height="34" rx="3" fill="${etiqueta}"/>
+    <path d="M21 108 q29 -10 58 0 v6 q-29 -10 -58 0z" fill="${franja}"/>
+    <ellipse cx="50" cy="100" rx="14" ry="7" fill="#fff" opacity=".85"/>
+    <path d="M42 19 h16 q0 14 12 24 q8 7 8 18 v14 q-4 6 0 12 v40 q-4 6 0 12 v10 q0 8 -8 10 q-6 2 -6 -2 q-4 4 -8 0 q-4 4 -8 0 q0 4 -6 2 q-8 -2 -8 -10 v-10 q4 -6 0 -12 v-40 q4 -6 0 -12 v-14 q0 -11 8 -18 q12 -10 12 -24z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
+    <rect x="28" y="58" width="5" height="26" rx="2.5" fill="#fff" opacity=".5"/></g></svg>`;
+}
+export function lataEnergia({ cuerpo = '#1b3a8c', panel = '#c9cfd8', rayo = '#e8102a' } = {}) {
+  const g = nid('le');
+  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".28" stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
+    <path d="M30 22 q0 -6 8 -8 h24 q8 2 8 8 v128 q0 6 -8 8 h-24 q-8 -2 -8 -8z" fill="${cuerpo}"/>
+    <path d="M30 70 h40 v44 h-40z" fill="${panel}"/>
+    <path d="M56 58 l-16 34 h10 l-6 30 l18 -38 h-10 l8 -26z" fill="${rayo}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M30 22 q0 -6 8 -8 h24 q8 2 8 8 v128 q0 6 -8 8 h-24 q-8 -2 -8 -8z" fill="url(#${g})"/>
+    <ellipse cx="50" cy="15" rx="18" ry="4" fill="#d9d9e6"/><rect x="45" y="10" width="10" height="4" rx="2" fill="#a9a9bb"/>
+    <ellipse cx="50" cy="156" rx="18" ry="4" fill="#a9a9bb"/></svg>`;
+}
+function bebidaFria(n, c) {
+  const esEnergia = /energ/.test(c) || ENERGIZANTES.some(([re]) => re.test(n));
+  if (esEnergia) {
+    const m = ENERGIZANTES.find(([re]) => re.test(n));
+    if (m && /vive|volt/.test(n)) return botellaPet({ liquido: m[1], etiqueta: m[2], franja: m[3], tapa: m[2], escala: 0.8 }); // vienen en botellita
+    const [a, b] = hashColor(n);
+    return lataEnergia(m ? { cuerpo: m[1], panel: m[2], rayo: m[3] } : { cuerpo: b, panel: '#16141a', rayo: a });
+  }
+  const esGaseosa = /gaseosa|bebida|refresco|soda|jugo|agua|hidrat/.test(c) || GASEOSAS.some(([re]) => re.test(n));
+  if (!esGaseosa) return null;
+  const m = GASEOSAS.find(([re]) => re.test(n));
+  const escala = /personal|mini|250|300|350|400|pequen/.test(n) ? 0.75 : /litro|1\.5|2 ?l|3 ?l|familiar|grande|mega/.test(n) ? 1 : 0.88;
+  if (m) return botellaPet({ liquido: m[1], etiqueta: m[2], franja: m[3], tapa: m[4], escala });
+  const [a, b] = hashColor(n);
+  return botellaPet({ liquido: a, etiqueta: b, franja: '#fff', tapa: b, escala });
+}
+
 export function dibujoProducto(nombre, categoria = '') {
   const n = norm(nombre), c = norm(categoria);
+  if (!/michelad|cubana|cerve|licor/.test(n + ' ' + c)) { const fria = bebidaFria(n, c); if (fria) return fria; }
   if (/michelad|cubana|soda/.test(n)) return vasoBebida({ liquido: /soda/.test(n) ? '#ff7aa8' : '#d97c1b', escarchado: true, espuma: !/soda/.test(n) });
   if (/lata|four ?loko|smirnoff.*lata/.test(n)) return lata({ color: /four ?loko/.test(n) ? '#ff3fd1' : colorNombre(n, '#2f7dff'), franja: /tamarind/.test(n) ? '#a0582a' : '#fff' });
   if (/tetra/.test(n)) return tetra(colorNombre(n, '#2fbf5a'));

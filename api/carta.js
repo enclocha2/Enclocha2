@@ -20,13 +20,15 @@ const ip = (req) => String(req.headers?.['x-forwarded-for'] || req.socket?.remot
 
 // Lo que sale en la carta (no sale: lo inactivo, lo que no tiene precio, ni "Otros" que se escribe a mano)
 function armarCarta(cfg, carta, editor) {
-  const oc = new Set(carta.ocultos);
-  const marca = (clave, o) => ({ ...o, clave, foto: carta.fotos[clave] || 0, ...(oc.has(clave) ? { oculto: true } : {}) });
+  const oc = new Set(carta.ocultos), act = new Set(carta.activas);
+  // Las promociones arrancan ocultas: solo salen cuando Stiv las activa (👁) en la carta
+  const apagado = (clave, sec) => oc.has(clave) || (sec === 'Promociones' && !act.has(clave));
+  const marca = (clave, o, sec) => ({ ...o, clave, foto: carta.fotos[clave] || 0, ...(apagado(clave, sec) ? { oculto: true } : {}), ...(sec === 'Promociones' ? { promo: true } : {}) });
   const ver = (o) => editor || !o.oculto;
   const secciones = SECCIONES.map((sec) => ({
     nombre: sec,
     items: cfg.tamanos.filter((t) => t.activo && t.precio > 0 && (t.seccion || 'Tamaños') === sec)
-      .map((t) => marca('t:' + t.id, { id: t.id, nombre: t.nombre, precio: t.precio })).filter(ver),
+      .map((t) => marca('t:' + t.id, { id: t.id, nombre: t.nombre, precio: t.precio }, sec)).filter(ver),
   })).filter((s) => s.items.length);
   const usadas = new Set(cfg.productos.map((p) => p.categoria));
   return {
@@ -91,7 +93,8 @@ async function handler(req, res) {
     }
     if (req.method === 'PATCH') {
       carta.ocultos = carta.ocultos.filter((c) => c !== b.clave);
-      if (b.oculto) carta.ocultos.push(b.clave);
+      carta.activas = carta.activas.filter((c) => c !== b.clave);
+      if (b.oculto) carta.ocultos.push(b.clave); else carta.activas.push(b.clave); // "activas" = promociones encendidas
       await guardarCarta(carta);
       return res.status(200).json({ ok: true, oculto: !!b.oculto });
     }

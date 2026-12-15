@@ -76,6 +76,7 @@
     .c-btns { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; z-index: 2; }
     .c-btns button { border: 0; border-radius: 10px; width: 32px; height: 32px; background: rgba(18, 5, 42, .85); color: #fff; font-size: 1rem; cursor: pointer; }
     .oculto { opacity: .38; }
+    .promo-off::after { content: "Promo apagada · toca 👁 para activarla" !important; background: #ffb020 !important; color: #2a0b45 !important; }
     .oculto::after { content: "Oculto para clientes"; position: absolute; left: 8px; top: 10px; font-size: .7rem; font-weight: 800; background: #ff4d6d; color: #fff; padding: 2px 8px; border-radius: 999px; }
     .ajedrez { background: repeating-conic-gradient(#3a2a5a 0 25%, #241640 0 50%) 0 0/18px 18px; border-radius: 14px; height: 240px; display: grid; place-items: center; }
     .ajedrez img { max-height: 220px; max-width: 100%; }
@@ -108,6 +109,7 @@
     @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.1) rotate(-2deg); } 65% { transform: scale(.97) rotate(1deg); } 100% { transform: scale(1); } }
     @keyframes globo { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
     .c-hero { position: relative; }
+    .c-hero .logo-hero { width: 150px; filter: drop-shadow(0 0 22px rgba(255, 63, 209, .55)); animation: flotar 4s ease-in-out infinite; }
     .hero-masc { display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
     .hero-masc .logo { width: 150px; }
     .hero-masc .heroe { width: 150px; height: 150px; object-fit: contain; animation: rebote 1.6s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .5)); cursor: pointer; }
@@ -154,7 +156,7 @@
   <div class="hielo" id="hielo"></div>
   <main class="cw">
     <header class="c-hero">
-      <div class="hero-masc"><img class="logo" src="/img/logo.png" alt="Enclocha 2 Granizados" /><img class="heroe" id="heroe" src="/img/mascota/saluda.webp" alt="" /></div>
+      <img class="logo-hero" src="/img/logo.png" alt="Enclocha 2 Granizados" />
       <h1>Nuestra carta</h1>
       <p id="sede"></p>
       <div id="estado"></div>
@@ -205,7 +207,7 @@
 
     const foto = (it) => it.foto ? `<img src="${conSede(`/api/carta?foto=${encodeURIComponent(it.clave)}&v=${it.foto}`)}" alt="${esc(it.nombre)}" loading="lazy">` : '';
     const btns = (it) => D.editor ? `<div class="c-btns"><button data-foto="${esc(it.clave)}" data-nom="${esc(it.nombre)}" title="Poner foto">📷</button>${it.foto ? `<button data-sinfoto="${esc(it.clave)}" title="Quitar foto (vuelve al dibujo)">🗑</button>` : ''}<button data-ocultar="${esc(it.clave)}" data-oc="${it.oculto ? 0 : 1}" title="${it.oculto ? 'Mostrar' : 'Ocultar'} en la carta">${it.oculto ? '👁' : '🙈'}</button></div>` : '';
-    const tarjeta = (it, dib) => `<div class="c-item${it.oculto ? ' oculto' : ''}">${btns(it)}<div class="c-img">${foto(it) || dib}</div><div class="c-nom">${esc(it.nombre)}</div>${it.precio ? `<div class="c-pre">${pesos(it.precio)}</div>` : ''}</div>`;
+    const tarjeta = (it, dib) => `<div class="c-item${it.oculto ? ' oculto' : ''}${it.promo && it.oculto ? ' promo-off' : ''}">${btns(it)}<div class="c-img">${foto(it) || dib}</div><div class="c-nom">${esc(it.nombre)}</div>${it.precio ? `<div class="c-pre">${pesos(it.precio)}</div>` : ''}</div>`;
 
     const SUB = { 'Tamaños': ['🍧 Granizado por tamaño', 'Escoge el tamaño y tus sabores'], Promociones: ['🔥 Promociones', ''], Recargas: ['🔁 Recargas', 'Trae tu vaso y te lo llenamos'],
       Jueves: ['🎉 Jueves de granizado', 'Solo los jueves'], Especiales: ['⭐ Especiales', 'Para compartir'] };
@@ -333,7 +335,7 @@
       const link = location.origin + conSede('/carta');
       $('#editBox').hidden = false;
       $('#editBox').innerHTML = `<b>✏️ Estás viendo la carta como administrador</b>
-        <span class="hint">Los clientes no ven estos botones. En cada cosa: 📷 ponerle foto (se le quita el fondo), 🗑 volver al dibujo, 🙈 ocultarla de la carta. Lo que no tiene precio o está inactivo en Productos no sale.</span>
+        <span class="hint">Los clientes no ven estos botones. En cada cosa: 📷 ponerle foto (se le quita el fondo), 🗑 volver al dibujo, 🙈 ocultarla de la carta. <b>Las promociones salen apagadas: tócales 👁 para que los clientes las vean</b> (y 🙈 para quitarlas). Lo que no tiene precio o está inactivo en Productos no sale.</span>
         <div class="fila"><input class="field" type="text" readonly value="${esc(link)}" id="lnk"><button class="mini" id="copiar">📋 Copiar link</button><button class="mini" id="verQR">🔳 QR para imprimir</button></div>
         <div id="qrBox" hidden></div>`;
       $('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { $('#lnk').select(); } };
@@ -380,10 +382,7 @@
     let nChiste = 0;
     $('#mascImg').addEventListener('click', () => { const [t, p] = CHISTES[nChiste++ % CHISTES.length]; decir(t, p); });
     // el de arriba (al lado del logo) va cambiando de pose
-    const HERO = ['saluda', 'rock', 'celebra', 'yay', 'camina'];
-    let nHero = 0;
-    setInterval(() => { if (!document.hidden) pose($('#heroe'), HERO[++nHero % HERO.length]); }, 3200);
-    $('#heroe').addEventListener('click', () => { pose($('#heroe'), 'yay'); decir('¡Hola! Soy E2 😎 Toca lo que te provoque', 'saluda'); });
+    // (el inicio va como la primera versión: solo el logo; E2 acompaña abajo a la derecha)
 
     // Menú interactivo: al tocar algo, la tarjeta salta, queda marcada y E2 te dice qué es y cuánto vale
     const BUENAS = ['¡Buena elección!', '¡Ese está brutal!', '¡Uff, delicioso!', '¡Ese es de los favoritos!', '¡Qué rico!'];
