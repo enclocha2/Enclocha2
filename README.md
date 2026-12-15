@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v88)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v89)
 
 | Ruta | Qué es |
 |---|---|
@@ -356,3 +356,10 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 ## v88 · Carta como la v82 + promociones de verdad ocultas
 - La carta vuelve a la interfaz de la **v82** (Granizados con "Arma tu granizado" → Sabores → Adicionales → bebidas), conservando: E2 abajo a la derecha, el sticker en los vasos (también en el de Arma tu granizado) y los dibujos de gaseosas y energizantes.
 - **Promociones**: las apagadas ya no salen en la carta para nadie (tampoco para Stiv). Son promoción: la sección "Promociones" y cualquier tamaño, producto o categoría con "promo" o "2x1" en el nombre. Stiv las prende y apaga en el panel "🔥 Promociones" de la carta (✅ Activa / ⏸️ Apagada).
+
+## v89 · Escoge tu granizado · sabores con ingredientes · E2 con vida
+- "Arma tu granizado" ahora se llama **"Escoge tu granizado"**. Se quitó "Granizado por tamaño" (estaba repetido).
+- Las promociones de los **jueves** también salen apagadas: se activan en el panel "🔥 Promociones" igual que las demás.
+- **Sabores con sus ingredientes**: lo que va entre paréntesis en el nombre del sabor (ej. "Mango Loco (Monster mango, Tequila)") se dibuja al lado del vaso y se inclina como sirviéndose; en la tarjeta sale el nombre corto y "con Monster mango + Tequila". En Escoge tu granizado aparecen alrededor del vaso.
+- **Productos animados** según lo que son: botellas se bambolean con burbujas, latas brincan (el rayo de los energizantes titila), gaseosas con burbujas. Nuevos dibujos: tequila, vodka, ginebra; FourLoko según su color.
+- **E2 con vida**: entra caminando, pasea por la pantalla, corre al bajar, baila, salta, gira, da volteretas, se asoma por los bordes, escala la pantalla, patina sobre hielo, se derrite, vuela en globo (y se le revienta), hace nevar, y si nadie lo toca se duerme (Zzz). Se puede **arrastrar con el dedo** (al soltarlo se cae: "¡Ouch!") y **camina hasta el producto que toque el cliente**. Desde la consola: `E2.hacer("bailar")`.

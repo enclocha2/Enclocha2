@@ -124,7 +124,66 @@
     .arma-total b { font-family: var(--font-title); font-size: 1.9rem; animation: latido 2.4s ease-in-out infinite; display: inline-block; }
     .arma-total span { color: var(--muted); font-weight: 700; }
     @media (max-width: 620px) { .arma { grid-template-columns: 1fr; } .arma-vaso { height: 230px; } .arma-vaso svg { height: 230px; } }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
+
+    /* ---------- Sabores con ingredientes ---------- */
+    .c-sabores { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .c-sabor .sc-con { display: block; color: var(--muted); font-weight: 700; font-size: .78rem; margin-top: 2px; line-height: 1.2; }
+    .sab-comp { position: relative; }
+    .sab-comp .sc-vaso { position: absolute; inset: 0 18%; z-index: 1; display: grid; place-items: center; }
+    .sab-comp .sc-vaso .dib { width: 100%; height: 100%; }
+    .c-sabor .c-img.sab-comp > .sc-ing { position: absolute; bottom: 0; height: 56%; width: 34%; z-index: 2; display: grid; place-items: end center; animation: servirI 3.4s ease-in-out infinite; transform-origin: 70% 100%; }
+    .sab-comp .sc-ing .dib { height: 100%; width: 100%; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); animation: none !important; }
+    .c-sabor .c-img.sab-comp > .k0 { left: -2%; }
+    .c-sabor .c-img.sab-comp > .k1 { right: -2%; animation-name: servirD; animation-delay: -1.2s; transform-origin: 30% 100%; }
+    .c-sabor .c-img.sab-comp > .k2 { right: 16%; height: 42%; z-index: 0; animation-name: servirD; animation-delay: -2.2s; }
+    @keyframes servirI { 0%, 55%, 100% { transform: rotate(0) translateY(0); } 70%, 85% { transform: rotate(24deg) translateY(-12px); } }
+    @keyframes servirD { 0%, 55%, 100% { transform: rotate(0) translateY(0); } 70%, 85% { transform: rotate(-24deg) translateY(-12px); } }
+    .arma-ings { position: absolute; inset: 0; pointer-events: none; }
+    .arma-ings .ai { position: absolute; width: 26%; height: 38%; animation: e2Pop .5s cubic-bezier(.3, 1.6, .5, 1) both, servirI 3.4s .5s ease-in-out infinite; transform-origin: 70% 100%; }
+    .arma-ings .ai .dib { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+    .arma-ings .ai0 { left: 0; bottom: 4%; } .arma-ings .ai1 { right: 0; bottom: 4%; animation-name: e2Pop, servirD; transform-origin: 30% 100%; }
+    .arma-ings .ai2 { left: 6%; top: 22%; height: 28%; animation-delay: .1s, 1.2s; } .arma-ings .ai3 { right: 6%; top: 22%; height: 28%; animation-name: e2Pop, servirD; animation-delay: .15s, 2s; }
+    @keyframes e2Pop { from { transform: scale(.2) rotate(-25deg); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } to { transform: none; } }
+    /* ---------- Productos animados (cada tipo a su manera) ---------- */
+    .c-item .c-img > .dib-botella { animation: bambolea 3.2s ease-in-out infinite; animation-delay: var(--f, 0s); transform-origin: 50% 100%; }
+    .c-item .c-img > .dib-pet { animation: bambolea 2.7s ease-in-out infinite; animation-delay: var(--f, 0s); transform-origin: 50% 100%; }
+    .c-item .c-img > .dib-lata { animation: lataSalta 2.6s ease-in-out infinite; animation-delay: var(--f, 0s); transform-origin: 50% 100%; }
+    .c-item .c-img > .dib-tetra { animation: bambolea 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+    .c-item .c-img > .dib-vasob { animation: flotar 3s ease-in-out infinite; }
+    @keyframes bambolea { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) translateY(-4px); } }
+    @keyframes lataSalta { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 70% { transform: translateY(-16px) rotate(-8deg); } 80% { transform: translateY(0) scale(1.06, .94); } 88% { transform: translateY(-5px) rotate(4deg); } }
+    .dib .burb { opacity: 0; animation: burbujaD 2.4s ease-in infinite; }
+    .dib .b2 { animation-delay: .8s; } .dib .b3 { animation-delay: 1.6s; }
+    @keyframes burbujaD { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .8; } 100% { transform: translateY(-80px); opacity: 0; } }
+    .dib .rayo { animation: rayo 1.8s steps(1) infinite; }
+    @keyframes rayo { 0%, 70%, 100% { opacity: 1; } 75%, 85% { opacity: .25; } 80% { opacity: 1; } }
+    .c-item.toque .c-img > *, .c-sabor.toque .c-img > .sc-vaso { animation: sacudir .6s ease-in-out !important; }
+    @media (max-width: 520px) { .c-sabores { grid-template-columns: repeat(2, 1fr); } .c-sabor .c-img { height: 110px; } }
+
+    /* ---------- E2 con vida: camina, baila, duerme, escala, patina, vuela… ---------- */
+    .masc { position: fixed; left: 0; bottom: 4px; z-index: 40; width: 96px; height: 100px; pointer-events: none; will-change: transform; }
+    .e2-cuerpo { position: absolute; inset: 0; transform-origin: 50% 100%; }
+    .e2-cuerpo img { width: 100%; height: 100%; object-fit: contain; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none;
+      filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
+    .masc.andando .e2-cuerpo img { animation: paso .34s ease-in-out infinite; }
+    .masc.corriendo .e2-cuerpo img { animation: paso .2s ease-in-out infinite; }
+    .masc.quieto .e2-cuerpo img { animation: none; }
+    .masc.arrastrado .e2-cuerpo img { cursor: grabbing; animation: colgado .5s ease-in-out infinite; }
+    .masc.dormido .e2-cuerpo img { animation: respira 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)) brightness(.85) saturate(.8); }
+    @keyframes paso { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
+    @keyframes colgado { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+    @keyframes respira { 0%, 100% { transform: rotate(-14deg) translateY(8px) scale(1, 1); } 50% { transform: rotate(-14deg) translateY(8px) scale(1.04, .96); } }
+    .masc .dice { position: absolute; bottom: calc(100% - 4px); width: max-content; max-width: 210px; pointer-events: none; background: #fff; color: #2a0b45; font-weight: 800; font-size: .92rem; line-height: 1.2;
+      padding: 9px 12px; border-radius: 16px; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); animation: globo .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .masc.a-der .dice { right: 30px; border-bottom-right-radius: 4px; } .masc.a-izq .dice { left: 30px; border-bottom-left-radius: 4px; }
+    .masc.a-der .dice { max-width: min(210px, calc(100vw - 70px)); }
+    .masc .dice b { color: #c026d3; }
+    .masc .dice[hidden] { display: none; }
+    .e2-fx { position: fixed; pointer-events: none; z-index: 39; font-size: 1.4rem; will-change: transform, opacity; }
+    .e2-globo { position: absolute; left: 50%; bottom: 88%; width: 56px; height: 120px; margin-left: -18px; pointer-events: none; animation: e2Pop .4s both; }
+    .e2-charco { position: absolute; left: 10%; right: 10%; bottom: -2px; height: 14px; border-radius: 50%; background: radial-gradient(#5fd0ff, rgba(95, 208, 255, .2) 70%, transparent); animation: e2Pop .5s both; }
+    @media (max-width: 520px) { .masc { width: 86px; height: 90px; } .masc .dice { font-size: .86rem; max-width: 180px; } }
+    @media (prefers-reduced-motion: reduce) { .e2-fx { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
     /* ---------- Personaje E2 (cubito de hielo) ---------- */
     @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
     @keyframes llegar { from { transform: translateX(140%) rotate(10deg); } to { transform: none; } }
@@ -132,12 +191,6 @@
     @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.1) rotate(-2deg); } 65% { transform: scale(.97) rotate(1deg); } 100% { transform: scale(1); } }
     @keyframes globo { from { opacity: 0; transform: translateY(8px) scale(.8); } to { opacity: 1; transform: none; } }
     .c-hero { position: relative; }
-    .masc { position: fixed; right: 10px; bottom: 10px; z-index: 40; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; animation: llegar .9s cubic-bezier(.2, 1.3, .4, 1) both .3s; }
-    .masc img { width: 96px; height: 96px; object-fit: contain; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .55)); transform-origin: 50% 100%; animation: rebote 1.8s ease-in-out infinite; }
-    .masc img.sacude { animation: sacudir .7s ease-in-out; }
-    .masc .dice { pointer-events: none; max-width: 210px; margin-bottom: 62px; background: #fff; color: #2a0b45; font-weight: 800; font-size: .92rem; line-height: 1.2; padding: 9px 12px; border-radius: 16px 16px 4px 16px; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); animation: globo .35s cubic-bezier(.2, 1.4, .4, 1) both; }
-    .masc .dice b { color: #c026d3; }
-    .masc .dice[hidden] { display: none; }
     .c-item, .c-sabor { cursor: pointer; -webkit-user-select: none; user-select: none; }
     .c-item.toque, .c-sabor.toque { animation: pop .45s ease-out !important; opacity: 1; }
     .c-item.elegido, .c-sabor.elegido { outline: 3px solid var(--acc, #fff); outline-offset: 2px; box-shadow: 0 0 26px var(--acc-glow, rgba(255, 255, 255, .3)); }
@@ -170,7 +223,7 @@
   </main>
 
   <!-- E2: acompaña al cliente, cambia de pose y habla según la sección y lo que toque -->
-  <div class="masc" id="masc"><div class="dice" id="dice" hidden></div><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" /></div>
+  <div class="masc a-der" id="masc"><div class="dice" id="dice" hidden></div><div class="e2-cuerpo" id="e2c"><img id="mascImg" src="/img/mascota/corre.webp" alt="E2" draggable="false" /></div></div>
 
   <!-- Subir foto (solo quien edita la carta) -->
   <div class="modal" id="modalFoto">
@@ -186,7 +239,7 @@
 
   <script type="module">
     import { pesos } from '/catalog.js';
-    import { dibujoPresentacion, dibujoSabor, dibujoProducto, dibujoAdicional, colorSabor, STICKER_VASO } from '/carta-dibujos.js';
+    import { dibujoPresentacion, dibujoSabor, dibujoProducto, dibujoAdicional, colorSabor, STICKER_VASO, nombreCorto, ingredientesDe, dibujoIngrediente } from '/carta-dibujos.js';
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const SEDE = new URLSearchParams(location.search).get('sede') || '';
@@ -214,6 +267,8 @@
       Jueves: ['🎉 Jueves de granizado', 'Solo los jueves'], Especiales: ['⭐ Especiales', 'Para compartir'] };
     const nombreTam = (t, sec) => (sec === 'Tamaños' && /^\d+\s*o/i.test(t.nombre) ? `Granizado ${t.nombre}` : t.nombre);
 
+    // Sabor = su vaso + sus ingredientes (lo que va entre paréntesis), que se inclinan como sirviéndose
+    const composicionSabor = (s) => `<div class="sc-vaso">${dibujoSabor(s)}</div>${ingredientesDe(s.nombre).slice(0, 3).map((i, k) => { const d = dibujoIngrediente(i); return d ? `<div class="sc-ing k${k}" title="${esc(i)}">${d}</div>` : ''; }).join('')}`;
     function pintar() {
       const secs = [];
       // Granizados
@@ -221,14 +276,14 @@
         secs.push(['granizados', '🍧 Granizados', `<section class="c-sec acc-pink" id="granizados">
           <div class="c-tit"><span class="ico">🍧</span><h2>Granizados<small>Frescos, de colores y con dulces</small></h2></div>
           ${htmlArma()}
-          ${D.granizados.map((s) => `<h3 class="c-sub">${esc(SUB[s.nombre]?.[0] || s.nombre)}${SUB[s.nombre]?.[1] ? ` <small>${SUB[s.nombre][1]}</small>` : ''}</h3>
+          ${D.granizados.filter((s) => s.nombre !== 'Tamaños').map((s) => `<h3 class="c-sub">${esc(SUB[s.nombre]?.[0] || s.nombre)}${SUB[s.nombre]?.[1] ? ` <small>${SUB[s.nombre][1]}</small>` : ''}</h3>
             <div class="c-grid">${s.items.map((t) => tarjeta({ ...t, nombre: nombreTam(t, s.nombre) }, dibujoPresentacion({ ...t, seccion: s.nombre }, D.sabores))).join('')}</div>`).join('')}
         </section>`]);
       }
       if (D.sabores.length) {
         secs.push(['sabores', '🍓 Sabores', `<section class="c-sec acc-ice" id="sabores">
           <div class="c-tit"><span class="ico">🍓</span><h2>Sabores<small>Tu granizado puede llevar uno o varios</small></h2></div>
-          <div class="c-sabores">${D.sabores.map((s) => `<div class="c-sabor${s.oculto ? ' oculto' : ''}" style="--sc:${colorSabor(s.nombre)[0]}55">${btns(s)}<div class="c-img">${foto(s) || dibujoSabor(s)}</div><b>${esc(s.nombre)}</b></div>`).join('')}</div>
+          <div class="c-sabores">${D.sabores.map((s) => `<div class="c-sabor${s.oculto ? ' oculto' : ''}" style="--sc:${colorSabor(s.nombre)[0]}55">${btns(s)}<div class="c-img${foto(s) ? '' : ' sab-comp'}">${foto(s) || composicionSabor(s)}</div><b>${esc(nombreCorto(s.nombre))}</b>${ingredientesDe(s.nombre).length ? `<small class="sc-con">con ${esc(ingredientesDe(s.nombre).join(' + '))}</small>` : ''}</div>`).join('')}</div>
         </section>`]);
       }
       if (D.adicionales.length) {
@@ -294,12 +349,12 @@
       arma.sab = arma.sab.filter((id) => ss.some((x) => x.id === id));
       if (!arma.sab.length) arma.sab = ss.slice(0, 2).map((x) => x.id);
       return `<div class="arma" id="arma">
-        <div class="arma-vaso">${vasoArma()}</div>
-        <div><h3>🎨 Arma tu granizado</h3><span class="hint">Escoge el tamaño y hasta 3 sabores: mira cómo queda.</span>
+        <div class="arma-vaso">${vasoArma()}<div class="arma-ings" id="armaIngs"></div></div>
+        <div><h3>🍧 Escoge tu granizado</h3><span class="hint">Escoge el tamaño y hasta 3 sabores: mira cómo queda.</span>
           <div class="apaso">1. Tamaño</div>
           <div class="chips" id="armaTam">${ts.map((t) => `<button type="button" data-atam="${esc(t.id)}" class="${t.id === arma.tam ? 'on' : ''}">${esc(t.nombre)}</button>`).join('')}</div>
           <div class="apaso">2. Sabores</div>
-          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i>${esc(x.nombre)}</button>`).join('')}</div>
+          <div class="chips sab" id="armaSab">${ss.map((x) => `<button type="button" data-asab="${esc(x.id)}" style="--sc:${colorSabor(x.nombre)[0]}" class="${arma.sab.includes(x.id) ? 'on' : ''}"><i></i>${esc(nombreCorto(x.nombre))}</button>`).join('')}</div>
           <div class="arma-total"><b id="armaPrecio"></b><span id="armaTxt"></span></div>
         </div></div>`;
     }
@@ -346,7 +401,10 @@
       $('#armaDulces').style.opacity = n ? 1 : 0;
       $('#armaOla').style.transform = n ? 'translateY(62px)' : 'translateY(162px)';
       $('#armaPrecio').textContent = pesos(t.precio);
-      $('#armaTxt').textContent = n ? `${t.nombre} de ${sab.map((x) => x.nombre).join(' + ')}` : 'Escoge al menos un sabor';
+      $('#armaTxt').textContent = n ? `${t.nombre} de ${sab.map((x) => nombreCorto(x.nombre)).join(' + ')}` : 'Escoge al menos un sabor';
+      // los ingredientes de los sabores escogidos aparecen alrededor del vaso
+      const ings = [...new Set(sab.flatMap((x) => ingredientesDe(x.nombre)))].slice(0, 4);
+      $('#armaIngs').innerHTML = ings.map((i, k) => { const d = dibujoIngrediente(i); return d ? `<div class="ai ai${k}" title="${esc(i)}">${d}</div>` : ''; }).join('');
     }
     document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-atam],[data-asab]'); if (!b) return;
@@ -359,7 +417,7 @@
       }
       animarArma();
       const t = tamanosArma().find((x) => x.id === arma.tam), sab = arma.sab.map((id) => D.sabores.find((x) => x.id === id)).filter(Boolean);
-      if (t && sab.length) decir(`${BUENAS[nBuena++ % BUENAS.length]} ${esc(t.nombre)} de <b>${sab.map((x) => esc(x.nombre)).join(' + ')}</b> · ${pesos(t.precio)}`, 'yay', 3000);
+      if (t && sab.length) decir(`${BUENAS[nBuena++ % BUENAS.length]} ${esc(t.nombre)} de <b>${sab.map((x) => esc(nombreCorto(x.nombre))).join(' + ')}</b> · ${pesos(t.precio)}`, 'yay', 3000);
     });
 
     // Entradas escalonadas al hacer scroll y burbujas de hielo de colores
@@ -376,39 +434,213 @@
       $('#hielo').innerHTML = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 53) % 100}%;--t:${6 + (i * 7) % 14}px;--c:${cols[i % cols.length]};--dur:${11 + (i * 3) % 10}s;--del:${-(i * 1.7)}s"></i>`).join('');
     }
 
-    // ---------- E2: el personaje que acompaña al cliente por la carta ----------
+    // ---------- E2: el personaje que vive en la carta ----------
+    // Camina por abajo, corre al bajar, se asoma, escala, baila, patina, se derrite, vuela en globo, hace nevar, se duerme…
+    // Se puede arrastrar con el dedo (y se cae con un "¡Ouch!") y camina hasta lo que toque el cliente.
     const POSES = ['camina', 'corre', 'celebra', 'rock', 'saluda', 'oof', 'yikes', 'ouch', 'escala', 'yay'];
     POSES.forEach((p) => { const i = new Image(); i.src = `/img/mascota/${p}.webp`; }); // precargar
-    const pose = (el, p) => { el.src = `/img/mascota/${p}.webp`; };
+    const pose = (el, p) => { if (!el.src.endsWith(`/${p}.webp`)) el.src = `/img/mascota/${p}.webp`; };
+    const QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const azar = (a) => a[Math.floor(Math.random() * a.length)];
+    const M = $('#masc'), C = $('#e2c'), IMG = $('#mascImg');
+    const e2 = { x: 0, y: 0, dir: -1, ocupado: false, arrastre: false, dormido: false, ultimo: Date.now(), poseBase: 'saluda' };
+    const anchoE2 = () => M.offsetWidth, maxX = () => Math.max(0, innerWidth - anchoE2() - 6);
+    function ubicar() { M.style.transform = `translate3d(${e2.x}px, ${-e2.y}px, 0)`; M.classList.toggle('a-der', e2.x > innerWidth / 2 - 48); M.classList.toggle('a-izq', e2.x <= innerWidth / 2 - 48); }
+    function mirar(dir) { e2.dir = dir; C.style.transform = `scaleX(${dir > 0 ? -1 : 1})`; } // las poses miran a la izquierda: se voltea para ir a la derecha
+    // mover con animación (devuelve cuando llega)
+    async function ir(x, y = e2.y, { ms, modo = 'andando', p = 'camina', curva = 'linear' } = {}) {
+      x = Math.max(0, Math.min(maxX(), x));
+      const dist = Math.hypot(x - e2.x, y - e2.y); if (dist < 2) return;
+      ms ??= Math.max(350, dist / (modo === 'corriendo' ? 0.55 : 0.18));
+      if (Math.abs(x - e2.x) > 4) mirar(x > e2.x ? 1 : -1);
+      pose(IMG, p); M.classList.add(modo);
+      M.classList.toggle('a-der', x > innerWidth / 2 - 48); M.classList.toggle('a-izq', x <= innerWidth / 2 - 48); // el globo de texto hacia donde hay espacio
+      const de = `translate3d(${e2.x}px, ${-e2.y}px, 0)`, a = `translate3d(${x}px, ${-y}px, 0)`;
+      await M.animate([{ transform: de }, { transform: a }], { duration: QUIETO ? 1 : ms, easing: curva }).finished.catch(() => {});
+      e2.x = x; e2.y = y; ubicar(); M.classList.remove(modo);
+    }
+    const truco = (frames, ops) => QUIETO ? Promise.resolve() : C.animate(frames, ops).finished.catch(() => {});
+    const saltar = (alto = 40) => truco([{ transform: `${C.style.transform} translateY(0)` }, { transform: `${C.style.transform} translateY(-${alto}px) scale(1.05, .95)`, offset: .4 }, { transform: `${C.style.transform} translateY(0) scale(.92, 1.08)`, offset: .75 }, { transform: C.style.transform }], { duration: 650, easing: 'ease-out' });
     let tDice;
     function decir(html, p, ms = 3800) {
-      const img = $('#mascImg'), d = $('#dice');
-      if (p) pose(img, p);
-      img.classList.remove('sacude'); void img.offsetWidth; img.classList.add('sacude');
+      const d = $('#dice');
+      if (p) pose(IMG, p);
       d.hidden = false; d.innerHTML = html; d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
       clearTimeout(tDice); tDice = setTimeout(() => { d.hidden = true; }, ms);
     }
+    // efectos (notas, Zzz, copos, chispas) que salen de E2 y se van
+    function fx(txt, { n = 1, dx = 60, dy = -90, dur = 1400, desde = 'cabeza', cae = false } = {}) {
+      if (QUIETO) return;
+      const r = M.getBoundingClientRect();
+      for (let k = 0; k < n; k++) {
+        const el = document.createElement('div'); el.className = 'e2-fx'; el.textContent = Array.isArray(txt) ? azar(txt) : txt;
+        const x0 = r.left + r.width / 2 + (Math.random() - .5) * r.width * (cae ? 3 : .6), y0 = cae ? r.top - 120 - Math.random() * 120 : r.top + (desde === 'pies' ? r.height - 10 : 10);
+        el.style.left = x0 + 'px'; el.style.top = y0 + 'px'; document.body.append(el);
+        const vx = (Math.random() - .5) * dx * 2, vy = cae ? 160 + Math.random() * 120 : dy * (.6 + Math.random() * .6);
+        el.animate([{ transform: 'translate(0,0) scale(.6)', opacity: 0 }, { opacity: 1, offset: .15 }, { transform: `translate(${vx}px, ${vy}px) scale(1.1) rotate(${(Math.random() - .5) * 90}deg)`, opacity: 0 }],
+          { duration: dur + Math.random() * 600, delay: k * 70, easing: 'ease-out' }).finished.then(() => el.remove());
+      }
+    }
+
+    // ---------- Lo que hace E2 solo ----------
+    const ACCIONES = {
+      async pasear() { await ir(Math.random() * maxX()); pose(IMG, e2.poseBase); },
+      async bailar() {
+        decir(azar(['¡A bailar! 🎶', '¡Esta es mi canción! 🕺', '¡Pasos prohibidos! 💃']), 'rock', 3000);
+        for (let k = 0; k < 9; k++) { pose(IMG, ['rock', 'celebra', 'yay'][k % 3]); mirar(k % 2 ? 1 : -1); fx(['🎵', '🎶', '✨'], { n: 1 }); await truco([{ transform: C.style.transform }, { transform: `${C.style.transform} translateY(-14px) rotate(${k % 2 ? 8 : -8}deg)` }, { transform: C.style.transform }], { duration: 340 }); }
+        pose(IMG, e2.poseBase);
+      },
+      async saltar() { pose(IMG, 'celebra'); fx('✨', { n: 4, dy: -60 }); await saltar(60); await saltar(30); pose(IMG, e2.poseBase); },
+      async girar() { pose(IMG, 'yay'); decir('¡Wiii! 🌀', null, 1500); await truco([{ transform: `${C.style.transform} rotate(0)` }, { transform: `${C.style.transform} rotate(360deg)` }], { duration: 800, easing: 'ease-in-out' }); pose(IMG, e2.poseBase); },
+      async voltereta() {
+        pose(IMG, 'yay'); decir('¡Mira esta! 🤸', null, 1800);
+        await truco([{ transform: `${C.style.transform} translateY(0) rotate(0)` }, { transform: `${C.style.transform} translateY(-90px) rotate(${e2.dir > 0 ? 180 : -180}deg)`, offset: .5 }, { transform: `${C.style.transform} translateY(0) rotate(${e2.dir > 0 ? 360 : -360}deg)` }], { duration: 900, easing: 'ease-in-out' });
+        await saltar(12); pose(IMG, 'celebra'); await espera(500); pose(IMG, e2.poseBase);
+      },
+      async asomarse() {
+        const lado = Math.random() < .5 ? -1 : 1;
+        await ir(lado < 0 ? 0 : maxX(), 0, { modo: 'corriendo', p: 'corre' });
+        const fuera = lado < 0 ? -anchoE2() * .55 : innerWidth - anchoE2() * .45;
+        mirar(-lado); pose(IMG, 'saluda');
+        M.classList.toggle('a-der', lado > 0); M.classList.toggle('a-izq', lado < 0);
+        $('#dice').style.left = lado < 0 ? `${Math.round(anchoE2() * .62)}px` : '';
+        C.animate([{ transform: C.style.transform }, { transform: `${C.style.transform} rotate(${-lado * 18}deg)` }], { duration: 500, fill: 'forwards' });
+        await M.animate([{ transform: `translate3d(${e2.x}px,0,0)` }, { transform: `translate3d(${fuera}px,0,0)` }], { duration: 500, easing: 'ease-out', fill: 'forwards' }).finished;
+        decir(azar(['¡Psst! ¿Ya viste los sabores? 👀', '¿Me buscabas? 🙈', 'Te estoy viendo… escoge tu granizado 👀']), null, 2600);
+        await espera(2200);
+        C.getAnimations().forEach((a) => a.cancel());
+        await M.animate([{ transform: `translate3d(${fuera}px,0,0)` }, { transform: `translate3d(${e2.x}px,0,0)` }], { duration: 450, easing: 'ease-in', fill: 'forwards' }).finished;
+        $('#dice').style.left = '';
+        M.getAnimations().forEach((a) => a.cancel()); ubicar(); pose(IMG, e2.poseBase);
+      },
+      async escalar() {
+        await ir(maxX(), 0, { modo: 'corriendo', p: 'corre' }); mirar(-1);
+        decir('¡Voy por más hielo! 🧗', 'escala', 2400);
+        await ir(maxX(), Math.min(innerHeight * .45, 340), { ms: 2200, modo: 'andando', p: 'escala', curva: 'ease-in-out' });
+        fx('❄️', { n: 6, dy: -40, dx: 80 }); await espera(500);
+        pose(IMG, 'yikes'); decir('¡Uyyy! 😱', null, 1500);
+        await ir(maxX(), 0, { ms: 520, modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' });
+        pose(IMG, 'ouch'); await saltar(16); await espera(500); pose(IMG, e2.poseBase);
+      },
+      async patinar() {
+        decir('¡Patinando sobre hielo! ⛸️', 'corre', 2200);
+        const destino = e2.x < innerWidth / 2 ? maxX() : 0;
+        const trail = setInterval(() => fx(['✨', '❄️'], { n: 1, dy: -10, dx: 20, desde: 'pies', dur: 700 }), 90);
+        C.style.transform += ' rotate(-8deg)';
+        await ir(destino, 0, { ms: 1300, modo: 'quieto', p: 'corre', curva: 'cubic-bezier(.2,.8,.3,1)' });
+        clearInterval(trail); mirar(e2.dir); pose(IMG, 'oof'); await espera(600); pose(IMG, e2.poseBase);
+      },
+      async derretirse() {
+        pose(IMG, 'yikes'); decir('¡Hace mucho calor… me derrito! 🫠', null, 2600);
+        const ch = document.createElement('div'); ch.className = 'e2-charco'; C.append(ch);
+        await truco([{ transform: C.style.transform }, { transform: `${C.style.transform} scale(1.25, .5)` }], { duration: 1200, easing: 'ease-in', fill: 'forwards' });
+        await espera(900); decir('¡Uff! Un granizado me salva 🧊', 'celebra', 2200);
+        await truco([{ transform: `${C.style.transform} scale(1.25, .5)` }, { transform: `${C.style.transform} scale(.9, 1.15)` }, { transform: C.style.transform }], { duration: 600, easing: 'ease-out' });
+        C.getAnimations().forEach((a) => a.cancel()); ch.remove(); pose(IMG, e2.poseBase);
+      },
+      async globo() {
+        const g = document.createElement('div'); g.className = 'e2-globo';
+        g.innerHTML = `<svg viewBox="0 0 56 120"><path d="M28 64 q-6 20 4 34 t-4 22" stroke="#fff" stroke-width="1.5" fill="none"/><ellipse cx="28" cy="32" rx="24" ry="30" fill="#ff3fd1"/><path d="M24 62 h8 l-4 6z" fill="#ff3fd1"/><ellipse cx="18" cy="20" rx="6" ry="9" fill="#fff" opacity=".45"/></svg>`;
+        M.append(g); pose(IMG, 'yay'); decir('¡Me voy volando! 🎈', null, 2200);
+        const x2 = Math.random() * maxX();
+        await ir(e2.x, Math.min(innerHeight * .5, 360), { ms: 1600, modo: 'quieto', p: 'yay', curva: 'ease-out' });
+        await ir(x2, Math.min(innerHeight * .42, 320), { ms: 1800, modo: 'quieto', p: 'yay', curva: 'ease-in-out' });
+        g.remove(); pose(IMG, 'yikes'); decir('¡Se me reventó! 💥', null, 1400); fx('💥', { n: 1, dy: -10 });
+        await ir(e2.x, 0, { ms: 600, modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' });
+        pose(IMG, 'ouch'); await saltar(18); await espera(400); pose(IMG, e2.poseBase);
+      },
+      async nevar() { decir(azar(['¡Navidad con granizado! ❄️🎄', '¡Que caiga nieve! ☃️', '¡Feliz Navidad! 🎅']), 'celebra', 2800); fx(['❄️', '❅', '❆', '⛄'], { n: 22, cae: true, dx: 40, dur: 2400 }); await saltar(30); await espera(1200); pose(IMG, e2.poseBase); },
+      async saludar() { mirar(-1); decir(azar(['¡Hola! 👋 ¿Qué se te antoja hoy?', '¡Bienvenido a Enclocha 2! 💜', '¿Ya escogiste tu granizado? 🍧']), 'saluda', 3000); await saltar(20); },
+    };
+    const PESOS = [['pasear', 5], ['bailar', 2], ['saltar', 2], ['girar', 1], ['voltereta', 1], ['asomarse', 2], ['escalar', 1], ['patinar', 2], ['derretirse', 1], ['globo', 1], ['nevar', 2], ['saludar', 2]];
+    function accionAlAzar() { let t = Math.random() * PESOS.reduce((a, [, w]) => a + w, 0); for (const [k, w] of PESOS) { if ((t -= w) < 0) return k; } return 'pasear'; }
+    async function hacer(nombre) {
+      if (e2.ocupado || e2.arrastre) return;
+      if (e2.dormido) { e2.dormido = false; M.classList.remove('dormido'); }
+      e2.ocupado = true;
+      try { await ACCIONES[nombre](); } catch { /* nada */ } finally { e2.ocupado = false; C.getAnimations().forEach((a) => a.cancel()); mirar(e2.dir); }
+    }
+    // dormirse si nadie hace nada
+    async function dormir() {
+      if (e2.ocupado || e2.dormido) return; e2.dormido = true; pose(IMG, 'oof'); M.classList.add('dormido'); decir('Zzz… 😴', null, 2000);
+      while (e2.dormido) { fx(['💤', 'z', 'Z'], { n: 1, dy: -70, dx: 20, dur: 1800 }); await espera(900); }
+    }
+    function despertar(texto = '¡Ah! ¡Estaba soñando con granizados! 😳') {
+      if (!e2.dormido) return false; e2.dormido = false; M.classList.remove('dormido'); decir(texto, 'yikes', 2400); saltar(30); return true;
+    }
+    if (!QUIETO) setInterval(() => {
+      if (document.hidden || e2.arrastre) return;
+      if (Date.now() - e2.ultimo > 35000) return dormir();
+      if (!e2.dormido && !e2.ocupado && Math.random() < .55) hacer(accionAlAzar());
+    }, 6500);
+    const actividad = () => { e2.ultimo = Date.now(); };
+    ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, actividad, { passive: true }));
+
+    // tocar a E2: reacciona (o se despierta)
+    const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch', 'saltar'], ['¡Uy! Casi me derrito 🫠', 'yikes', 'derretirse'], ['¡Oof! Qué calor… ¿un granizado? 🧊', 'oof', 'girar'], ['¡Voy subiendo por más hielo! 🧗', 'escala', 'escalar'], ['¡Yeah! 🤘', 'rock', 'bailar'], ['¡Mira, mira! 🤸', 'yay', 'voltereta'], ['¡Me voy de paseo! 🎈', 'yay', 'globo'], ['¡Que nieve! ❄️', 'celebra', 'nevar']];
+    let nChiste = 0;
+    function tocarE2() {
+      if (despertar()) return;
+      const [t, p, acc] = CHISTES[nChiste++ % CHISTES.length];
+      decir(t, p); if (acc) hacer(acc);
+    }
+    // arrastrar a E2 con el dedo; al soltarlo se cae
+    let inicio = null;
+    IMG.addEventListener('pointerdown', (e) => { inicio = { x: e.clientX, y: e.clientY, ex: e2.x, ey: e2.y, mov: false }; IMG.setPointerCapture(e.pointerId); });
+    IMG.addEventListener('pointermove', (e) => {
+      if (!inicio) return;
+      const dx = e.clientX - inicio.x, dy = e.clientY - inicio.y;
+      if (!inicio.mov && Math.hypot(dx, dy) < 8) return;
+      if (!inicio.mov) { inicio.mov = true; e2.arrastre = true; despertar('¡Ay! ¿A dónde me llevas? 😵'); M.getAnimations().forEach((a) => a.cancel()); C.getAnimations().forEach((a) => a.cancel()); M.classList.add('arrastrado'); pose(IMG, 'yikes'); decir('¡Bájame! 😵', null, 1500); }
+      e2.x = Math.max(0, Math.min(maxX(), inicio.ex + dx)); e2.y = Math.max(0, Math.min(innerHeight - 120, inicio.ey - dy)); ubicar();
+    });
+    IMG.addEventListener('pointerup', async () => {
+      const ini = inicio; inicio = null; if (!ini) return;
+      if (!ini.mov) return tocarE2();
+      M.classList.remove('arrastrado');
+      const alto = e2.y;
+      if (alto > 10) { await ir(e2.x, 0, { ms: Math.min(900, 250 + alto * 1.4), modo: 'quieto', p: 'yikes', curva: 'cubic-bezier(.5,0,1,1)' }); pose(IMG, 'ouch'); decir('¡Ouch! 🤕', null, 1600); fx('⭐', { n: 5, dy: -40 }); await saltar(Math.min(50, alto / 5)); }
+      e2.arrastre = false; await espera(700); pose(IMG, e2.poseBase);
+    });
+    IMG.addEventListener('pointercancel', () => { inicio = null; e2.arrastre = false; M.classList.remove('arrastrado'); });
+
+    // cuando el cliente toca algo, E2 camina hasta allá
+    async function irA(el) {
+      if (QUIETO || e2.arrastre) return;
+      despertar('¡Voy, voy! 🏃');
+      if (e2.ocupado) return;
+      const r = el.getBoundingClientRect(); e2.ocupado = true;
+      try { await ir(r.left + r.width / 2 - anchoE2() / 2, 0, { modo: 'corriendo', p: 'corre' }); mirar(-1); await saltar(24); } finally { e2.ocupado = false; }
+    }
+
     const FRASES = {
-      granizados: ['¡Arma tu granizado! 🧊', 'camina'], sabores: ['¿Cuál es tu sabor favorito? 🍓', 'celebra'],
+      granizados: ['¡Escoge tu granizado! 🧊', 'camina'], sabores: ['¿Cuál es tu sabor favorito? 🍓', 'celebra'],
       adicionales: ['¡Ponle más dulces! 🍬', 'rock'],
     };
-    const fraseCat = (c) => /cerve/i.test(c.nombre) ? ['¡Bien frías! 🍺', 'yay'] : /licor/i.test(c.nombre) ? ['Para la noche 🥃😎', 'rock'] : [`Mira: ${esc(c.nombre)} ${esc(c.icono)}`, 'camina'];
+    const fraseCat = (c) => /cerve/i.test(c.nombre) ? ['¡Bien frías! 🍺', 'yay'] : /licor/i.test(c.nombre) ? ['Para la noche 🥃😎', 'rock'] : /gaseosa/i.test(c.nombre) ? ['¡Burbujitas! 🥤', 'celebra'] : /energ/i.test(c.nombre) ? ['¡Energía al máximo! ⚡', 'rock'] : [`Mira: ${esc(c.nombre)} ${esc(c.icono)}`, 'camina'];
     let secActual = '';
     function alEntrarSeccion(id) {
       if (id === secActual) return; secActual = id;
       const c = D.categorias.find((x) => 'cat-' + x.id === id);
       const [txt, p] = c ? fraseCat(c) : FRASES[id] || [];
-      if (txt) decir(txt, p, 2800);
+      if (p) e2.poseBase = p;
+      if (txt && !e2.ocupado && !e2.dormido) decir(txt, p, 2800);
     }
-    // al bajar rápido, corre; al quedarse quieto, vuelve a la pose de la sección
-    let tScroll;
+    // al bajar, corre (y se inclina); al quedarse quieto, vuelve a su pose
+    let tScroll, yAnt = scrollY;
     addEventListener('scroll', () => {
-      const img = $('#mascImg'); if (!img.src.endsWith('corre.webp')) pose(img, 'corre');
-      clearTimeout(tScroll); tScroll = setTimeout(() => { const c = D?.categorias.find((x) => 'cat-' + x.id === secActual); pose(img, (c ? fraseCat(c) : FRASES[secActual] || [])[1] || 'saluda'); }, 450);
+      const dy = scrollY - yAnt; yAnt = scrollY; e2.ultimo = Date.now();
+      if (e2.ocupado || e2.arrastre || QUIETO) return;
+      if (e2.dormido) despertar('¡Uy! ¿Ya nos vamos? 🏃');
+      pose(IMG, 'corre'); M.classList.add('corriendo');
+      clearTimeout(tScroll); tScroll = setTimeout(() => { M.classList.remove('corriendo'); pose(IMG, e2.poseBase); }, 380);
     }, { passive: true });
-    const CHISTES = [['¡Ey! Eso hace cosquillas 😂', 'ouch'], ['¡Uy! Casi me derrito 🫠', 'yikes'], ['¡Oof! Qué calor hace… ¿un granizado? 🧊', 'oof'], ['¡Voy subiendo por más hielo! 🧗', 'escala'], ['¡Yeah! 🤘', 'rock']];
-    let nChiste = 0;
-    $('#mascImg').addEventListener('click', () => { const [t, p] = CHISTES[nChiste++ % CHISTES.length]; decir(t, p); });
+    addEventListener('resize', () => { e2.x = Math.min(e2.x, maxX()); ubicar(); });
+    window.E2 = { hacer, dormir, despertar }; // para probar desde la consola: E2.hacer('bailar')
+    // entra caminando desde la derecha
+    e2.x = innerWidth; ubicar();
+    setTimeout(async () => { e2.ocupado = true; await ir(maxX() - 4, 0, { modo: 'andando', p: 'camina', ms: QUIETO ? 1 : 1300 }); mirar(-1); e2.ocupado = false; }, 300);
 
     // Menú interactivo: al tocar algo, la tarjeta salta, queda marcada y E2 te dice qué es y cuánto vale
     const BUENAS = ['¡Buena elección!', '¡Ese está brutal!', '¡Uff, delicioso!', '¡Ese es de los favoritos!', '¡Qué rico!'];
@@ -417,6 +649,7 @@
       if (e.target.closest('.c-btns, button, a')) return;
       const el = e.target.closest('.c-item, .c-sabor'); if (!el) return;
       el.classList.remove('toque'); void el.offsetWidth; el.classList.add('toque');
+      irA(el);
       document.querySelectorAll('.elegido').forEach((x) => x !== el && x.classList.remove('elegido'));
       el.classList.toggle('elegido');
       if (!el.classList.contains('elegido')) return;

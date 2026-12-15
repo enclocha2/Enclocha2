@@ -35,7 +35,7 @@ export function vaso(cols = ARCOIRIS, { escala = 1, badge = '', dulces = true, s
   const stops = cols.length === 1 ? [[0, cols[0]], [1, cols[0]]] : cols.map((c, i) => [i / (cols.length - 1), c]);
   const s = 0.62 + 0.38 * escala;
   const tx = 60 - 60 * s, ty = 160 - 160 * s;
-  return `<svg viewBox="0 0 120 170" class="dib" aria-hidden="true"><defs>
+  return `<svg viewBox="0 0 120 170" class="dib dib-vaso" aria-hidden="true"><defs>
     <linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>
     <clipPath id="${cl}"><path d="M24 62 L96 62 L86 156 Q85 162 79 162 L41 162 Q35 162 34 156 Z"/></clipPath>
     <radialGradient id="${sh}" cx=".3" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
@@ -100,18 +100,19 @@ const colorNombre = (n, def) => { for (const [re, c] of COL_NOMBRE) if (re.test(
 function botella({ vidrio = '#c98a1a', liquido = null, etiqueta = '#ffd23a', etiqueta2 = '#fff', escala = 1, tapa = '#e8e8f0', ancha = false } = {}) {
   const g = nid('b'), w = ancha ? 1.25 : 1;
   const s = 0.6 + 0.4 * escala, tx = 50 - 50 * s, ty = 170 - 170 * s;
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${vidrio}" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="${vidrio}" stop-opacity=".9"/><stop offset="1" stop-color="${vidrio}"/></linearGradient></defs>
+  return `<svg viewBox="0 0 100 170" class="dib dib-botella" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${vidrio}" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="${vidrio}" stop-opacity=".9"/><stop offset="1" stop-color="${vidrio}"/></linearGradient></defs>
   <g transform="translate(${tx} ${ty}) scale(${s})"><g transform="translate(50 0) scale(${w} 1) translate(-50 0)">
     <rect x="41" y="4" width="18" height="10" rx="2" fill="${tapa}"/>
     <path d="M42 14 h16 v26 q0 10 12 22 q6 6 6 16 v80 q0 8 -8 8 h-36 q-8 0 -8 -8 v-80 q0 -10 6 -16 q12 -12 12 -22z" fill="${liquido || vidrio}"/>
     <path d="M42 14 h16 v26 q0 10 12 22 q6 6 6 16 v80 q0 8 -8 8 h-36 q-8 0 -8 -8 v-80 q0 -10 6 -16 q12 -12 12 -22z" fill="url(#${g})" opacity=".55"/>
     <rect x="24" y="92" width="52" height="40" rx="4" fill="${etiqueta}"/><rect x="24" y="104" width="52" height="8" fill="${etiqueta2}" opacity=".85"/>
     <rect x="42" y="30" width="16" height="10" rx="2" fill="${etiqueta}"/>
-    <rect x="30" y="70" width="5" height="80" rx="2.5" fill="#fff" opacity=".45"/></g></g></svg>`;
+    <rect x="30" y="70" width="5" height="80" rx="2.5" fill="#fff" opacity=".45"/>
+    <circle class="burb" cx="44" cy="150" r="2" fill="#fff"/><circle class="burb b2" cx="56" cy="150" r="1.6" fill="#fff"/><circle class="burb b3" cx="50" cy="150" r="2.4" fill="#fff"/></g></g></svg>`;
 }
 function lata({ color = '#2f7dff', franja = '#fff' } = {}) {
   const g = nid('l');
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${color}"/><stop offset=".3" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".8"/></linearGradient></defs>
+  return `<svg viewBox="0 0 100 170" class="dib dib-lata" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${color}"/><stop offset=".3" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".8"/></linearGradient></defs>
     <path d="M26 30 q0 -8 10 -10 h28 q10 2 10 10 v110 q0 8 -10 10 h-28 q-10 -2 -10 -10z" fill="${color}"/>
     <path d="M26 30 q0 -8 10 -10 h28 q10 2 10 10 v110 q0 8 -10 10 h-28 q-10 -2 -10 -10z" fill="url(#${g})" opacity=".5"/>
     <ellipse cx="50" cy="22" rx="22" ry="5" fill="#d9d9e6"/><rect x="45" y="16" width="12" height="4" rx="2" fill="#a9a9bb"/>
@@ -119,14 +120,14 @@ function lata({ color = '#2f7dff', franja = '#fff' } = {}) {
     <ellipse cx="50" cy="146" rx="22" ry="5" fill="#a9a9bb"/></svg>`;
 }
 function tetra(color = '#2fbf5a') {
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true">
+  return `<svg viewBox="0 0 100 170" class="dib dib-tetra" aria-hidden="true">
     <path d="M24 40 l10 -24 h32 l10 24z" fill="#f6eeff"/><rect x="58" y="8" width="10" height="10" rx="2" fill="${color}"/>
     <rect x="24" y="40" width="52" height="118" rx="4" fill="${color}"/><rect x="24" y="40" width="14" height="118" fill="#000" opacity=".15"/>
     <rect x="30" y="70" width="40" height="44" rx="6" fill="#fff" opacity=".92"/><circle cx="50" cy="92" r="11" fill="${color}"/>
     <rect x="24" y="128" width="52" height="8" fill="#fff" opacity=".5"/></svg>`;
 }
 function vasoBebida({ liquido = '#ffb703', escarchado = false, espuma = true } = {}) {
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true">
+  return `<svg viewBox="0 0 100 170" class="dib dib-vasob" aria-hidden="true">
     <path d="M22 40 h56 l-6 116 q-1 6 -7 6 h-30 q-6 0 -7 -6z" fill="${liquido}" opacity=".95"/>
     ${espuma ? '<path d="M22 40 q8 -10 16 0 q8 -10 16 0 q8 -10 16 0 q4 -6 8 0 v8 h-56z" fill="#fffaf0"/>' : ''}
     ${escarchado ? '<path d="M20 36 h60 v8 h-60z" fill="#fff"/><circle cx="26" cy="46" r="2" fill="#fff"/><circle cx="74" cy="47" r="2" fill="#fff"/>' : ''}
@@ -168,7 +169,7 @@ const ENERGIZANTES = [
 ];
 export function botellaPet({ liquido = '#3b1a0e', etiqueta = '#e8102a', franja = '#fff', tapa = '#e8102a', escala = 1 } = {}) {
   const g = nid('pet'), s = 0.62 + 0.38 * escala, tx = 50 - 50 * s, ty = 170 - 170 * s;
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".3" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+  return `<svg viewBox="0 0 100 170" class="dib dib-pet" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".3" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
   <g transform="translate(${tx} ${ty}) scale(${s})">
     <rect x="40" y="4" width="20" height="12" rx="3" fill="${tapa}"/><rect x="38" y="15" width="24" height="4" rx="2" fill="${tapa}" opacity=".8"/>
     <path d="M42 19 h16 q0 14 12 24 q8 7 8 18 v14 q-4 6 0 12 v40 q-4 6 0 12 v10 q0 8 -8 10 q-6 2 -6 -2 q-4 4 -8 0 q-4 4 -8 0 q0 4 -6 2 q-8 -2 -8 -10 v-10 q4 -6 0 -12 v-40 q4 -6 0 -12 v-14 q0 -11 8 -18 q12 -10 12 -24z" fill="${liquido}"/>
@@ -177,14 +178,15 @@ export function botellaPet({ liquido = '#3b1a0e', etiqueta = '#e8102a', franja =
     <path d="M21 108 q29 -10 58 0 v6 q-29 -10 -58 0z" fill="${franja}"/>
     <ellipse cx="50" cy="100" rx="14" ry="7" fill="#fff" opacity=".85"/>
     <path d="M42 19 h16 q0 14 12 24 q8 7 8 18 v14 q-4 6 0 12 v40 q-4 6 0 12 v10 q0 8 -8 10 q-6 2 -6 -2 q-4 4 -8 0 q-4 4 -8 0 q0 4 -6 2 q-8 -2 -8 -10 v-10 q4 -6 0 -12 v-40 q4 -6 0 -12 v-14 q0 -11 8 -18 q12 -10 12 -24z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
-    <rect x="28" y="58" width="5" height="26" rx="2.5" fill="#fff" opacity=".5"/></g></svg>`;
+    <rect x="28" y="58" width="5" height="26" rx="2.5" fill="#fff" opacity=".5"/>
+    <circle class="burb" cx="40" cy="150" r="2" fill="#fff"/><circle class="burb b2" cx="58" cy="146" r="1.6" fill="#fff"/><circle class="burb b3" cx="50" cy="150" r="2.4" fill="#fff"/></g></svg>`;
 }
 export function lataEnergia({ cuerpo = '#1b3a8c', panel = '#c9cfd8', rayo = '#e8102a' } = {}) {
   const g = nid('le');
-  return `<svg viewBox="0 0 100 170" class="dib" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".28" stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
+  return `<svg viewBox="0 0 100 170" class="dib dib-lata" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".28" stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
     <path d="M30 22 q0 -6 8 -8 h24 q8 2 8 8 v128 q0 6 -8 8 h-24 q-8 -2 -8 -8z" fill="${cuerpo}"/>
     <path d="M30 70 h40 v44 h-40z" fill="${panel}"/>
-    <path d="M56 58 l-16 34 h10 l-6 30 l18 -38 h-10 l8 -26z" fill="${rayo}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+    <path class="rayo" d="M56 58 l-16 34 h10 l-6 30 l18 -38 h-10 l8 -26z" fill="${rayo}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M30 22 q0 -6 8 -8 h24 q8 2 8 8 v128 q0 6 -8 8 h-24 q-8 -2 -8 -8z" fill="url(#${g})"/>
     <ellipse cx="50" cy="15" rx="18" ry="4" fill="#d9d9e6"/><rect x="45" y="10" width="10" height="4" rx="2" fill="#a9a9bb"/>
     <ellipse cx="50" cy="156" rx="18" ry="4" fill="#a9a9bb"/></svg>`;
@@ -210,12 +212,15 @@ export function dibujoProducto(nombre, categoria = '') {
   const n = norm(nombre), c = norm(categoria);
   if (!/michelad|cubana|cerve|licor/.test(n + ' ' + c)) { const fria = bebidaFria(n, c); if (fria) return fria; }
   if (/michelad|cubana|soda/.test(n)) return vasoBebida({ liquido: /soda/.test(n) ? '#ff7aa8' : '#d97c1b', escarchado: true, espuma: !/soda/.test(n) });
-  if (/lata|four ?loko|smirnoff.*lata/.test(n)) return lata({ color: /four ?loko/.test(n) ? '#ff3fd1' : colorNombre(n, '#2f7dff'), franja: /tamarind/.test(n) ? '#a0582a' : '#fff' });
+  if (/lata|four ?loko|smirnoff.*lata/.test(n)) return lata({ color: /four ?loko/.test(n) ? colorNombre(n, '#ff3fd1') : colorNombre(n, '#2f7dff'), franja: /tamarind/.test(n) ? '#a0582a' : '#fff' });
   if (/tetra/.test(n)) return tetra(colorNombre(n, '#2fbf5a'));
   if (/smirnoff|personal/.test(n)) return botella({ vidrio: '#e8eef8', liquido: colorNombre(n, '#b6f23a'), etiqueta: '#e8253f', etiqueta2: '#fff', escala: 0.7 });
-  if (/aguardiente|\bron\b|whisky|tequila|vodka|ginebra|botella|\bmedia\b|cuarto/.test(n) || /licor/.test(c)) {
+  if (/aguardiente|\bron\b|whisky|tequila|vodka|ginebra|\bgin\b|botella|\bmedia\b|cuarto/.test(n) || /licor/.test(c)) {
     const escala = /cuarto/.test(n) ? 0.6 : /media/.test(n) ? 0.8 : 1;
     if (/whisky|b&w/.test(n)) return botella({ vidrio: '#b8731d', etiqueta: '#2a2230', etiqueta2: '#fff', escala, ancha: true, tapa: '#2a2230' });
+    if (/tequila/.test(n)) return botella({ vidrio: '#f2c14e', etiqueta: '#2a2230', etiqueta2: '#ffd23a', escala, tapa: '#2a2230', ancha: true });
+    if (/vodka/.test(n)) return botella({ vidrio: '#eef6ff', liquido: '#f4f9ff', etiqueta: '#2f7dff', etiqueta2: '#fff', escala, tapa: '#2f7dff' });
+    if (/ginebra|gin\b/.test(n)) return botella({ vidrio: '#dff7f0', liquido: '#eafff8', etiqueta: '#1fae4a', etiqueta2: '#fff', escala, tapa: '#1fae4a', ancha: true });
     if (/ron\b/.test(n)) return botella({ vidrio: '#7a3e12', etiqueta: '#ffe8b0', etiqueta2: '#7a3e12', escala, tapa: '#c99a2e' });
     const col = colorNombre(n, '#2fbf5a');
     return botella({ vidrio: '#e9f2ff', liquido: '#eef6ff', etiqueta: col, etiqueta2: '#fff', escala, tapa: col, ancha: true });
@@ -265,3 +270,13 @@ export function dibujoPresentacion(t, sabores = []) {
   return vaso(cols, { escala });
 }
 export const dibujoSabor = (s) => vaso([...colorSabor(s.nombre)].reverse(), { escala: 0.9 });
+
+// ---------- Sabores con sus ingredientes ----------
+// "Mango Loco (Monster mango, Tequila)" → nombre "Mango Loco", ingredientes ["Monster mango", "Tequila"]
+export const nombreCorto = (n) => String(n || '').replace(/\s*\(.*\)\s*$/, '').trim() || String(n || '');
+export const ingredientesDe = (n) => ((String(n || '').match(/\(([^)]*)\)/) || [])[1] || '').split(/,|\+|\sy\s/).map((x) => x.trim()).filter(Boolean);
+export function dibujoIngrediente(nombre) {
+  const n = norm(nombre);
+  if (/smirnoff|vodka|tequila|ginebra|\bgin\b|ron\b|aguardiente|whisky|licor/.test(n)) return dibujoProducto(nombre, 'Licor');
+  return dibujoProducto(nombre, /monster|red ?bull|vive|speed|volt|energ/.test(n) ? 'Energizantes' : '') || dibujoProducto(nombre, 'Licor');
+}

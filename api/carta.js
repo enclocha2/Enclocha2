@@ -19,8 +19,8 @@ const leer = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}
 const ip = (req) => String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'x').split(',')[0].trim();
 
 // Lo que sale en la carta (no sale: lo inactivo, lo que no tiene precio, ni "Otros" que se escribe a mano)
-// Promociones (sección "Promociones", o nombre/categoría con "promo" o "2x1"): NO salen hasta que Stiv las activa.
-const ES_PROMO = /promo|2\s*x\s*1/i;
+// Promociones (secciones "Promociones" y "Jueves", o nombre/categoría con "promo", "2x1" o "jueves"): NO salen hasta que Stiv las activa.
+const ES_PROMO = /promo|2\s*x\s*1|jueves/i; // los jueves también se activan a mano
 function armarCarta(cfg, carta, editor) {
   const oc = new Set(carta.ocultos), act = new Set(carta.activas);
   const promos = [];
