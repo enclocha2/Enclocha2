@@ -89,7 +89,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '99';
+export const VERSION = '100';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -177,7 +177,7 @@ export const SECCIONES_NAV = [
     { href: '/pronostico', ico: '🔮', txt: 'Qué comprar', perm: ['inventario', 'inventario_config', 'compras', 'compras_editar'] },
     { href: '/productos#productos', ico: '🛠️', txt: 'Productos y precios', perm: ['productos'] },
     { href: '/productos#sabores', ico: '🍧', txt: 'Sabores', perm: ['productos'] },
-    { href: '/carta', ico: '📖', txt: 'Carta para clientes', perm: ['productos'] },
+    { href: '/carta?editar=1', ico: '📖', txt: 'Carta para clientes', perm: ['productos'] },
     { href: '/productos#domicilios', ico: '⚙️', txt: 'Config. domicilios', perm: ['configuracion'] },
     { href: '/productos#qr', ico: '📲', txt: 'QR de pago', perm: ['configuracion'] },
     { href: '/usuarios', ico: '👥', txt: 'Usuarios y roles', perm: ['usuarios'] },

@@ -250,6 +250,17 @@
     @keyframes cuerpoCarrera { from { transform: translateY(0) rotate(4deg); } to { transform: translateY(-8%) rotate(7deg); } }
     @keyframes inclina { 0%, 50%, 100% { transform: translateX(-50%) scaleX(-1) translateY(0); } 25%, 75% { transform: translateX(-50%) scaleX(-1) translateY(-6%); } }
     @keyframes inclinaR { 0%, 50%, 100% { transform: translateX(-50%) scaleX(-1) translateY(0) rotate(6deg); } 25%, 75% { transform: translateX(-50%) scaleX(-1) translateY(-10%) rotate(8deg); } }
+
+    /* carta apagada */
+    .cerrada .masc, .cerrada .hielo { display: none; }
+    .c-cerrada { text-align: center; padding: 40px 16px 20px; }
+    .c-cerrada h2 { font-family: var(--font-title); font-size: 1.6rem; margin: 10px 0 6px; }
+    .c-cerrada p { color: var(--muted); font-weight: 700; margin: 0; }
+    .c-cerrada .e2-zz { width: 120px; transform: rotate(-12deg); opacity: .85; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)) saturate(.8); }
+    .c-onoff { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; font-weight: 800; }
+    .c-onoff.on { background: rgba(34, 211, 138, .14); border: 1px solid rgba(34, 211, 138, .5); }
+    .c-onoff.off { background: rgba(255, 77, 109, .14); border: 1px solid rgba(255, 77, 109, .5); }
+    .c-onoff span { flex: 1; min-width: 200px; }
     @media (prefers-reduced-motion: reduce) { .e2-fx, .e2-polvo, .e2-raya { display: none; } *, *::before, *::after { animation: none !important; transition: none !important; } .c-item, .c-sabor { opacity: 1; } .hielo { display: none; } }
     /* ---------- Personaje E2 (cubito de hielo) ---------- */
     @keyframes rebote { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-14px) scale(.97, 1.03); } 60% { transform: translateY(0) scale(1.06, .94); } 75% { transform: translateY(-3px) scale(1, 1); } }
@@ -310,6 +321,7 @@
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const SEDE = new URLSearchParams(location.search).get('sede') || '';
+    const EDITAR = new URLSearchParams(location.search).has('editar'); // se abre así desde el menú de la app
     const conSede = (u) => (SEDE ? u + (u.includes('?') ? '&' : '?') + 'sede=' + encodeURIComponent(SEDE) : u);
     $('#pedir').href = conSede('/domicilio');
     let D = null;
@@ -384,7 +396,9 @@
       if (!D.editor) return;
       const link = location.origin + conSede('/carta');
       $('#editBox').hidden = false;
-      $('#editBox').innerHTML = `<b>✏️ Estás viendo la carta como administrador</b>
+      $('#editBox').innerHTML = `<div class="c-onoff ${D.activa ? 'on' : 'off'}"><span>${D.activa ? '🟢 Carta ENCENDIDA: los clientes la pueden ver.' : '🔴 Carta APAGADA: los clientes ven "no disponible" y casi no gasta.'}</span>
+          <button class="btn ${D.activa ? 'ghost' : ''} mini-btn" id="onoff" data-on="${D.activa ? 0 : 1}">${D.activa ? '⏻ Apagar carta' : '⏻ Encender carta'}</button></div>
+        <b>✏️ Estás viendo la carta como administrador</b>
         <span class="hint">Los clientes no ven estos botones. En cada cosa: 📷 ponerle foto (se le quita el fondo), 🗑 volver al dibujo, 🙈 ocultarla de la carta. Las promociones se prenden y apagan abajo. Lo que no tiene precio o está inactivo en Productos no sale.</span>
         <div class="fila"><input class="field" type="text" readonly value="${esc(link)}" id="lnk"><button class="mini" id="copiar">📋 Copiar link</button><button class="mini" id="verQR">🔳 QR para imprimir</button></div>
         <div id="qrBox" hidden></div>
@@ -887,9 +901,17 @@
       else decir(`${buena} <b>${esc(nom)}</b>${pre ? ` · ${esc(pre)}` : ''}`, 'yay');
     });
 
+    // Carta apagada: el cliente ve un aviso (y E2 no se muestra). No consulta nada más.
+    function pintarCerrada() {
+      document.body.classList.add('cerrada');
+      $('#nav').innerHTML = ''; $('#estado').innerHTML = '';
+      $('#carta').innerHTML = `<div class="c-cerrada"><img src="/img/mascota/oof.webp" alt="" class="e2-zz"><h2>La carta no está disponible en este momento</h2>
+        <p>💤 E2 está descansando. Pregúntanos directamente lo que se te antoja.</p></div>`;
+    }
     async function cargar() {
       try {
-        D = await api('/api/carta');
+        D = await api(EDITAR ? '/api/carta?ed=1' : '/api/carta');
+        if (D.cerrada) return pintarCerrada();
         if (D.sede && !D.sede.principal) $('#sede').textContent = `🏢 ${D.sede.nombre}${D.sede.direccion ? ' · ' + D.sede.direccion : ''}`;
         else if (D.sede?.direccion) $('#sede').textContent = '📍 ' + D.sede.direccion;
         $('#estado').innerHTML = D.hoyAtendemos ? '<span class="c-estado on">🟢 Hoy estamos atendiendo</span>' : '<span class="c-estado">💤 Hoy no estamos atendiendo</span>';
@@ -910,6 +932,10 @@
       if (b.dataset.sinfoto) {
         if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = '¿?'; setTimeout(() => { b.classList.remove('confirmar'); b.textContent = '🗑'; }, 2500); return; }
         try { await api(`/api/carta?clave=${encodeURIComponent(b.dataset.sinfoto)}`, { method: 'DELETE' }); toast('Foto quitada'); cargar(); } catch (err) { toast(err.message, true); }
+      }
+      if (b.id === 'onoff') {
+        try { await api('/api/carta', { method: 'PATCH', body: JSON.stringify({ activa: b.dataset.on === '1' }) }); toast(b.dataset.on === '1' ? '🟢 Carta encendida (los clientes la ven en máximo 1-2 minutos)' : '🔴 Carta apagada'); cargar(); } catch (err) { toast(err.message, true); }
+        return;
       }
       if (b.dataset.promo) {
         try { await api('/api/carta', { method: 'PATCH', body: JSON.stringify({ clave: b.dataset.promo, oculto: b.dataset.act !== '1' }) }); toast(b.dataset.act === '1' ? '✅ Promoción activa: ya la ven los clientes' : '⏸️ Promoción apagada: ya no sale en la carta'); cargar(); } catch (err) { toast(err.message, true); }

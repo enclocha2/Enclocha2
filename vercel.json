@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/carta).*)",
       "headers": [
         {
           "key": "Cache-Control",

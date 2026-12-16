@@ -4,6 +4,8 @@
 // PUT    /api/carta  { clave, foto } → subir/cambiar la foto        (Stiv o quien maneja Productos)
 // DELETE /api/carta?clave=CLAVE      → quitar la foto (vuelve al dibujo)
 // PATCH  /api/carta  { clave, oculto } → mostrar u ocultar algo de la carta
+// PATCH  /api/carta  { activa }        → encender / apagar la carta para clientes (apagada por defecto)
+// GET    /api/carta?ed=1 → versión para la app (Stiv), sin caché · GET /api/carta?estado=1 → { activa }
 // CLAVE: t:<presentación> · s:<sabor> · x:<adicional> · p:<producto>
 import { SECCIONES, esStiv } from '../catalog.js';
 import { configActual, leerCarta, guardarCarta, leerFotoCarta, guardarFotoCarta, borrarFotoCarta, limitar, leerDiasAbiertos } from './_lib/store.js';
@@ -61,26 +63,50 @@ async function handler(req, res) {
       if (!data) return res.status(404).json({ error: 'No hay foto' });
       const m = /^data:([^;]+);base64,(.*)$/.exec(data);
       res.setHeader('Content-Type', m[1]);
-      res.setHeader('Cache-Control', q.v ? 'public, max-age=31536000, immutable' : 'no-cache'); // ?v cambia cuando se cambia la foto
+      res.setHeader('Cache-Control', q.v ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'no-cache'); // ?v cambia cuando se cambia la foto
       return res.status(200).send(Buffer.from(m[2], 'base64'));
     }
 
+    // ---- Carta pública (clientes): sin sesión y guardada en la red de Vercel para gastar casi nada ----
+    // Apagada: responde "cerrada" con 1 sola lectura, y Vercel guarda esa respuesta 1 minuto (no vuelve a llamar).
+    // Encendida: Vercel la guarda 1 minuto (si 50 personas la abren a la vez, se calcula 1 vez).
+    if (req.method === 'GET' && !('ed' in q) && !('estado' in q)) {
+      const carta = await leerCarta();
+      const cache = (seg) => { res.setHeader('Cache-Control', `public, max-age=20, s-maxage=${seg}, stale-while-revalidate=30`); res.setHeader('Vercel-CDN-Cache-Control', `max-age=${seg}`); };
+      if (!carta.activa) { cache(60); return res.status(200).json({ cerrada: true }); }
+      if (!(await limitar(`carta:${ip(req)}`, 300, 600))) { res.setHeader('Cache-Control', 'no-store'); return res.status(429).json({ error: 'Demasiadas consultas, espera un momento' }); }
+      const [cfg, dias, sedes] = await Promise.all([configActual(), leerDiasAbiertos(), sedesCache()]);
+      const s = sedes.find((x) => x.id === sedeActual());
+      cache(60);
+      return res.status(200).json({
+        ...armarCarta(cfg, carta, false), editor: false,
+        hoyAtendemos: dias.includes(jornadaActual()),
+        sede: s ? { nombre: s.nombre, direccion: s.direccion || '', principal: !!s.principal } : null,
+      });
+    }
+
+    // ---- Desde la app (Stiv / Productos): sin caché, con botones de edición ----
     res.setHeader('Cache-Control', 'no-store');
     const yo = await sesion(req).catch(() => null);
     const editor = !!yo && (esStiv(yo.usuario) || yo.puede('productos'));
 
     if (req.method === 'GET') {
+      if ('estado' in q) { if (!editor) return res.status(yo ? 403 : 401).json({ error: 'Sin permiso' }); return res.status(200).json({ activa: !!(await leerCarta()).activa }); }
       if (!(await limitar(`carta:${ip(req)}`, 300, 600))) return res.status(429).json({ error: 'Demasiadas consultas, espera un momento' });
       const [cfg, carta, dias, sedes] = await Promise.all([configActual(), leerCarta(), leerDiasAbiertos(), sedesCache()]);
       const s = sedes.find((x) => x.id === sedeActual());
       return res.status(200).json({
-        ...armarCarta(cfg, carta, editor), editor,
+        ...armarCarta(cfg, carta, editor), editor, activa: !!carta.activa,
         hoyAtendemos: dias.includes(jornadaActual()),
         sede: s ? { nombre: s.nombre, direccion: s.direccion || '', principal: !!s.principal } : null,
       });
     }
 
     if (!editor) return res.status(yo ? 403 : 401).json({ error: 'Solo Stiv o quien maneja Productos puede cambiar la carta' });
+    if (req.method === 'PATCH' && typeof leer(req).activa === 'boolean') { // encender o apagar la carta para clientes
+      const carta = await leerCarta(); carta.activa = leer(req).activa; await guardarCarta(carta);
+      return res.status(200).json({ ok: true, activa: carta.activa });
+    }
     const b = req.method === 'DELETE' ? q : leer(req);
     if (!CLAVE.test(b.clave || '')) return res.status(400).json({ error: 'No se sabe qué cosa de la carta es' });
     const carta = await leerCarta();

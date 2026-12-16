@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v99)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v100)
 
 | Ruta | Qué es |
 |---|---|
@@ -413,3 +413,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v99 · Tamaño arriba, sabores abajo
 - En "Escoge tu granizado" vuelve el orden: **1. Tamaño** y **2. Sabores** (cada sabor con lo que trae).
+
+## v100 · Encender / apagar la carta
+- La carta para clientes arranca **apagada**: los clientes ven "La carta no está disponible en este momento". Se enciende y apaga desde **Inicio** ("📖 Carta para clientes") o desde la misma carta (abierta desde el menú, `/carta?editar=1`). Solo Stiv o quien maneja Productos.
+- Para gastar casi nada: apagada, cada visita hace 1 sola lectura y Vercel guarda la respuesta 1 minuto; encendida, Vercel también la guarda 1 minuto (si muchos la abren a la vez, se calcula una vez). Las fotos se guardan en Vercel para siempre (cambian de dirección al cambiarlas). Al encender o apagar, los clientes lo ven en 1-2 minutos.
+- `vercel.json` ya no le pone "no-cache" a `/api/carta` (ella maneja su propio caché). API: `PATCH /api/carta {activa}`, `GET /api/carta?estado=1`, `GET /api/carta?ed=1` (versión de la app, sin caché).

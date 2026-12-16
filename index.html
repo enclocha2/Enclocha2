@@ -43,6 +43,8 @@
     <div class="pausa" id="pausa" hidden></div>
     <!-- ¿Hoy se trabaja? -->
     <section class="dia-libre" id="diaLibre" hidden></section>
+    <!-- Carta para clientes: encender / apagar -->
+    <section class="dia-libre" id="cartaOnOff" hidden></section>
     <!-- Números de la jornada -->
     <section class="numeros" id="numeros"></section>
 
@@ -109,6 +111,26 @@
       if (e.target.id === 'dlAbrir') { const d = $('#dlFecha').value; if (!d) return toast('Escoge la fecha', true); cambiarDia(d, true); }
     });
     pintarDiaLibre();
+
+    // ---------- Carta para clientes: encender / apagar (para que no quede gastando) ----------
+    async function pintarCarta() {
+      if (!(puede('productos') || /^stiv$/i.test(usuario))) return;
+      const box = $('#cartaOnOff');
+      try {
+        const { activa } = await api('/api/carta?estado=1');
+        box.hidden = false;
+        box.innerHTML = activa
+          ? `<div class="dl-estado si">📖 <b>Carta para clientes encendida.</b> <a href="/carta?editar=1">Ver</a><button class="btn ghost mini-btn" id="cartaBtn" data-on="0">⏻ Apagar carta</button></div>`
+          : `<div class="dl-estado no">📖 <b>Carta para clientes apagada.</b> Los clientes ven "no disponible".<button class="btn mini-btn" id="cartaBtn" data-on="1">⏻ Encender carta</button></div>`;
+      } catch { box.hidden = true; }
+    }
+    $('#cartaOnOff').addEventListener('click', async (e) => {
+      const b = e.target.closest('#cartaBtn'); if (!b) return;
+      b.disabled = true;
+      try { await api('/api/carta', { method: 'PATCH', body: JSON.stringify({ activa: b.dataset.on === '1' }) }); toast(b.dataset.on === '1' ? '🟢 Carta encendida' : '🔴 Carta apagada'); pintarCarta(); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    });
+    pintarCarta();
     if (!puede('tomar')) document.querySelector('.a-tomar').remove();
     if (!puede('pedidos', 'cobrar')) document.querySelector('.a-pedidos').remove();
     if (!puede('ventas', 'cierre', 'reportes')) $('#numeros').remove();
