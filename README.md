@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v100)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v101)
 
 | Ruta | Qué es |
 |---|---|
@@ -418,3 +418,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - La carta para clientes arranca **apagada**: los clientes ven "La carta no está disponible en este momento". Se enciende y apaga desde **Inicio** ("📖 Carta para clientes") o desde la misma carta (abierta desde el menú, `/carta?editar=1`). Solo Stiv o quien maneja Productos.
 - Para gastar casi nada: apagada, cada visita hace 1 sola lectura y Vercel guarda la respuesta 1 minuto; encendida, Vercel también la guarda 1 minuto (si muchos la abren a la vez, se calcula una vez). Las fotos se guardan en Vercel para siempre (cambian de dirección al cambiarlas). Al encender o apagar, los clientes lo ven en 1-2 minutos.
 - `vercel.json` ya no le pone "no-cache" a `/api/carta` (ella maneja su propio caché). API: `PATCH /api/carta {activa}`, `GET /api/carta?estado=1`, `GET /api/carta?ed=1` (versión de la app, sin caché).
+
+## v101 · Compras con factura del proveedor y comprobante de pago
+- Al registrar una compra se pueden adjuntar **dos archivos** (foto o PDF): **🧾 Factura del proveedor** y **💸 Mi comprobante de pago**.
+- En la lista, cada compra muestra "🧾 Factura" y/o "💸 Pago", con botones para verlos, cambiarlos, quitarlos o adjuntarlos después. El Excel tiene la columna "Comprobante de pago".
+- Se guardan aparte: la factura con la clave de la compra y el comprobante con `<factura>:pago` (`/api/compras?r=adjunto&tipo=pago`). Al borrar la compra se borran los dos.

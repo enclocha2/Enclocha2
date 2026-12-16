@@ -77,9 +77,12 @@
           <label class="campo"><span>Fecha (jornada)</span><input class="field" type="date" name="fecha" required></label>
         </div>
         <div class="campo ancho extras-compra">
-          <label class="mini adj-btn"><input type="file" id="factFile" accept="image/*,application/pdf" hidden>📎 Foto de la factura</label>
+          <label class="mini adj-btn"><input type="file" id="factFile" accept="image/*,application/pdf" hidden>🧾 Factura del proveedor</label>
           <span class="hint" id="factInfo"></span>
           <button type="button" class="del" id="factQuitar" hidden title="Quitar">✕</button>
+          <label class="mini adj-btn"><input type="file" id="pagoFile" accept="image/*,application/pdf" hidden>💸 Mi comprobante de pago</label>
+          <span class="hint" id="pagoInfo"></span>
+          <button type="button" class="del" id="pagoQuitar" hidden title="Quitar">✕</button>
           <button type="button" class="mini" id="btnNota">📝 Nota</button>
           <input class="field" name="nota" maxlength="200" placeholder="Nota (opcional)" hidden style="flex:1;min-width:180px">
         </div>
@@ -281,9 +284,22 @@
       }
       return { data, nombre: f.name.replace(/\.[^.]+$/, '') + '.jpg' };
     }
-    async function subirFactura(factura, archivo) {
-      return (await api('/api/compras?r=adjunto', { method: 'PUT', body: JSON.stringify({ factura, ...archivo }) })).adjunto;
+    // tipo: 'factura' (del proveedor) o 'pago' (mi comprobante). En la lista, el de pago va con clave factura + ':pago'
+    async function subirFactura(factura, archivo, tipo = 'factura') {
+      return (await api('/api/compras?r=adjunto', { method: 'PUT', body: JSON.stringify({ factura, tipo, ...archivo }) })).adjunto;
     }
+    const claveAdj = (fid, tipo) => (tipo === 'pago' ? `${fid}:pago` : fid);
+    const NOMBRE_ADJ = { factura: 'Factura del proveedor', pago: 'Comprobante de pago' };
+    let pagoArchivo = null;
+    $('#pagoFile').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      $('#pagoInfo').textContent = '⏳';
+      try { pagoArchivo = await prepararArchivo(f); $('#pagoInfo').innerHTML = `✅ ${esc(f.name.length > 22 ? f.name.slice(0, 20) + '…' : f.name)}`; $('#pagoQuitar').hidden = false; }
+      catch (err) { pagoArchivo = null; $('#pagoInfo').textContent = ''; toast(err.message, true); }
+    });
+    const quitarPago = () => { pagoArchivo = null; $('#pagoInfo').textContent = ''; $('#pagoQuitar').hidden = true; };
+    $('#pagoQuitar').addEventListener('click', quitarPago);
     let factArchivo = null;
     $('#factFile').addEventListener('change', async (e) => {
       const f = e.target.files[0]; e.target.value = '';
@@ -296,32 +312,32 @@
     $('#btnNota').addEventListener('click', () => { form.nota.hidden = false; $('#btnNota').hidden = true; form.nota.focus(); });
     $('#factQuitar').addEventListener('click', quitarFactura);
     async function adjuntarDespues(factura) {
-      if (!factArchivo || !factura) return;
-      try { await subirFactura(factura, factArchivo); }
-      catch (err) { toast(`La compra quedó guardada, pero la factura no se pudo subir: ${err.message}`, true); }
+      if (!factura) return;
+      if (factArchivo) { try { await subirFactura(factura, factArchivo, 'factura'); } catch (err) { toast(`La compra quedó guardada, pero la factura no se pudo subir: ${err.message}`, true); } }
+      if (pagoArchivo) { try { await subirFactura(factura, pagoArchivo, 'pago'); } catch (err) { toast(`La compra quedó guardada, pero el comprobante de pago no se pudo subir: ${err.message}`, true); } }
     }
     // Ver / adjuntar desde la lista
     let verFactura = null;
-    async function abrirFactura(id) {
+    async function abrirFactura(id, tipo = 'factura') {
       const cs = compras.filter((c) => (c.factura || c.id) === id), c0 = cs[0];
       const nombre = c0 ? (c0.proveedorId ? PROV()[c0.proveedorId]?.nombre || c0.proveedor : c0.proveedor || 'Tienda de barrio') : 'Factura';
       const sub = c0 ? [fechaLarga(c0.fecha), c0.nit ? 'NIT ' + esc(c0.nit) : '', `<b>${pesos(cs.reduce((t, c) => t + c.valor, 0))}</b>`, `${cs.length} producto${cs.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') : '';
-      toast('⏳ Abriendo factura…');
+      toast(tipo === 'pago' ? '⏳ Abriendo comprobante…' : '⏳ Abriendo factura…');
       try {
-        const a = await api(`/api/compras?r=adjunto&factura=${encodeURIComponent(id)}`);
+        const a = await api(`/api/compras?r=adjunto&tipo=${tipo}&factura=${encodeURIComponent(id)}`);
         $('#toast').className = 'toast';
-        verArchivo(a, `🧾 ${nombre}`, { sub, acciones: puede('compras') ? [
-          { txt: '🔄 Cambiar', fn: () => { adjPara = id; $('#adjFile').click(); } },
-          { txt: '🗑 Quitar', peligro: true, fn: async () => { try { await api(`/api/compras?r=adjunto&factura=${encodeURIComponent(id)}`, { method: 'DELETE' }); delete adjuntos[id]; toast('Factura quitada'); render(); } catch (err) { toast(err.message, true); return false; } } },
+        verArchivo(a, `${tipo === 'pago' ? '💸 Pago a' : '🧾'} ${nombre}`, { sub: `${NOMBRE_ADJ[tipo]} · ${sub}`, acciones: puede('compras') ? [
+          { txt: '🔄 Cambiar', fn: () => { adjPara = id; adjTipo = tipo; $('#adjFile').click(); } },
+          { txt: '🗑 Quitar', peligro: true, fn: async () => { try { await api(`/api/compras?r=adjunto&tipo=${tipo}&factura=${encodeURIComponent(id)}`, { method: 'DELETE' }); delete adjuntos[claveAdj(id, tipo)]; toast(tipo === 'pago' ? 'Comprobante quitado' : 'Factura quitada'); render(); } catch (err) { toast(err.message, true); return false; } } },
         ] : [] });
       } catch (e) { toast(e.message, true); }
     }
-    let adjPara = null;
+    let adjPara = null, adjTipo = 'factura';
     $('#adjFile').addEventListener('change', async (e) => {
       const f = e.target.files[0]; e.target.value = '';
       if (!f || !adjPara) return;
-      toast('⏳ Subiendo factura…');
-      try { adjuntos[adjPara] = await subirFactura(adjPara, await prepararArchivo(f)); toast('✅ Factura adjuntada'); render(); }
+      toast(adjTipo === 'pago' ? '⏳ Subiendo comprobante…' : '⏳ Subiendo factura…');
+      try { adjuntos[claveAdj(adjPara, adjTipo)] = await subirFactura(adjPara, await prepararArchivo(f), adjTipo); toast(adjTipo === 'pago' ? '✅ Comprobante de pago adjuntado' : '✅ Factura adjuntada'); render(); }
       catch (err) { toast(err.message, true); }
     });
     function pintarFiltroProv() {
@@ -503,7 +519,7 @@
       $('#formTitulo').textContent = '➕ Registrar compra';
       $('#btnGuardar').textContent = '💾 Guardar compra';
       $('#btnCancelarEdicion').hidden = true;
-      provSel = ''; quitarFactura(); pintarProv(); catIns = ''; $('#recientes').hidden = false; form.nota.hidden = true; $('#btnNota').hidden = false;
+      provSel = ''; quitarFactura(); quitarPago(); pintarProv(); catIns = ''; $('#recientes').hidden = false; form.nota.hidden = true; $('#btnNota').hidden = false;
       pintarPagos(); pintarInsumos(); pintarLineas();
     }
     function llenarForm(c, conFecha = true) {
@@ -549,7 +565,7 @@
       let rep = null;
       try {
         const editado = editando;
-        const conFactura = !!factArchivo;
+        const conFactura = !!factArchivo || !!pagoArchivo;
         if (editando) {
           const c0 = compras.find((x) => x.id === editando);
           // si era de barrio con nombre escrito a mano, se conserva
@@ -557,7 +573,7 @@
           const { compra, reparto } = await api('/api/compras', { method: 'PUT', body: JSON.stringify({ id: editando, ...datos }) }); rep = reparto;
           await adjuntarDespues(compra.factura || compra.id);
         } else { const { compra, reparto } = await api('/api/compras', { method: 'POST', body: JSON.stringify(datos) }); rep = reparto; await adjuntarDespues(compra.factura); }
-        if (conFactura) toast('📎 Factura adjuntada');
+        if (conFactura) toast(factArchivo && pagoArchivo ? '📎 Factura y comprobante adjuntados' : pagoArchivo ? '📎 Comprobante de pago adjuntado' : '📎 Factura adjuntada');
         const o = ORIGENES_COMPRA.find((x) => x.id === origenSel);
         toast(editado ? '✅ Compra actualizada' : `✅ Compra guardada · ${o.icono} ${o.nombre}${origenSel === 'caja' || (origenSel === 'ventas' && pagoSel === 'caja') ? ' · se descuenta en el cierre de caja' : ''}`);
         avisarReparto(rep); if (origenSel === 'ahorro' || ahorroSaldo !== null) cargarAhorro();
@@ -685,7 +701,8 @@
           r.pres ? `<span class="pill p-pres">💼 ${r.ventas ? pesos(r.pres) : 'Presupuesto'}</span>` : '',
           r.ventas ? `<span class="pill p-ventas">💰 ${r.pres ? pesos(r.ventas) : 'Ventas'}${cs.some(saleDeCaja) ? ' · cajón' : ''}</span>` : '',
           r.ahorro ? '<span class="pill p-pres">🐷 Ahorro</span>' : '',
-          adj ? '<span class="pill p-adj">📎 Factura</span>' : '',
+          adj ? '<span class="pill p-adj">🧾 Factura</span>' : '',
+          adjuntos[`${fid}:pago`] ? '<span class="pill p-adj">💸 Pago</span>' : '',
         ].join('');
         return `<details class="fact" data-fid="${esc(fid)}" ${abiertas.has(fid) ? 'open' : ''}>
           <summary>
@@ -707,7 +724,8 @@
             <div class="fact-pie">
               <span class="hint">${c0.nota ? `📝 ${esc(c0.nota)} · ` : ''}Registró ${esc(c0.registradoPor)}</span>
               ${stiv ? `<button class="mini" data-cpago="${esc(fid)}">💳 Cambiar pago</button>` : ''}
-              ${adj ? `<button class="mini adj-on" data-ver-fact="${esc(fid)}">📎 Ver factura</button>` : subir ? `<button class="mini" data-adj="${esc(fid)}">📷 Adjuntar factura</button>` : ''}
+              ${adj ? `<button class="mini adj-on" data-ver-fact="${esc(fid)}">🧾 Ver factura</button>` : subir ? `<button class="mini" data-adj="${esc(fid)}">📷 Factura del proveedor</button>` : ''}
+              ${adjuntos[`${fid}:pago`] ? `<button class="mini adj-on" data-ver-pago="${esc(fid)}">💸 Ver pago</button>` : subir ? `<button class="mini" data-adj-pago="${esc(fid)}">📷 Mi comprobante de pago</button>` : ''}
             </div>
           </div>
         </details>`;
@@ -729,8 +747,10 @@
       }
       if (b.dataset.fc) { filtroCat = b.dataset.fc; pintarFiltros(); render(); }
       if (b.dataset.verFact) abrirFactura(b.dataset.verFact);
+      if (b.dataset.verPago) abrirFactura(b.dataset.verPago, 'pago');
+      if (b.dataset.adjPago) { adjPara = b.dataset.adjPago; adjTipo = 'pago'; $('#adjFile').click(); }
       if (b.dataset.cpago) abrirCambioPago(b.dataset.cpago);
-      if (b.dataset.adj) { adjPara = b.dataset.adj; $('#adjFile').click(); }
+      if (b.dataset.adj) { adjPara = b.dataset.adj; adjTipo = 'factura'; $('#adjFile').click(); }
       if (b.dataset.edit) {
         const c = compras.find((x) => x.id === b.dataset.edit);
         location.hash = 'registrar';
@@ -795,8 +815,8 @@
       if (!lista.length) return toast('No hay compras para descargar', true);
       const c = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
       const nCompra = new Map(); for (const x of lista) { const k = x.factura || x.id; if (!nCompra.has(k)) nCompra.set(k, nCompra.size + 1); }
-      const filas = [['Compra #', 'Fecha', 'Insumo', 'Categoría', 'Cantidad', 'Unidad', 'Valor', 'Pagó con', 'Proveedor', 'NIT', 'Factura adjunta', 'Nota', 'Registró']]
-        .concat(lista.map((x) => [nCompra.get(x.factura || x.id), x.fecha, x.insumo, CAT[x.categoria]?.nombre, x.cantidad ?? '', x.unidad, x.valor, x.pago === 'mixto' ? `Efectivo ${efectivoCompra(x)} + Transferencia ${transferCompra(x)}` : PAGO[x.pago]?.nombre, x.proveedor || 'Tienda de barrio', x.nit || '', adjuntos[x.factura || x.id] ? 'Sí' : 'No', x.nota, x.registradoPor]));
+      const filas = [['Compra #', 'Fecha', 'Insumo', 'Categoría', 'Cantidad', 'Unidad', 'Valor', 'Pagó con', 'Proveedor', 'NIT', 'Factura adjunta', 'Comprobante de pago', 'Nota', 'Registró']]
+        .concat(lista.map((x) => [nCompra.get(x.factura || x.id), x.fecha, x.insumo, CAT[x.categoria]?.nombre, x.cantidad ?? '', x.unidad, x.valor, x.pago === 'mixto' ? `Efectivo ${efectivoCompra(x)} + Transferencia ${transferCompra(x)}` : PAGO[x.pago]?.nombre, x.proveedor || 'Tienda de barrio', x.nit || '', adjuntos[x.factura || x.id] ? 'Sí' : 'No', adjuntos[`${x.factura || x.id}:pago`] ? 'Sí' : 'No', x.nota, x.registradoPor]));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['﻿' + filas.map((f) => f.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       a.download = `compras_${$('#desde').value}_a_${$('#hasta').value}.csv`; a.click();

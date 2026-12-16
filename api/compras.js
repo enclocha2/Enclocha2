@@ -187,17 +187,20 @@ async function handler(req, res) {
       }
     }
     // ---------- Foto o scan de la factura ----------
+    // Cada compra puede tener 2 archivos: la factura del proveedor (clave = factura) y mi comprobante de pago (clave = factura + ':pago')
     if (r === 'adjunto') {
-      const factura = String(q.factura || leer(req).factura || '').slice(0, 64);
-      if (!factura) return res.status(400).json({ error: 'Falta la factura' });
-      if (req.method === 'GET') { const a = await leerAdjunto(factura); return a ? res.status(200).json(a) : res.status(404).json({ error: 'Esta compra no tiene factura adjunta' }); }
+      const base = String(q.factura || leer(req).factura || '').slice(0, 64);
+      if (!base) return res.status(400).json({ error: 'Falta la factura' });
+      const esPago = (q.tipo || leer(req).tipo) === 'pago';
+      const factura = esPago ? `${base}:pago` : base;
+      if (req.method === 'GET') { const a = await leerAdjunto(factura); return a ? res.status(200).json(a) : res.status(404).json({ error: esPago ? 'Esta compra no tiene comprobante de pago' : 'Esta compra no tiene factura adjunta' }); }
       if (!yo.puede('compras') && !(factura.startsWith('fijo-') && yo.puede('gastos'))) return res.status(403).json({ error: 'No tienes permiso' });
       if (req.method === 'DELETE') { await borrarAdjunto(factura); return res.status(200).json({ ok: true }); }
       if (req.method === 'PUT') {
         const b = leer(req);
         if (typeof b.data !== 'string' || !/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(b.data)) return res.status(400).json({ error: 'El archivo debe ser una foto (JPG/PNG) o un PDF' });
         if (b.data.length > 950 * 1024) return res.status(400).json({ error: 'El archivo es muy pesado (máx. ~700 KB). Si es PDF, toma mejor una foto.' });
-        const meta = await guardarAdjunto(factura, { data: b.data, nombre: txt(b.nombre, 80) || 'factura', tipo: b.data.slice(5, b.data.indexOf(';')), subidoPor: usuario });
+        const meta = await guardarAdjunto(factura, { data: b.data, nombre: txt(b.nombre, 80) || (esPago ? 'comprobante de pago' : 'factura'), tipo: b.data.slice(5, b.data.indexOf(';')), subidoPor: usuario });
         return res.status(200).json({ adjunto: meta });
       }
     }
@@ -261,7 +264,7 @@ async function handler(req, res) {
       if (!FECHA.test(q.desde || '') || !FECHA.test(q.hasta || '')) return res.status(400).json({ error: 'Fechas inválidas' });
       const compras = (await conReparto(q.desde, q.hasta)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0) || (a.linea || 0) - (b.linea || 0));
       const facturas = [...new Set(compras.map((c) => c.factura || c.id))];
-      const adjuntos = await metaAdjuntos(facturas);
+      const adjuntos = await metaAdjuntos(facturas.flatMap((f) => [f, `${f}:pago`])); // factura del proveedor y comprobante de pago
       return res.status(200).json({ compras, adjuntos, admin: yo.puede('compras_editar'), stiv: esStiv(usuario) });
     }
 
@@ -316,7 +319,7 @@ async function handler(req, res) {
       if (req.method === 'DELETE') {
         await borrarCompra(actual.id);
         await quitarCompraAhorro(actual.id);
-        if (actual.factura === actual.id) await borrarAdjunto(actual.id);
+        if (actual.factura === actual.id) { await borrarAdjunto(actual.id); await borrarAdjunto(`${actual.id}:pago`); }
         await entrada(actual.inventario, -1, { tipo: 'compra-borrada', nota: actual.insumo, usuario });
         return res.status(200).json({ ok: true });
       }
