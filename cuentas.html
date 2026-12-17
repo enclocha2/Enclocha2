@@ -262,7 +262,7 @@
       m.className = 'modal show';
       m.innerHTML = `<div class="box"><h3>✏️ Cambiar precio</h3>
         <p style="margin:0"><b>${q}× ${esc(d.esGranizado ? 'Granizado ' + d.tam : d.nombre)}</b> · ronda de ${esc(p.cliente)}<br><span class="hint">Ahora: ${pesos(unit)} c/u${i.precioOriginal != null && i.precioOriginal !== unit ? ` (antes ${pesos(i.precioOriginal)})` : ''}${p.pago?.pagado ? ' · ⚠️ ya está pagada: se corrige la venta' : ''}</span></p>
-        <label class="campo"><span>Nuevo precio por unidad</span><div class="precio"><span>$</span><input class="field" id="prVal" type="number" min="0" step="500" inputmode="numeric" value="${unit}"></div></label>
+        <label class="campo"><span>Nuevo precio por unidad</span><div class="precio"><span>$</span><input class="field" id="prVal" type="number" min="0" step="any" inputmode="numeric" value="${unit}"></div></label>
         <div class="hint" id="prTot"></div>
         ${i.precioOriginal != null ? `<button type="button" class="btn ghost" id="prOrig">↩ Volver al precio original (${pesos(i.precioOriginal)})</button>` : ''}
         <div class="error" id="prErr"></div>
@@ -290,7 +290,7 @@
       const sug = [...new Set([Math.round(c.pendiente / 2 / 1000) * 1000, 10000, 20000, 50000].filter((v) => v > 0 && v < c.pendiente))].sort((a, b) => a - b);
       m.innerHTML = `<div class="box"><h3>💸 Abono de ${esc(c.cliente)}</h3>
         <div class="total" style="margin:0"><span>Debe</span><span>${pesos(c.pendiente)}</span></div>
-        <label class="campo"><span>¿Cuánto abona?</span><div class="precio"><span>$</span><input class="field" id="abVal" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+        <label class="campo"><span>¿Cuánto abona?</span><div class="precio"><span>$</span><input class="field" id="abVal" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
         <div class="chips">${sug.map((v) => `<button type="button" class="chip" data-v="${v}">${pesos(v)}</button>`).join('')}</div>
         <div class="hint" id="abQueda"></div>
         <div class="g2"><button type="button" class="opt" data-m="efectivo">💵 Efectivo</button><button type="button" class="opt" data-m="transferencia">📲 Transferencia</button></div>

@@ -65,7 +65,7 @@
         <div class="campo ancho" id="descBox" hidden>
           <div class="desc-compra">
             <label class="campo"><span>🏷️ Descuento <small class="hint">(solo si hubo)</small></span>
-              <div class="precio"><span>$</span><input class="field" id="descuento" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+              <div class="precio"><span>$</span><input class="field" id="descuento" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
             <div class="desc-info" id="descInfo"></div>
           </div>
         </div>
@@ -75,8 +75,8 @@
             <div class="origen-ef" id="pagoBox"><span class="hint">¿Cómo se pagó?</span> <div class="seg-pago seg-mini" id="pagos"></div>
               <!-- Efectivo + transferencia: cuánto de cada uno (de toda la factura) -->
               <div class="mixto-compra" id="mixtoBox" hidden>
-                <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="mixEf" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
-                <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="mixTr" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+                <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="mixEf" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
+                <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="mixTr" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
                 <small class="hint" id="mixInfo"></small>
               </div></div></div>
           <div class="campo"><span>¿A quién se le compró?</span>
@@ -175,8 +175,8 @@
       <p class="hint" id="cpSub" style="margin:0"></p>
       <div class="seg-pago" id="cpOpts"></div>
       <div class="mixto-compra" id="cpMixto" hidden>
-        <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="cpEf" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
-        <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="cpTr" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></div></label>
+        <label class="campo"><span>💵 En efectivo</span><div class="precio"><span>$</span><input class="field" id="cpEf" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
+        <label class="campo"><span>📲 Por transferencia</span><div class="precio"><span>$</span><input class="field" id="cpTr" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
         <small class="hint" id="cpInfo"></small>
       </div>
       <small class="hint" id="cpCajon" hidden>💰 Esta plata sale de Ventas: lo que quede en efectivo se descuenta del cajón en el cierre de ese día.</small>

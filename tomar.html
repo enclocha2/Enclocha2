@@ -111,7 +111,7 @@
           <h2>✏️ Otros <span class="hint">(lo que no está en la lista)</span></h2>
           <div class="otros-form">
             <label class="campo"><span>¿Qué se vendió?</span><input class="field" id="otroNombre" maxlength="60" placeholder="Ej: Vaso de hielo, Gaseosa 400 ml…" autocomplete="off"></label>
-            <label class="campo"><span>Valor (cada uno)</span><div class="precio"><span>$</span><input class="field" id="otroPrecio" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+            <label class="campo"><span>Valor (cada uno)</span><div class="precio"><span>$</span><input class="field" id="otroPrecio" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
             <div class="campo"><span>Cantidad</span><div class="qty has"><button type="button" id="otroMenos">−</button><b id="otroCant">1</b><button type="button" id="otroMas">+</button></div></div>
           </div>
           <button type="button" class="btn" id="otroAgregar">+ Agregar al pedido</button>
@@ -134,7 +134,7 @@
         <!-- Para llevar: valor del domicilio (se suma al total) -->
         <div class="envio-box" id="envioBox" hidden>
           <label class="campo"><span>🛵 Valor del domicilio <small class="hint">(si lo llevan; si no, déjalo vacío)</small></span>
-            <div class="precio"><span>$</span><input class="field" id="envioVal" type="number" min="0" step="500" inputmode="numeric" placeholder="0"></div></label>
+            <div class="precio"><span>$</span><input class="field" id="envioVal" type="number" min="0" step="any" inputmode="numeric" placeholder="0"></div></label>
           <div class="chips" id="envioRap"></div>
           <input class="field" id="envioDir" maxlength="120" placeholder="Dirección o a dónde va (opcional)">
         </div>

@@ -89,7 +89,7 @@ export function cadaTanto(fn, ms) {
 }
 import { enHorarioOperacion, textoPausa, fijarDiasAbiertos, cerradoHoy } from '/fechas.js';
 // Versión de la app (para saber si ya quedó desplegada la última)
-export const VERSION = '104';
+export const VERSION = '105';
 export { enHorarioOperacion };
 
 // Aviso "🌙 Fuera de horario" con botón para revisar a mano. Se pone/quita solo.
@@ -548,7 +548,7 @@ export function pedirEfectivo({ total, nombre = '', titulo = '💵 Cobrar en efe
     m.innerHTML = `<div class="box">
       <h3>${titulo}${nombre ? ' · ' + esc(nombre) : ''}</h3>
       <div class="total" style="margin:0"><span>Total a cobrar</span><span>${$p(total)}</span></div>
-      <label class="campo"><span>¿Con cuánto paga?</span><div class="precio"><span>$</span><input class="field" id="efCon" type="number" inputmode="numeric" min="0" step="50" placeholder="${total}"></div></label>
+      <label class="campo"><span>¿Con cuánto paga?</span><div class="precio"><span>$</span><input class="field" id="efCon" type="number" inputmode="numeric" min="0" step="any" placeholder="${total}"></div></label>
       <div class="chips" id="efRap"><button type="button" class="chip" data-v="${total}">✔ Exacto</button>${rapidos.map((v) => `<button type="button" class="chip" data-v="${v}">${$p(v)}</button>`).join('')}</div>
       <div class="vueltas" id="efVueltas"></div>
       <button type="button" class="btn" id="efOk">${boton}</button>

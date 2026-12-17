@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v104)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v105)
 
 | Ruta | Qué es |
 |---|---|
@@ -440,3 +440,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - En la lista de productos de una compra (al registrar o al editar) cada producto tiene ✏️ para pasarlo de nuevo al formulario y corregirlo.
 - El servidor valida todo antes de cambiar nada; luego reemplaza los productos (el inventario se ajusta: se devuelve lo de antes y entra lo nuevo) y la compra conserva su factura y comprobante adjuntos. `PUT /api/compras?r=factura { factura, fechaAntes, fecha, pago, pagoEfectivo, origen, proveedorId, nota, descuento, lineas }`.
 - Sigue existiendo la edición producto por producto (✏️ en cada línea de la compra).
+
+## v105 · Los campos de dinero aceptan cualquier valor
+- Ningún campo de dinero tiene "pasos" (de 50, 100, 500…): ya no sale el aviso "Introduce un valor válido…". Aplica a descuento, efectivo/transferencia, cierre de caja (efectivo real), abonos, cambiar precio, "Otros", domicilio y "¿con cuánto paga?". Regla: los campos de dinero usan `step="any"`.
