@@ -149,6 +149,37 @@ const entrada = (inv, signo, extra) => inv && moverStock({ [inv.id]: signo * inv
 // Vercel Hobby permite máximo 12 funciones: /api/compras?r=gastosfijos y ?r=presupuesto se atienden aquí
 const ruta = (req) => req.query?.r ?? new URL(req.url, 'http://x').searchParams.get('r');
 
+// Compra grande: valida TODAS las líneas (descuento de la factura, pago mixto, inventario) antes de guardar nada
+const sinInternos = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !k.startsWith('_'))); // _bruto, _descuento… solo los pone el servidor
+async function prepararLineas(b) {
+  if (!Array.isArray(b.lineas) || !b.lineas.length) throw new Error('La compra no tiene productos');
+  b.lineas = b.lineas.map(sinInternos);
+  if (b.lineas.length > 60) throw new Error('Máximo 60 productos por compra');
+  const comun = { fecha: b.fecha, pago: b.pago, origen: b.origen, proveedor: b.proveedor, nota: b.nota };
+  // Descuento de la factura (opcional): cada producto queda con su valor antes, su parte del descuento y su total
+  const descF = Math.round(Number(b.descuento) || 0);
+  if (descF) {
+    const brutos = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), totB = brutos.reduce((a, c) => a + c, 0);
+    if (descF < 0 || descF >= totB) throw new Error(`El descuento debe ser menor que el total de la compra ($${totB.toLocaleString('es-CO')})`);
+    const partes = repartir(brutos, descF);
+    b.lineas = b.lineas.map((l, k) => ({ ...l, valor: brutos[k] - partes[k], _bruto: brutos[k], _descuento: partes[k] }));
+  }
+  // Pago mixto de toda la factura: el efectivo se reparte entre los productos según su valor
+  const efLineas = [];
+  if (b.pago === 'mixto' && b.origen !== 'caja') {
+    const vals = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), tot = vals.reduce((a, c) => a + c, 0), ef = Math.round(Number(b.pagoEfectivo) || 0);
+    if (!(ef > 0) || ef >= tot) throw new Error(`Escribe cuánto fue en efectivo (más de $0 y menos de $${tot.toLocaleString('es-CO')})`);
+    let resto = ef;
+    vals.forEach((v, k) => { const p = k === vals.length - 1 ? resto : Math.min(v, Math.round((ef * v) / tot)); efLineas.push(p); resto -= p; });
+  }
+  const lista = [];
+  for (const [k, l] of b.lineas.entries()) {
+    try { const x = { ...comun, ...l, proveedorId: b.proveedorId, ...(efLineas.length ? { pagoEfectivo: efLineas[k], _parteDeFactura: true } : {}) }; let d = validar(x); d.inventario = await validarInventario(x); d = await estandarizar(x, d); d = await conProveedor(x, d); lista.push(d); }
+    catch (e) { throw new Error(`Producto ${k + 1}: ${e.message}`); }
+  }
+  return lista;
+}
+
 async function handler(req, res) {
   const r = ruta(req);
   if (r === 'gastosfijos') return gastosFijos(req, res);
@@ -286,30 +317,8 @@ async function handler(req, res) {
       const b = leer(req);
       // Compra grande: varias líneas con la misma fecha, pago, proveedor y nota → se validan TODAS antes de guardar
       if (Array.isArray(b.lineas)) {
-        if (!b.lineas.length) return res.status(400).json({ error: 'La compra no tiene productos' });
-        if (b.lineas.length > 60) return res.status(400).json({ error: 'Máximo 60 productos por compra' });
-        const comun = { fecha: b.fecha, pago: b.pago, origen: b.origen, proveedor: b.proveedor, nota: b.nota };
-        // Descuento de la factura (opcional): cada producto queda con su valor antes, su parte del descuento y su total
-        const descF = Math.round(Number(b.descuento) || 0);
-        if (descF) {
-          const brutos = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), totB = brutos.reduce((a, c) => a + c, 0);
-          if (descF < 0 || descF >= totB) return res.status(400).json({ error: `El descuento debe ser menor que el total de la compra ($${totB.toLocaleString('es-CO')})` });
-          const partes = repartir(brutos, descF);
-          b.lineas = b.lineas.map((l, k) => ({ ...l, valor: brutos[k] - partes[k], _bruto: brutos[k], _descuento: partes[k] }));
-        }
-        // Pago mixto de toda la factura: el efectivo se reparte entre los productos según su valor
-        const efLineas = [];
-        if (b.pago === 'mixto' && b.origen !== 'caja') {
-          const vals = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), tot = vals.reduce((a, c) => a + c, 0), ef = Math.round(Number(b.pagoEfectivo) || 0);
-          if (!(ef > 0) || ef >= tot) return res.status(400).json({ error: `Escribe cuánto fue en efectivo (más de $0 y menos de $${tot.toLocaleString('es-CO')})` });
-          let resto = ef;
-          vals.forEach((v, k) => { const p = k === vals.length - 1 ? resto : Math.min(v, Math.round((ef * v) / tot)); efLineas.push(p); resto -= p; });
-        }
-        const lista = [];
-        for (const [k, l] of b.lineas.entries()) {
-          try { const x = { ...comun, ...l, proveedorId: b.proveedorId, ...(efLineas.length ? { pagoEfectivo: efLineas[k], _parteDeFactura: true } : {}) }; let d = validar(x); d.inventario = await validarInventario(x); d = await estandarizar(x, d); d = await conProveedor(x, d); lista.push(d); }
-          catch (e) { return res.status(400).json({ error: `Producto ${k + 1}: ${e.message}` }); }
-        }
+        let lista;
+        try { lista = await prepararLineas(b); } catch (e) { return res.status(400).json({ error: e.message }); }
         if (lista[0]?.origen === 'ahorro') { const { saldo } = await saldoAhorro(); const tot = lista.reduce((t, d) => t + d.valor, 0); if (tot > saldo) return res.status(400).json({ error: `En el ahorro solo hay $${saldo.toLocaleString('es-CO')} y la compra es de $${tot.toLocaleString('es-CO')}` }); }
         const factura = randomUUID(), t = Date.now(), compras = [];
         for (const [k, d] of lista.entries()) {
@@ -322,7 +331,7 @@ async function handler(req, res) {
         return res.status(201).json({ compras, factura, reparto: await repartoFactura(compras) });
       }
       let datos;
-      try { Object.assign(b, conDescuento(b)); datos = validar(b); datos.inventario = await validarInventario(b); datos = await estandarizar(b, datos); datos = await conProveedor(b, datos); } catch (e) { return res.status(400).json({ error: e.message }); }
+      try { Object.assign(b, conDescuento(sinInternos(b))); datos = validar(b); datos.inventario = await validarInventario(b); datos = await estandarizar(b, datos); datos = await conProveedor(b, datos); } catch (e) { return res.status(400).json({ error: e.message }); }
       if (datos.origen === 'ahorro') { const { saldo } = await saldoAhorro(); if (datos.valor > saldo) return res.status(400).json({ error: `En el ahorro solo hay $${saldo.toLocaleString('es-CO')}` }); }
       const idc = randomUUID();
       const compra = { id: idc, ...datos, factura: idc, registradoPor: usuario, creado: Date.now() };
@@ -330,6 +339,39 @@ async function handler(req, res) {
       if (compra.origen === 'ahorro') await marcarCompraAhorro(compra);
       await entrada(compra.inventario, 1, { tipo: 'compra', nota: compra.insumo, usuario });
       return res.status(201).json({ compra, reparto: await repartoFactura([compra]) });
+    }
+
+    // Solo Stiv: editar la compra COMPLETA (todos sus productos, descuento, pago, origen, proveedor, fecha y nota)
+    // Se valida todo primero; luego se reemplazan los productos (el inventario se ajusta) y se conservan los archivos adjuntos.
+    if (r === 'factura' && req.method === 'PUT') {
+      if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv puede corregir las compras' });
+      const b = leer(req);
+      if (!FECHA.test(b.fechaAntes || '') || !b.factura) return res.status(400).json({ error: 'Falta la compra' });
+      const viejas = (await comprasEntre(b.fechaAntes, b.fechaAntes)).filter((c) => (c.factura || c.id) === b.factura);
+      if (!viejas.length) return res.status(404).json({ error: 'Compra no encontrada' });
+      let lista;
+      try { lista = await prepararLineas(b); } catch (e) { return res.status(400).json({ error: e.message }); }
+      if (lista[0]?.origen === 'ahorro') {
+        const { saldo, listaCompras } = await saldoAhorro();
+        const libre = saldo + viejas.reduce((t, c) => t + (listaCompras[c.id]?.valor || 0), 0); // lo que ya usaba esta compra vuelve a estar disponible
+        const tot = lista.reduce((t, d) => t + d.valor, 0);
+        if (tot > libre) return res.status(400).json({ error: `En el ahorro solo hay $${libre.toLocaleString('es-CO')} y la compra es de $${tot.toLocaleString('es-CO')}` });
+      }
+      // 1) quitar los productos de antes (reversa su entrada al inventario)
+      for (const c of viejas) {
+        await entrada(c.inventario, -1, { tipo: 'compra-editada', nota: c.insumo + ' (antes)', usuario });
+        await borrarCompra(c.id); await quitarCompraAhorro(c.id);
+      }
+      // 2) guardar los nuevos con la MISMA factura (así no se pierden la factura y el comprobante adjuntos)
+      const base = viejas.sort((x, y) => (x.linea || 0) - (y.linea || 0))[0], t = Date.now(), nuevas = [];
+      for (const [k, d] of lista.entries()) {
+        const compra = { id: k === 0 ? base.id : randomUUID(), ...d, factura: b.factura, linea: k, registradoPor: base.registradoPor, creado: base.creado || t, editadoPor: usuario, editado: t };
+        await guardarCompra(compra);
+        if (compra.origen === 'ahorro') await marcarCompraAhorro(compra);
+        await entrada(compra.inventario, 1, { tipo: 'compra-editada', nota: compra.insumo, usuario });
+        nuevas.push(compra);
+      }
+      return res.status(200).json({ compras: nuevas, factura: b.factura, reparto: await repartoFactura(nuevas) });
     }
 
     if (req.method === 'PUT' || req.method === 'DELETE') {
@@ -345,7 +387,7 @@ async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
       let datos;
-      try { const b = conDescuento(leer(req)); datos = validar(b); datos.inventario = await validarInventario(b); datos = await estandarizar(b, datos); datos = await conProveedor(b, datos); } catch (e) { return res.status(400).json({ error: e.message }); }
+      try { const b = conDescuento(sinInternos(leer(req))); datos = validar(b); datos.inventario = await validarInventario(b); datos = await estandarizar(b, datos); datos = await conProveedor(b, datos); } catch (e) { return res.status(400).json({ error: e.message }); }
       if (datos.origen === 'ahorro') { const { saldo } = await saldoAhorro(actual.id); if (datos.valor > saldo) return res.status(400).json({ error: `En el ahorro solo hay $${saldo.toLocaleString('es-CO')}` }); }
       // reversar la entrada anterior y aplicar la nueva
       await entrada(actual.inventario, -1, { tipo: 'compra-editada', nota: actual.insumo + ' (antes)', usuario });

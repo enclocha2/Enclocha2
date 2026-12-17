@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v103)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v104)
 
 | Ruta | Qué es |
 |---|---|
@@ -434,3 +434,9 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - En una compra de varios productos el descuento es de toda la factura y se reparte entre los productos según su valor.
 - Trazabilidad: cada producto guarda `bruto` (valor antes del descuento), `descuento` (su parte) y `valor` (lo que se pagó). En la lista: precio tachado, pill "🏷️ Descuento" y la línea "Subtotal · Descuento · Total pagado". Excel: columnas "Valor antes de descuento" y "Descuento".
 - Todo lo demás (cierre de caja, presupuesto, ahorro, costo por unidad, efectivo + transferencia) usa el total con descuento. Al editar se puede cambiar o quitar el descuento.
+
+## v104 · Editar la compra completa
+- En cada compra (solo Stiv) hay **✏️ Editar compra completa**: abre la compra en el formulario con todos sus productos, el descuento, el pago (también efectivo + transferencia), de dónde salió la plata, el proveedor, la fecha y la nota. Se pueden corregir productos (✏️), quitarlos (✕) o agregar otros, y se guarda todo de una vez.
+- En la lista de productos de una compra (al registrar o al editar) cada producto tiene ✏️ para pasarlo de nuevo al formulario y corregirlo.
+- El servidor valida todo antes de cambiar nada; luego reemplaza los productos (el inventario se ajusta: se devuelve lo de antes y entra lo nuevo) y la compra conserva su factura y comprobante adjuntos. `PUT /api/compras?r=factura { factura, fechaAntes, fecha, pago, pagoEfectivo, origen, proveedorId, nota, descuento, lineas }`.
+- Sigue existiendo la edición producto por producto (✏️ en cada línea de la compra).

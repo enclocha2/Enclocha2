@@ -1163,7 +1163,7 @@ img, svg, video, canvas, iframe { max-width: 100%; }
 .chip .quedan { display: block; font-size: .7rem; color: #ffcf70; font-weight: 700; }
 /* Compra con varios productos */
 .lineas { display: grid; gap: 6px; margin-top: 6px; }
-.linea { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.linea { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
 .linea.total { background: var(--brand-soft); border-color: rgba(255, 63, 209, .5); }
 .linea .del { width: 32px; height: 32px; padding: 0; }
 
@@ -1618,3 +1618,4 @@ label[hidden] { display: none !important; }
 .pill.p-desc { background: rgba(34, 211, 138, .14); border-color: rgba(34, 211, 138, .45); }
 .fact-desc { display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end; padding: 8px 4px; border-top: 1px dashed rgba(255, 255, 255, .15); font-size: .92rem; }
 .fact-total s { display: block; font-size: .8rem; }
+.linea .lin-acc { display: inline-flex; gap: 4px; align-items: center; }
