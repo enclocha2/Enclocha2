@@ -4,10 +4,11 @@
 import crypto from 'node:crypto';
 import { Redis } from '@upstash/redis';
 import { ROLES, TODOS_PERMISOS, permisosDe, normalizarRoles, slug } from '../../catalog.js';
+import { medirRedis } from './store.js';
 
 const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-const redis = url && token ? new Redis({ url, token }) : null;
+const redis = medirRedis(url && token ? new Redis({ url, token }) : null);
 const mem = globalThis.__granizadosAuth || (globalThis.__granizadosAuth = { usuarios: null, roles: null });
 
 const POR_DEFECTO = 'Stiv:Stiv2026*,Angel:Angel2026*,John:John2026*,Fofi:Fofi2026*';

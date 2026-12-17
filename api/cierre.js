@@ -21,7 +21,8 @@ const txt = (s, max) => String(s ?? '').trim().slice(0, max);
 // Lo que dice el sistema para una jornada: ventas cobradas y pedidos sin cobrar
 async function sistema(jornada) {
   const ini = inicioJornada(jornada), fin = finJornada(jornada);
-  const ventas = await ventasEntre(ini, fin);
+  // todo se busca al mismo tiempo (no dependen entre sí): menos espera si la base de datos está lejos
+  const [ventas, listaPedidos, comprasDia, ahorroDia] = await Promise.all([ventasEntre(ini, fin), listar(300), comprasEntre(jornada, jornada), ahorroDelCajon(jornada)]);
   const r = { n: ventas.length, total: 0, efectivo: 0, transferencia: 0, porUsuario: {} };
   for (const v of ventas) {
     const pt = partesDe(v); // una venta mixta suma a efectivo y a transferencia
@@ -30,10 +31,10 @@ async function sistema(jornada) {
     const u = (r.porUsuario[v.cb || '—'] ||= { efectivo: 0, transferencia: 0, n: 0 });
     u.efectivo += pt.efectivo; u.transferencia += pt.transferencia; u.n++;
   }
-  const pendientes = (await listar(300)).filter((p) => p.creado >= ini && p.creado <= fin && p.estado !== 'cancelado' && !p.pago?.pagado);
-  const compras = (await comprasEntre(jornada, jornada)).filter(saleDeCaja);
+  const pendientes = listaPedidos.filter((p) => p.creado >= ini && p.creado <= fin && p.estado !== 'cancelado' && !p.pago?.pagado);
+  const compras = comprasDia.filter(saleDeCaja);
   // también la plata que se pasó del cajón al ahorro ese día
-  const alAhorro = (await ahorroDelCajon(jornada)).map((m) => ({ insumo: `🐷 Al ahorro${m.concepto && m.concepto !== 'Ahorro' ? ': ' + m.concepto : ''}`, valor: m.valor, por: m.por }));
+  const alAhorro = ahorroDia.map((m) => ({ insumo: `🐷 Al ahorro${m.concepto && m.concepto !== 'Ahorro' ? ': ' + m.concepto : ''}`, valor: m.valor, por: m.por }));
   // de una compra pagada "efectivo + transferencia", del cajón solo sale la parte en efectivo
   const salidas = [...compras.map((c) => ({ insumo: c.insumo + (c.pago === 'mixto' ? ' (parte en efectivo)' : ''), valor: efectivoCompra(c), por: c.registradoPor })), ...alAhorro];
   r.comprasCaja = { n: salidas.length, total: salidas.reduce((s, c) => s + c.valor, 0), lista: salidas };

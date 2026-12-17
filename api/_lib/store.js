@@ -8,7 +8,29 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-const redis = url && token ? new Redis({ url, token }) : null;
+// Cada comando a la base de datos se cuenta y se mide (para el Diagnóstico y la cabecera Server-Timing)
+export function medirRedis(cliente) {
+  if (!cliente) return null;
+  const medir = async (fn, n = 1) => {
+    const st = ctx.getStore(), t0 = performance.now();
+    try { return await fn(); }
+    finally { if (st) { st.db ||= { viajes: 0, comandos: 0, ms: 0 }; st.db.viajes += 1; st.db.comandos += n; st.db.ms += performance.now() - t0; } }
+  };
+  return new Proxy(cliente, {
+    get(t, prop) {
+      const v = t[prop];
+      if (typeof v !== 'function') return v;
+      if (prop === 'pipeline' || prop === 'multi') return (...a) => {
+        const pl = v.apply(t, a), ex = pl.exec.bind(pl); let n = 0;
+        const px = new Proxy(pl, { get(pt, pp) { if (pp === 'exec') return (...b) => medir(() => ex(...b), n); const f = pt[pp]; return typeof f === 'function' ? (...c) => { n++; f.apply(pt, c); return px; } : f; } });
+        return px;
+      };
+      return (...a) => medir(() => v.apply(t, a));
+    },
+  });
+}
+export const datosConsulta = () => ctx.getStore()?.db || { viajes: 0, comandos: 0, ms: 0 };
+const redis = medirRedis(url && token ? new Redis({ url, token }) : null);
 
 const mem = globalThis.__granizadosMem || (globalThis.__granizadosMem = { seq: 0, rev: 0, pedidos: new Map(), ventas: [], resumen: {} });
 
@@ -20,7 +42,11 @@ const mem = globalThis.__granizadosMem || (globalThis.__granizadosMem = { seq: 0
 export const SEDE_PRINCIPAL = 'san-pio';
 export const SEDES_INICIALES = [{ id: SEDE_PRINCIPAL, nombre: 'Enclocha 2 San Pío', principal: true, activa: true }];
 const ctx = new AsyncLocalStorage();
-export const enSede = (sede, fn) => ctx.run({ sede: sede || SEDE_PRINCIPAL }, fn);
+export const enSede = (sede, fn) => ctx.run({ sede: sede || SEDE_PRINCIPAL, cache: {} }, fn);
+// Lo que se lee varias veces en una misma consulta se trae de la base de datos una sola vez
+const cacheConsulta = () => ctx.getStore()?.cache || null;
+// Tareas "de una sola vez" que ya se hicieron: se recuerdan mientras el servidor siga encendido (no se vuelve a preguntar)
+const yaHecho = new Set();
 export const sedeActual = () => ctx.getStore()?.sede || SEDE_PRINCIPAL;
 const K = (nombre) => (sedeActual() === SEDE_PRINCIPAL ? nombre : `s:${sedeActual()}:${nombre}`);
 // memoria (solo pruebas locales) separada por sede
@@ -100,11 +126,16 @@ export async function borrar(id) {
 
 // ---------- Catálogo (productos, sabores, precios) ----------
 export async function leerConfig() {
-  if (redis) return (await redis.get('config')) || null;
-  return mem.config || null;
+  if (!redis) return mem.config || null;
+  const c = cacheConsulta();
+  if (c && 'config' in c) return c.config == null ? null : structuredClone(c.config);
+  const cfg = (await redis.get('config')) || null;
+  if (c) c.config = cfg == null ? null : structuredClone(cfg);
+  return cfg;
 }
 
 export async function guardarConfig(cfg) {
+  const c = cacheConsulta(); if (c) c.config = structuredClone(cfg);
   if (redis) await redis.set('config', cfg);
   else mem.config = cfg;
   return cfg;
@@ -219,8 +250,9 @@ export async function leerResumen() {
 
 // Una sola vez: pasa a "ventas" los pedidos ya cobrados antes de esta versión
 export async function migrarVentas() {
+  if (yaHecho.has(K('ventas:migrado'))) return;
   const hecho = redis ? await redis.get(K('ventas:migrado')) : M().ventasMigrado;
-  if (hecho) return;
+  if (hecho) { if (redis) yaHecho.add(K('ventas:migrado')); return; }
   for (const p of await listar(1000)) {
     if (p.pago?.pagado && p.estado !== 'cancelado' && !p.pago.registro) {
       await registrarVenta(p);
@@ -232,8 +264,9 @@ export async function migrarVentas() {
 
 // Una sola vez: recalcula el resumen por día usando jornadas (antes se usaba el día calendario)
 export async function recalcularResumenJornadas() {
+  if (yaHecho.has(K('ventas:jornadas'))) return;
   const hecho = redis ? await redis.get(K('ventas:jornadas')) : M().ventasJornadas;
-  if (hecho) return;
+  if (hecho) { if (redis) yaHecho.add(K('ventas:jornadas')); return; }
   const todas = await ventasEntre(0, Date.now() + 86400000);
   const nuevo = {};
   for (const v of todas) {
@@ -443,7 +476,13 @@ export async function limitar(clave, max, segundos) {
 
 // Devuelve true solo la primera vez que se llama con esa clave (para migraciones únicas)
 export async function marcaUnaVez(clave) {
-  if (redis) return (await redis.set(K(`hecho:${clave}`), 1, { nx: true })) === 'OK';
+  if (redis) {
+    const k = K(`hecho:${clave}`);
+    if (yaHecho.has(k)) return false; // ya se hizo antes: no se vuelve a preguntar
+    const primera = (await redis.set(k, 1, { nx: true })) === 'OK';
+    yaHecho.add(k);
+    return primera;
+  }
   M().hecho ||= {};
   if (M().hecho[clave]) return false;
   return (M().hecho[clave] = true);
@@ -708,4 +747,12 @@ export async function guardarFotoCarta(clave, data) {
 }
 export async function borrarFotoCarta(clave) {
   if (redis) await redis.del(K(`carta:foto:${clave}`)); else if (M().cartaFotos) delete M().cartaFotos[clave];
+}
+
+// ---------- Diagnóstico: cuánto tarda un viaje a la base de datos ----------
+export async function pingBaseDatos(veces = 5) {
+  if (!redis) return { tiempos: [], memoria: true };
+  const tiempos = [];
+  for (let i = 0; i < veces; i++) { const t0 = performance.now(); await redis.get('diag:ping'); tiempos.push(Math.round((performance.now() - t0) * 10) / 10); }
+  return { tiempos };
 }

@@ -1,6 +1,6 @@
 import { sesion, leerUsuarios } from './_lib/auth.js';
 import { esStiv, vendeSinStock } from '../catalog.js';
-import { leerAjustes, guardarAjustes, leerDiasAbiertos, guardarDiasAbiertos } from './_lib/store.js';
+import { leerAjustes, guardarAjustes, leerDiasAbiertos, guardarDiasAbiertos, pingBaseDatos } from './_lib/store.js';
 import { conSede } from './_lib/sede.js';
 
 export const DOM_DEFECTO = { activo: false, soloEnHorario: true, minimo: 0, mensaje: '', whatsapp: '', local: null, tarifas: [], zonas: [] };
@@ -15,6 +15,12 @@ async function handler(req, res) {
   try {
     // Jornadas que se trabajan (sin activar, todo está fuera de servicio): { dia: 'AAAA-MM-DD', abierto: true|false }
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    // Diagnóstico (solo Stiv): región del servidor y cuánto tarda un viaje a la base de datos
+    if (q.r === 'diag') {
+      if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv' });
+      const p = await pingBaseDatos(6);
+      return res.status(200).json({ region: process.env.VERCEL_REGION || 'local', ...p, arranque: globalThis.__diagArranque ||= Date.now(), ahora: Date.now() });
+    }
     if (q.r === 'dias') {
       if (req.method === 'GET') return res.status(200).json({ dias: await leerDiasAbiertos() });
       if (req.method === 'PUT') {

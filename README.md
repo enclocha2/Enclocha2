@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v101)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v103)
 
 | Ruta | Qué es |
 |---|---|
@@ -423,3 +423,14 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Al registrar una compra se pueden adjuntar **dos archivos** (foto o PDF): **🧾 Factura del proveedor** y **💸 Mi comprobante de pago**.
 - En la lista, cada compra muestra "🧾 Factura" y/o "💸 Pago", con botones para verlos, cambiarlos, quitarlos o adjuntarlos después. El Excel tiene la columna "Comprobante de pago".
 - Se guardan aparte: la factura con la clave de la compra y el comprobante con `<factura>:pago` (`/api/compras?r=adjunto&tipo=pago`). Al borrar la compra se borran los dos.
+
+## v102 · Más rápida + 🩺 Diagnóstico de velocidad
+- **Más rápida** (sobre todo si la base de datos está lejos del servidor): la configuración se lee una sola vez por consulta; las tareas "de una sola vez" (migraciones) ya no se vuelven a preguntar en cada consulta; el cierre de caja y las compras buscan sus datos al mismo tiempo. Medido con 120 ms por viaje a la base de datos: cierre 850→245 ms, inventario (Tomar pedido) 725→364 ms, compras del mes 605→364 ms, estadísticas 614→372 ms, ventas 364→123 ms.
+- **🩺 Diagnóstico** (menú, solo Stiv): mide desde el equipo el internet, si el servidor estaba dormido (arranque en frío), cuánto tarda un viaje a la base de datos y la región del servidor, y cada parte de la app (total, base de datos, viajes, tamaño). Dice en palabras qué está fallando y qué hacer.
+- Cada respuesta de la API trae la cabecera `Server-Timing` (`db` = tiempo en base de datos y viajes, `total` = tiempo del servidor) y `X-Region`. `GET /api/ajustes?r=diag` (Stiv): región y 6 mediciones de un viaje a Upstash.
+
+## v103 · Descuento en compras (opcional)
+- Al registrar una compra, cuando ya hay un valor aparece **🏷️ Descuento (solo si hubo)**. Muestra Subtotal, Descuento y **Total a pagar**; el botón guarda con el total ya descontado.
+- En una compra de varios productos el descuento es de toda la factura y se reparte entre los productos según su valor.
+- Trazabilidad: cada producto guarda `bruto` (valor antes del descuento), `descuento` (su parte) y `valor` (lo que se pagó). En la lista: precio tachado, pill "🏷️ Descuento" y la línea "Subtotal · Descuento · Total pagado". Excel: columnas "Valor antes de descuento" y "Descuento".
+- Todo lo demás (cierre de caja, presupuesto, ahorro, costo por unidad, efectivo + transferencia) usa el total con descuento. Al editar se puede cambiar o quitar el descuento.

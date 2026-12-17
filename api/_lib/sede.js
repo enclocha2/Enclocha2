@@ -4,7 +4,7 @@
 //  - Usuario sin sede asignada: la que escogió en el selector (cookie "sede"); si no, la principal.
 //  - Página pública de domicilios: ?sede=<id> en el link; si no, la principal.
 import { sesion, leerCookie } from './auth.js';
-import { enSede, leerSedes, SEDE_PRINCIPAL } from './store.js';
+import { enSede, leerSedes, SEDE_PRINCIPAL, datosConsulta } from './store.js';
 
 let cache = { lista: null, en: 0 };
 export async function sedesCache(forzar = false) {
@@ -28,7 +28,22 @@ export async function resolverSede(req, publica = false) {
 
 // Envuelve un handler de /api para que todo lo que haga quede en la sede que corresponde
 export const conSede = (handler, publica = false) => async (req, res) => {
+  const t0 = performance.now();
   const id = await resolverSede(req, publica);
   res.setHeader?.('X-Sede', id);
-  return enSede(id, () => handler(req, res));
+  return enSede(id, () => {
+    // Diagnóstico: cada respuesta dice cuántos viajes hizo a la base de datos y cuánto tardó (cabecera Server-Timing)
+    const fin = res.end?.bind(res);
+    if (fin) res.end = (...a) => {
+      try {
+        if (!res.headersSent) {
+          const d = datosConsulta();
+          res.setHeader('Server-Timing', `db;dur=${d.ms.toFixed(1)};desc="${d.viajes} viajes ${d.comandos} comandos", total;dur=${(performance.now() - t0).toFixed(1)}`);
+          if (process.env.VERCEL_REGION) res.setHeader('X-Region', process.env.VERCEL_REGION);
+        }
+      } catch { /* nada */ }
+      return fin(...a);
+    };
+    return handler(req, res);
+  });
 };

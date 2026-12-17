@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <script src="/sinzoom.js"></script>
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+  <title>Enclocha 2 · Diagnóstico</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+  <style>
+    .dg-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .dg-kpi { padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+    .dg-kpi b { display: block; font-family: var(--font-title); font-size: 1.7rem; }
+    .dg-kpi small { color: var(--muted); font-weight: 700; }
+    .dg-ok { border-color: rgba(34, 211, 138, .6); } .dg-reg { border-color: rgba(255, 176, 32, .7); } .dg-mal { border-color: rgba(255, 77, 109, .8); }
+    .dg-tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    .dg-tabla th, .dg-tabla td { padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, .08); text-align: right; white-space: nowrap; }
+    .dg-tabla th:first-child, .dg-tabla td:first-child { text-align: left; white-space: normal; }
+    .dg-barra { height: 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; display: flex; min-width: 110px; }
+    .dg-barra i { display: block; height: 100%; }
+    .dg-hall { padding: 12px 14px; border-radius: 14px; margin-top: 8px; background: rgba(255, 255, 255, .05); border-left: 4px solid var(--c, #ffb020); }
+    .dg-hall b { display: block; margin-bottom: 3px; }
+    .dg-ley { display: flex; gap: 14px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); font-weight: 700; margin-top: 6px; }
+    .dg-ley i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  </style>
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>🩺 Diagnóstico de velocidad</h1></div>
+  </header>
+  <main class="admin" style="max-width:1000px">
+    <section class="card">
+      <h2>¿Por qué va lenta la app?</h2>
+      <p class="hint" style="margin-top:0">Mide desde este celular o computador cuánto tarda cada parte: tu internet, el servidor (Vercel) y la base de datos (Upstash). Tarda unos 20 segundos. Hazlo cuando la app se sienta lenta, y si puedes, también desde el celular del local.</p>
+      <button class="btn" id="medir" style="width:auto">▶️ Medir ahora</button>
+      <div id="estado" class="hint" style="margin-top:8px"></div>
+    </section>
+    <section class="card" id="resumen" hidden></section>
+    <section class="card" id="hallazgos" hidden></section>
+    <section class="card" id="detalle" hidden></section>
+  </main>
+  <script type="module">
+    import { requerirSesion, esc } from '/sesion.js';
+    import { hoy } from '/fechas.js';
+    const $ = (s) => document.querySelector(s);
+    const yo = await requerirSesion();
+    if (!/^stiv$/i.test(yo.usuario || '')) { $('main').innerHTML = '<div class="card sin-permiso"><div style="font-size:3rem">🔒</div><h2>Solo Stiv puede ver el diagnóstico</h2></div>'; }
+
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    // Lee la cabecera Server-Timing: db (base de datos) y total (servidor)
+    function tiempoServidor(h) {
+      const o = {};
+      for (const parte of String(h || '').split(',')) {
+        const nom = parte.trim().split(';')[0];
+        const dur = /dur=([\d.]+)/.exec(parte); const desc = /desc="([^"]*)"/.exec(parte);
+        if (nom) o[nom] = { ms: dur ? Number(dur[1]) : null, desc: desc ? desc[1] : '' };
+      }
+      return o;
+    }
+    async function medirUna(url) {
+      const t0 = performance.now();
+      const r = await fetch(url, { cache: 'no-store' });
+      const txt = await r.text();
+      const total = performance.now() - t0;
+      const st = tiempoServidor(r.headers.get('Server-Timing'));
+      const viajes = Number((/(\d+) viajes/.exec(st.db?.desc || '') || [])[1] || 0);
+      const servidor = st.total?.ms ?? null;
+      // varias consultas pueden ir al mismo tiempo: la espera por la base de datos no puede pasar del tiempo del servidor
+      const db = st.db?.ms != null ? (servidor != null ? Math.min(st.db.ms, servidor) : st.db.ms) : null;
+      return { url, ok: r.ok, codigo: r.status, total, servidor, db, viajes, kb: txt.length / 1024, region: r.headers.get('X-Region'), medido: !!st.total };
+    }
+    const H = hoy(), MES = H.slice(0, 7);
+    const PRUEBAS = [
+      ['Lista de pedidos (Pedidos, Cuentas, Inicio)', '/api/pedidos'],
+      ['Productos y precios (Tomar pedido)', '/api/catalogo'],
+      ['Inventario (Tomar pedido, Inicio)', '/api/inventario?lite=1'],
+      ['Cierre de caja de hoy', `/api/cierre?jornada=${H}`],
+      ['Ventas de hoy', `/api/ventas?desde=${H}&hasta=${H}`],
+      ['Compras del mes', `/api/compras?desde=${MES}-01&hasta=${H}`],
+      ['Presupuesto del mes (Inicio, Compras)', `/api/compras?r=presupuesto&mes=${MES}`],
+    ];
+    const color = (ms, bien, reg) => (ms <= bien ? 'dg-ok' : ms <= reg ? 'dg-reg' : 'dg-mal');
+    const f = (n) => (n == null ? '—' : `${Math.round(n)} ms`);
+
+    $('#medir')?.addEventListener('click', async () => {
+      const b = $('#medir'); b.disabled = true;
+      const est = (t) => { $('#estado').textContent = t; };
+      try {
+        // 1) Servidor + base de datos: la primera llamada puede "despertar" el servidor (arranque en frío)
+        est('⏳ Despertando el servidor…');
+        const t0 = performance.now(); const r1 = await fetch('/api/ajustes?r=diag', { cache: 'no-store' }); const d1 = await r1.json(); const primera = performance.now() - t0;
+        if (!r1.ok) throw new Error(d1.error || 'No se pudo medir');
+        await espera(300);
+        const t1 = performance.now(); const d2 = await (await fetch('/api/ajustes?r=diag', { cache: 'no-store' })).json(); const segunda = performance.now() - t1;
+        const pings = [...(d1.tiempos || []).slice(1), ...(d2.tiempos || []).slice(1)];
+        const ping = pings.length ? pings.sort((a, c) => a - c)[Math.floor(pings.length / 2)] : null; // mediana
+        const frio = primera - segunda;
+        // 2) Internet de este equipo: una llamada que casi no hace nada (ida y vuelta)
+        est('⏳ Midiendo tu internet…');
+        const red = [];
+        for (let i = 0; i < 4; i++) { const t = performance.now(); await fetch('/manifest.webmanifest?r=' + Date.now(), { cache: 'no-store' }); red.push(performance.now() - t); } // no toca la base de datos
+        const redMs = red.sort((a, c) => a - c)[1];
+        // 3) Cada parte de la app (2 veces cada una; se toma la mejor)
+        const filas = [];
+        for (const [nombre, url] of PRUEBAS) {
+          est(`⏳ Midiendo: ${nombre}…`);
+          const a = await medirUna(url); await espera(150); const c = await medirUna(url);
+          filas.push({ nombre, ...(a.total < c.total ? a : c) });
+        }
+        est('✅ Listo · ' + new Date().toLocaleTimeString('es-CO'));
+        pintar({ region: d1.region, ping, frio, primera, redMs, filas, memoria: d1.memoria, conexion: navigator.connection?.effectiveType || '' });
+      } catch (e) { est('😔 ' + e.message); }
+      finally { b.disabled = false; }
+    });
+
+    function pintar(m) {
+      const peor = [...m.filas].sort((a, c) => c.total - a.total)[0];
+      $('#resumen').hidden = false;
+      $('#resumen').innerHTML = `<h2>Resumen</h2><div class="dg-grid">
+        <div class="dg-kpi ${m.ping == null ? '' : color(m.ping, 15, 50)}"><small>Viaje a la base de datos</small><b>${m.ping == null ? (m.memoria ? 'sin base' : '—') : `${m.ping.toFixed(0)} ms`}</b><small>Servidor en <b style="display:inline;font-size:1em">${esc(m.region || '?')}</b>. Ideal: menos de 15 ms.</small></div>
+        <div class="dg-kpi ${color(m.redMs, 250, 600)}"><small>Tu internet (ida y vuelta)</small><b>${f(m.redMs)}</b><small>${m.conexion ? `Conexión ${esc(m.conexion)} · ` : ''}Ideal: menos de 250 ms.</small></div>
+        <div class="dg-kpi ${color(Math.max(0, m.frio), 500, 1500)}"><small>Servidor dormido (arranque en frío)</small><b>${m.frio > 400 ? `+${Math.round(m.frio)} ms` : 'No'}</b><small>La primera consulta tardó ${f(m.primera)}.</small></div>
+        <div class="dg-kpi ${color(peor.total, 700, 1500)}"><small>Lo más lento</small><b>${f(peor.total)}</b><small>${esc(peor.nombre)}</small></div>
+      </div>`;
+      // Hallazgos en palabras
+      const h = [];
+      if (m.ping != null && m.ping > 50) h.push(['#ff4d6d', `La base de datos está lejos del servidor (${m.ping.toFixed(0)} ms por viaje)`, `El servidor de Vercel está en "${esc(m.region)}" y cada consulta a Upstash tarda ${m.ping.toFixed(0)} ms ida y vuelta. Como una pantalla hace varios viajes, se suma. Solución: poner las funciones de Vercel en la misma región que la base de datos de Upstash (Vercel → Settings → Functions → Region), o crear la base de Upstash en la región del servidor.`]);
+      else if (m.ping != null && m.ping > 15) h.push(['#ffb020', `La base de datos responde algo lento (${m.ping.toFixed(0)} ms por viaje)`, 'Puede ser que estén en regiones cercanas pero no iguales, o que Upstash esté ocupado. Revisa en Upstash la región y si llegaste al límite de comandos del plan gratis.']);
+      if (m.frio > 1500) h.push(['#ff4d6d', `El servidor estaba dormido (+${(m.frio / 1000).toFixed(1)} s)`, 'En el plan gratis de Vercel, si nadie usa la app un rato, el servidor se duerme y la primera consulta tarda más. Pasa al abrir la app en la mañana o después de un rato sin usarla; luego va normal.']);
+      else if (m.frio > 500) h.push(['#ffb020', `El servidor estaba algo dormido (+${Math.round(m.frio)} ms)`, 'Normal en el plan gratis de Vercel al primer uso después de un rato.']);
+      if (m.redMs > 600) h.push(['#ff4d6d', `El internet de este equipo está lento (${Math.round(m.redMs)} ms)`, 'Aunque el servidor responde rápido, el dato tarda en llegar. Revisa el wifi o los datos del celular (prueba en fast.com).']);
+      else if (m.redMs > 250) h.push(['#ffb020', `El internet de este equipo es regular (${Math.round(m.redMs)} ms)`, 'Puede hacer que todo se sienta un poco lento.']);
+      const lentas = m.filas.filter((x) => x.servidor != null && x.servidor > 600);
+      if (lentas.length) h.push(['#ffb020', `Partes que el servidor tarda en preparar: ${lentas.map((x) => esc(x.nombre.split(' (')[0])).join(', ')}`, `Cada una hace varios viajes a la base de datos (${lentas.map((x) => x.viajes).join(', ')}). Si la base de datos está lejos, se notan mucho.`]);
+      const pesadas = m.filas.filter((x) => x.kb > 120);
+      if (pesadas.length) h.push(['#ffb020', `Mucha información de una vez: ${pesadas.map((x) => `${esc(x.nombre.split(' (')[0])} (${Math.round(x.kb)} KB)`).join(', ')}`, 'En celulares con datos lentos tarda en llegar. La lista de pedidos crece con los pedidos de la jornada.']);
+      const fallas = m.filas.filter((x) => !x.ok);
+      if (fallas.length) h.push(['#ff4d6d', `Algunas partes dieron error: ${fallas.map((x) => `${esc(x.nombre.split(' (')[0])} (${x.codigo})`).join(', ')}`, 'Si el error es 500 seguido, puede ser que Upstash llegó al límite de comandos del mes (plan gratis: 500 mil). Revisa el panel de Upstash.']);
+      if (!h.length) h.push(['#22d38a', 'Todo se ve bien en este momento', 'Si la lentitud fue en otro momento, vuelve a medir justo cuando pase.']);
+      $('#hallazgos').hidden = false;
+      $('#hallazgos').innerHTML = '<h2>Qué encontré</h2>' + h.map(([c, t, d]) => `<div class="dg-hall" style="--c:${c}"><b>${t}</b><span class="hint">${d}</span></div>`).join('');
+      // Detalle por parte: barra internet / servidor / base de datos
+      const max = Math.max(...m.filas.map((x) => x.total));
+      $('#detalle').hidden = false;
+      $('#detalle').innerHTML = `<h2>Detalle por parte de la app</h2>
+        <div style="overflow-x:auto"><table class="dg-tabla"><tr><th>Parte</th><th>Total</th><th>Base de datos</th><th>Viajes</th><th>Tamaño</th><th></th></tr>
+        ${m.filas.map((x) => { const db = x.db || 0, srv = Math.max(0, (x.servidor || 0) - db), red = Math.max(0, x.total - (x.servidor || 0));
+          const w = (v) => `${(v / max) * 100}%`;
+          return `<tr><td>${esc(x.nombre)}</td><td><b>${f(x.total)}</b></td><td>${x.medido ? f(x.db) : '—'}</td><td>${x.medido ? x.viajes : '—'}</td><td>${Math.round(x.kb)} KB</td>
+            <td><div class="dg-barra"><i style="width:${w(red)};background:#5fd0ff"></i><i style="width:${w(srv)};background:#c4a1ff"></i><i style="width:${w(db)};background:#ff5cc8"></i></div></td></tr>`; }).join('')}
+        </table></div>
+        <div class="dg-ley"><span><i style="background:#5fd0ff"></i>Internet</span><span><i style="background:#c4a1ff"></i>Servidor</span><span><i style="background:#ff5cc8"></i>Base de datos</span></div>`;
+    }
+  </script>
+</body>
+</html>
