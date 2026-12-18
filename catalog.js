@@ -412,20 +412,24 @@ export const esStiv = (u) => normalizar(u || '') === 'stiv';
 export const vendeSinStock = (ajustes, yo) => (esStiv(yo?.usuario) ? !!ajustes?.sinStock : (ajustes?.sinStockPara || []).includes(yo?.id));
 export const ORIGENES_COMPRA = [
   { id: 'presupuesto', nombre: 'Presupuesto', icono: '💼', ayuda: 'Lo del mes para compras. Si no alcanza, lo que falte sale de ventas.' },
-  { id: 'caja', nombre: 'Sale de caja', icono: '🏧', ayuda: 'Plata del cajón (lo vendido en el día). Se descuenta sola en el cierre de caja de esa jornada.' },
-  { id: 'ventas', nombre: 'Ventas', icono: '💰', ayuda: 'Plata de lo vendido. Si se paga en efectivo, sale del cajón y se descuenta en el cierre de caja.' },
+  { id: 'caja', nombre: 'Sale de caja', icono: '🏧', ayuda: 'Sale de la caja: se descuenta en el cierre de caja de esa jornada, sin importar cómo se pagó. No toca el presupuesto.' },
+  { id: 'ventas', nombre: 'Ventas', icono: '💰', ayuda: 'Sale de la plata de ventas, sin importar cómo se pagó. No toca el cierre de caja ni el presupuesto.' },
   { id: 'ahorro', nombre: 'Ahorro', icono: '🐷', ayuda: 'Plata que tienes guardada en el ahorro. Se descuenta del saldo del ahorro.' },
 ];
 // Solo hay dos lados: presupuesto o ventas. (Compras viejas marcadas "caja" = ventas en efectivo.)
 export const origenDe = (c) => c.origen === 'ahorro' ? 'ahorro' : c.origen === 'presupuesto' ? 'presupuesto' : c.origen === 'ventas' || c.origen === 'caja' ? 'ventas' : c.pago === 'caja' ? 'ventas' : 'presupuesto';
 // Ventas + efectivo = la plata salió del cajón → se descuenta en el cierre de caja de ese día
-export const saleDeCaja = (c) => origenDe(c) === 'ventas' && (c.pago === 'caja' || (c.pago === 'mixto' && efectivoCompra(c) > 0));
+// Lo que se ESCOGIÓ manda (origenElegido): "Sale de caja" → cierre de caja; "Ventas" → nunca toca el cierre. Da igual cómo se pagó.
+// Compras viejas (sin origenElegido): ventas + efectivo = salió del cajón.
+export const saleDeCaja = (c) => c.origenElegido ? c.origenElegido === 'caja' : origenDe(c) === 'ventas' && (c.pago === 'caja' || (c.pago === 'mixto' && efectivoCompra(c) > 0));
+// Cuánto se descuenta en el cierre de caja: "Sale de caja" escogido = todo el valor; compras viejas = solo la parte en efectivo
+export const montoCaja = (c) => (!saleDeCaja(c) ? 0 : c.origenElegido === 'caja' ? c.valor : efectivoCompra(c));
 // Como se muestra: "Sale de caja" (ventas + efectivo del cajón), presupuesto, ventas o ahorro
 // Como se muestra: lo que se ESCOGIÓ al registrar (origenElegido). Compras viejas: ventas + efectivo = "Sale de caja".
 // (Ventas pagada en efectivo y "Sale de caja" descuentan igual en el cierre; solo cambia cómo se llama.)
 export const origenVista = (c) => {
   const e = c.origenElegido;
-  if (e === 'caja') return saleDeCaja(c) ? 'caja' : 'ventas';
+  if (e === 'caja') return origenDe(c) === 'ventas' ? 'caja' : origenDe(c);
   if (e === 'ventas' || e === 'presupuesto' || e === 'ahorro') return e === origenDe(c) ? e : origenDe(c);
   return saleDeCaja(c) ? 'caja' : origenDe(c);
 };

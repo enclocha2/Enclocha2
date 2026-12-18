@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v106)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v107)
 
 | Ruta | Qué es |
 |---|---|
@@ -448,3 +448,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Arreglo:** al editar una compra pagada en efectivo, "💰 Ventas" se seguía viendo como "🏧 Sale de caja" (las dos guardaban lo mismo). Ahora cada compra guarda lo que se escogió (`origenElegido`) y se muestra tal cual. En el cierre de caja las dos descuentan igual el efectivo del cajón.
 - **Nuevo botón (solo Stiv):** "🔀 Cambiar de dónde sale" en cada compra: Presupuesto / Sale de caja / Ventas / Ahorro, para toda la factura (`PUT /api/compras?r=origen`). Revisa el saldo del ahorro; "Sale de caja" deja el pago en efectivo.
 - Si una compra "Sale de caja" se cambia a pago por transferencia, pasa a "Ventas".
+
+## v107 — De dónde sale la plata manda, no cómo se pagó
+- **Sale de caja:** se descuenta TODO el valor en el cierre de caja de esa jornada, se haya pagado en efectivo, transferencia o las dos. Ya no fuerza el pago a efectivo; "¿Cómo se pagó?" siempre se pregunta.
+- **Ventas:** sale de la plata de ventas y nunca toca el cierre de caja, aunque se pague en efectivo.
+- Cambiar el pago ya no cambia de dónde sale. Compras viejas (sin `origenElegido`) siguen como antes (ventas + efectivo = cajón).

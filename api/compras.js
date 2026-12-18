@@ -46,8 +46,8 @@ function validar(b) {
     unidad: UNIDADES.includes(b.unidad) ? b.unidad : 'und',
     valor,
     ...(b._descuento > 0 ? { bruto: b._bruto, descuento: b._descuento } : {}), // trazabilidad: valor antes del descuento y cuánto fue
-    pago: b.origen === 'caja' ? 'caja' : PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja', // "sale de caja" = efectivo del cajón
-    ...(b.origen !== 'caja' && b.pago === 'mixto' ? { efectivo: efectivoMixto(b, valor) } : {}),
+    pago: PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja', // cómo se pagó es aparte de dónde sale la plata
+    ...(b.pago === 'mixto' ? { efectivo: efectivoMixto(b, valor) } : {}),
     origen: b.origen === 'ahorro' ? 'ahorro' : b.origen === 'ventas' || b.origen === 'caja' ? 'ventas' : 'presupuesto',
     origenElegido: ['presupuesto', 'caja', 'ventas', 'ahorro'].includes(b.origen) ? b.origen : undefined, // lo que se escogió (para mostrarlo tal cual)
     proveedor: txt(b.proveedor, 60),
@@ -167,7 +167,7 @@ async function prepararLineas(b) {
   }
   // Pago mixto de toda la factura: el efectivo se reparte entre los productos según su valor
   const efLineas = [];
-  if (b.pago === 'mixto' && b.origen !== 'caja') {
+  if (b.pago === 'mixto') {
     const vals = b.lineas.map((l) => Math.round(Number(l.valor) || 0)), tot = vals.reduce((a, c) => a + c, 0), ef = Math.round(Number(b.pagoEfectivo) || 0);
     if (!(ef > 0) || ef >= tot) throw new Error(`Escribe cuánto fue en efectivo (más de $0 y menos de $${tot.toLocaleString('es-CO')})`);
     let resto = ef;
@@ -295,7 +295,6 @@ async function handler(req, res) {
       let resto = ef;
       for (const [i, c] of lineas.entries()) {
         const nuevo = { ...c, pago: b.pago, editadoPor: usuario, editado: Date.now() };
-        if (nuevo.origenElegido === 'caja' && b.pago !== 'caja') nuevo.origenElegido = 'ventas'; // "sale de caja" es solo efectivo
         delete nuevo.efectivo;
         if (b.pago === 'mixto') {
           const parte = i === lineas.length - 1 ? resto : Math.min(resto, Math.round((ef * c.valor) / total));
@@ -321,7 +320,6 @@ async function handler(req, res) {
       }
       for (const c of lineas) {
         const nuevo = { ...c, origen: b.origen === 'caja' ? 'ventas' : b.origen, origenElegido: b.origen, editadoPor: usuario, editado: Date.now() };
-        if (b.origen === 'caja') { nuevo.pago = 'caja'; delete nuevo.efectivo; } // "sale de caja" = efectivo del cajón
         await guardarCompra(nuevo);
         if (nuevo.origen === 'ahorro') await marcarCompraAhorro(nuevo); else await quitarCompraAhorro(nuevo.id);
       }
@@ -419,7 +417,7 @@ async function handler(req, res) {
       if (datos.fecha !== actual.fecha) await borrarCompra(actual.id); // reindexar por fecha
       const compra = { ...actual, ...datos, editadoPor: usuario, editado: Date.now() };
       if (!datos.descuento) { delete compra.descuento; delete compra.bruto; } // si le quitaron el descuento al editar
-      if (compra.pago !== 'mixto' || compra.origen === 'caja') delete compra.efectivo;
+      if (compra.pago !== 'mixto') delete compra.efectivo;
       await guardarCompra(compra);
       if (compra.origen === 'ahorro') await marcarCompraAhorro(compra); else await quitarCompraAhorro(compra.id);
       return res.status(200).json({ compra, reparto: await repartoFactura([compra]) });
