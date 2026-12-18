@@ -60,7 +60,7 @@
       <h2><span class="n">2</span> ¿Cuánto efectivo hay en la caja?</h2>
       <div class="row base-row">
         <label for="base">💼 Base con la que abrió la caja (sencillo)</label>
-        <div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" id="base" inputmode="numeric"></div>
+        <div class="precio"><span>$</span><input class="field" type="number" min="0" step="any" id="base" inputmode="numeric"></div>
       </div>
       <div class="row base-row efectivo-real">
         <label for="efReal">💵 <b>Efectivo que hay realmente en la caja</b><br><small class="hint" id="efRealAyuda">Escríbelo, o cuenta los billetes abajo y se llena solo.</small></label>
@@ -80,9 +80,18 @@
       <div id="gastos"></div>
       <form class="add" id="fGasto">
         <input class="field" name="concepto" placeholder="Concepto, ej: hielo, vasos, domicilio" maxlength="80" required>
-        <input class="field" name="valor" type="number" min="0" step="1" placeholder="Valor" inputmode="numeric" required style="max-width:160px">
+        <input class="field" name="valor" type="number" min="0" step="any" placeholder="Valor" inputmode="numeric" required style="max-width:160px">
         <button class="btn alt">+ Agregar gasto</button>
       </form>
+    </section>
+
+    <!-- Cambios de plata efectivo ⇄ transferencia -->
+    <section class="card" id="cambiosCard">
+      <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">💱 Efectivo ⇄ Transferencia <span class="hint">(plata que se pasó de un lado al otro este día)</span></h2>
+        <a class="mini" id="irCambios" href="/cambios">➕ Registrar cambio</a>
+      </div>
+      <div id="cambiosLista" style="margin-top:8px"></div>
     </section>
 
     <!-- 4. Transferencias -->
@@ -91,8 +100,8 @@
       <div class="row base-row">
         <label for="transf">📲 Total que realmente llegó por transferencia</label>
         <div class="row" style="gap:8px">
-          <div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" id="transf" inputmode="numeric"></div>
-          <button class="mini" id="transfIgual" type="button">= sistema</button>
+          <div class="precio"><span>$</span><input class="field" type="number" min="0" step="any" id="transf" inputmode="numeric"></div>
+          <button class="mini" id="transfIgual" type="button">= debería llegar</button>
         </div>
       </div>
     </section>
@@ -103,7 +112,7 @@
       <div id="cuadre"></div>
       <div class="row base-row" style="margin-top:12px">
         <label for="baseSig">💼 Base que se deja para la próxima jornada</label>
-        <div class="precio"><span>$</span><input class="field" type="number" min="0" step="1" id="baseSig" inputmode="numeric"></div>
+        <div class="precio"><span>$</span><input class="field" type="number" min="0" step="any" id="baseSig" inputmode="numeric"></div>
       </div>
       <div class="total-contado retiro"><span>💰 Efectivo para retirar / entregar</span><b id="retiro">$0</b></div>
       <label class="hint" for="notas" style="display:block;margin-top:12px">Observaciones</label>
@@ -225,8 +234,10 @@
 
     function pintarCuadre() {
       const c = contado(), g = totalGastos(), cc = sis.comprasCaja?.total || 0;
-      const esperado = f.base + sis.efectivo - g - cc;
-      const dif = c - esperado, difT = f.transf - sis.transferencia;
+      const aTr = sis.cambios?.aTransferencia || 0, aEf = sis.cambios?.aEfectivo || 0;
+      const esperado = f.base + sis.efectivo - g - cc - aTr + aEf;
+      const esperadoT = transfEsperada();
+      const dif = c - esperado, difT = f.transf - esperadoT;
       $('#contado').textContent = pesos(c);
       const sb = sumaBilletes();
       $('#contadoBilletes').textContent = pesos(sb);
@@ -243,6 +254,8 @@
               <tr><td>+ Ventas en efectivo</td><td class="num">${pesos(sis.efectivo)}</td></tr>
               ${cc ? `<tr><td>− Compras y ahorro (del cajón)</td><td class="num">${pesos(cc)}</td></tr>` : ''}
               <tr><td>− Otros gastos de caja</td><td class="num">${pesos(g)}</td></tr>
+              ${aTr ? `<tr><td>− 💵→📲 Pasado a transferencia</td><td class="num">${pesos(aTr)}</td></tr>` : ''}
+              ${aEf ? `<tr><td>+ 📲→💵 Sacado de transferencia</td><td class="num">${pesos(aEf)}</td></tr>` : ''}
               <tr class="t"><td>= Debería haber</td><td class="num">${pesos(esperado)}</td></tr>
               <tr class="t"><td>Hay realmente en la caja</td><td class="num">${pesos(c)}</td></tr>
             </tbody></table>
@@ -251,7 +264,10 @@
           <div class="cuadre-box">
             <h3>📲 Transferencias</h3>
             <table class="tabla"><tbody>
-              <tr><td>Según el sistema</td><td class="num">${pesos(sis.transferencia)}</td></tr>
+              <tr><td>Ventas por transferencia</td><td class="num">${pesos(sis.transferencia)}</td></tr>
+              ${aTr ? `<tr><td>+ 💵→📲 Efectivo pasado a la cuenta</td><td class="num">${pesos(aTr)}</td></tr>` : ''}
+              ${aEf ? `<tr><td>− 📲→💵 Sacado de la cuenta</td><td class="num">${pesos(aEf)}</td></tr>` : ''}
+              ${aTr || aEf ? `<tr class="t"><td>= Debería llegar</td><td class="num">${pesos(esperadoT)}</td></tr>` : ''}
               <tr class="t"><td>Llegó realmente</td><td class="num">${pesos(f.transf)}</td></tr>
             </tbody></table>
             ${signo(difT)}
@@ -269,7 +285,15 @@
       if (Object.keys(f.conteo).length) $('#ayudaConteo').open = true;
     }
 
-    function pintarTodo() { pintarSistema(); pintarDenoms(); pintarGastos(); pintarCampos(); pintarCuadre(); }
+    const transfEsperada = () => sis.transferencia + (sis.cambios?.aTransferencia || 0) - (sis.cambios?.aEfectivo || 0);
+    function pintarCambios() {
+      const cm = sis.cambios || { n: 0, lista: [] };
+      $('#irCambios').href = `/cambios?fecha=${jornada}&volver=cierre`;
+      $('#cambiosLista').innerHTML = cm.n ? cm.lista.map((x) => `<div class="fila"><span style="flex:1">${x.tipo === 'ef_a_tr' ? '💵→📲' : '📲→💵'} ${esc(x.motivo)}${x.cuenta ? ` <span class="hint">· ${esc(x.cuenta)}</span>` : ''} <span class="hint">· ${esc(x.por)}</span></span><b>${pesos(x.valor)}</b></div>`).join('')
+        + `<p class="hint" style="margin:6px 0 0">💵→📲 ${pesos(cm.aTransferencia)} salieron del cajón a la cuenta · 📲→💵 ${pesos(cm.aEfectivo)} entraron al cajón desde la cuenta. Ya están en el cuadre. <a href="/cambios?fecha=${jornada}&volver=cierre">Ver detalle</a></p>`
+        : '<p class="hint" style="margin:0">Ninguno este día. Si pasaste efectivo a la cuenta o sacaste efectivo de la cuenta, regístralo para que el cuadre dé bien.</p>';
+    }
+    function pintarTodo() { pintarSistema(); pintarDenoms(); pintarGastos(); pintarCambios(); pintarCampos(); pintarCuadre(); }
 
     // ---------- Historial ----------
     async function cargarHistorial() {
@@ -321,7 +345,7 @@
       if (el.id === 'baseSig') { f.baseSig = v; return cambio(); }
       if (el.id === 'notas') { f.notas = el.value; return guardarBorrador(); }
     });
-    $('#transfIgual').addEventListener('click', () => { f.transf = sis.transferencia; pintarCampos(); cambio(); });
+    $('#transfIgual').addEventListener('click', () => { f.transf = transfEsperada(); pintarCampos(); cambio(); });
     $('#fGasto').addEventListener('submit', (e) => {
       e.preventDefault();
       const valor = Math.max(0, Math.round(Number(e.target.valor.value) || 0));

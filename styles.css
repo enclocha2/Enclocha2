@@ -1619,3 +1619,15 @@ label[hidden] { display: none !important; }
 .fact-desc { display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end; padding: 8px 4px; border-top: 1px dashed rgba(255, 255, 255, .15); font-size: .92rem; }
 .fact-total s { display: block; font-size: .8rem; }
 .linea .lin-acc { display: inline-flex; gap: 4px; align-items: center; }
+
+/* ---------- 💱 Efectivo ⇄ Transferencia ---------- */
+.cambio-mov { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; padding: 10px 4px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.cambio-mov .ah-ico { font-size: .8rem; }
+.cambio-mov.ef_a_tr .ah-ico { background: rgba(80, 140, 255, .2); }
+.cambio-mov.tr_a_ef .ah-ico { background: rgba(25, 158, 112, .2); }
+.cambio-mov .cm-acc { grid-column: 2 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.cambio-mov .cm-acc:empty { display: none; }
+.cambio-mov.anulado > .ah-info > b, .cambio-mov.anulado > .ah-val { text-decoration: line-through; opacity: .6; }
+.cm-hist { font-size: .85rem; color: var(--muted); }
+.cm-hist summary { cursor: pointer; }
+.cm-hist div { padding: 3px 0 0 10px; }

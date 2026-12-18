@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <script src="/sinzoom.js"></script>
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+    <title>Enclocha 2 · Efectivo ⇄ Transferencia</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back" id="atras">← Menú</a><h1>💱 Efectivo ⇄ Transferencia</h1></div>
+    <div class="row"><a href="/cierre">🔒 Cierre de caja</a></div>
+  </header>
+
+  <main class="admin" style="max-width:1000px">
+    <section class="card ahorro-hero">
+      <p class="hint" style="margin:0">Registra cada vez que pases plata del <b>efectivo</b> a una <b>cuenta</b> (Nequi, banco…) o de una cuenta al efectivo. Así sabes quién lo hizo, cuándo, cuánto y por qué, y el <b>cierre de caja</b> lo tiene en cuenta solo.</p>
+      <div class="ahorro-botones">
+        <button class="btn" id="btnEfTr">💵 → 📲 Pasé efectivo a transferencia</button>
+        <button class="btn" id="btnTrEf">📲 → 💵 Pasé transferencia a efectivo</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chips" id="periodos"></div>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+        <label class="campo" style="margin:0"><span>Desde</span><input class="field" type="date" id="desde"></label>
+        <label class="campo" style="margin:0"><span>Hasta</span><input class="field" type="date" id="hasta"></label>
+      </div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">📜 Movimientos</h2>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><div class="chips" id="filtro"></div><button class="mini" id="descargar">⬇️ Excel (CSV)</button></div>
+      </div>
+      <div id="lista" style="margin-top:10px"></div>
+    </section>
+  </main>
+
+  <div class="modal" id="modalCambio">
+    <div class="box">
+      <h3 id="mcTitulo">💱 Registrar cambio</h3>
+      <div class="seg-pago" id="mcTipo"></div>
+      <small class="hint" id="mcTipoInfo"></small>
+      <label class="campo"><span>¿Cuánto?</span><div class="precio"><span>$</span><input class="field" id="mcValor" type="number" min="1" step="any" inputmode="numeric"></div></label>
+      <div class="chips" id="mcRapidos"></div>
+      <div class="campo"><span>¿Por qué?</span><div class="chips" id="mcMotivos"></div><input class="field" id="mcMotivo" maxlength="100" placeholder="O escribe el motivo" style="margin-top:6px"></div>
+      <div class="campo"><span>¿Qué cuenta? <span class="hint">(opcional)</span></span><div class="chips" id="mcCuentas"></div><input class="field" id="mcCuenta" maxlength="40" placeholder="Ej: Nequi" style="margin-top:6px"></div>
+      <label class="campo"><span>Jornada <span class="hint">(el cierre de caja de ese día lo descuenta)</span></span><input class="field" id="mcFecha" type="date"></label>
+      <label class="campo"><span>Nota <span class="hint">(opcional)</span></span><input class="field" id="mcNota" maxlength="200" placeholder="Ej: nombre del cliente, # de referencia"></label>
+      <div class="campo" id="mcAdjBox"><span>Comprobante <span class="hint">(opcional)</span></span>
+        <div class="row" style="gap:8px"><label class="mini adj-btn"><input type="file" id="mcFile" accept="image/*,application/pdf" hidden>📎 Adjuntar foto o PDF</label><span class="hint" id="mcFileInfo"></span></div></div>
+      <div class="error" id="mcError"></div>
+      <button class="btn" id="mcGuardar">Guardar</button>
+      <button class="btn ghost" id="mcCancelar">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { pesos } from '/catalog.js';
+    import { requerirSesion, api, esc, toast, verArchivo, prepararArchivo } from '/sesion.js';
+    import { hoy, sumarDias, inicioSemana, inicioMes, finMes, sumarMeses, fechaCorta, fechaHora, fechaLarga } from '/fechas.js';
+
+    const $ = (s) => document.querySelector(s);
+    await requerirSesion('cierre');
+    const P = new URLSearchParams(location.search);
+    if (P.get('volver') === 'cierre') { $('#atras').href = `/cierre?jornada=${P.get('fecha') || hoy()}`; $('#atras').textContent = '← Cierre de caja'; }
+    let d = null, filtro = '', periodo = P.get('fecha') ? '' : 'mes';
+    let ed = null, tipoSel = 'ef_a_tr', archivo = null;
+    const ICO = { ef_a_tr: '💵→📲', tr_a_ef: '📲→💵' };
+    const CORTO = { ef_a_tr: 'Efectivo a transferencia', tr_a_ef: 'Transferencia a efectivo' };
+    const CAMPO = { tipo: 'Tipo', valor: 'Valor', fecha: 'Jornada', motivo: 'Motivo', cuenta: 'Cuenta', nota: 'Nota' };
+    const PER = { hoy: 'Hoy', semana: 'Esta semana', mes: 'Este mes', ant: 'Mes pasado', todo: 'Todo' };
+    function rango(p) {
+      const H = hoy();
+      return p === 'hoy' ? [H, H] : p === 'semana' ? [inicioSemana(H), H] : p === 'mes' ? [inicioMes(H), H] : p === 'ant' ? [sumarMeses(H, -1), finMes(sumarMeses(H, -1))] : ['2020-01-01', H];
+    }
+    if (P.get('fecha')) { $('#desde').value = $('#hasta').value = P.get('fecha'); } else [$('#desde').value, $('#hasta').value] = rango(periodo);
+
+    async function cargar() {
+      try { d = await api(`/api/cierre?r=cambios&desde=${$('#desde').value}&hasta=${$('#hasta').value}`); pintar(); } catch (e) { toast(e.message, true); }
+    }
+    const filtradas = () => d.cambios.filter((c) => (filtro === 'anulado' ? c.anulado : !filtro ? true : !c.anulado && c.tipo === filtro));
+    const valorTxt = (k, v) => (k === 'valor' ? pesos(v) : k === 'tipo' ? CORTO[v] || v : k === 'fecha' ? fechaCorta(v) : v === '' ? '(vacío)' : v);
+
+    function pintar() {
+      $('#periodos').innerHTML = Object.entries(PER).map(([k, n]) => `<button class="chip ${periodo === k ? 'on' : ''}" data-p="${k}">${n}</button>`).join('');
+      const act = d.cambios.filter((c) => !c.anulado), s = (t) => act.filter((c) => c.tipo === t).reduce((a, c) => a + c.valor, 0);
+      const a = s('ef_a_tr'), b = s('tr_a_ef'), n = (t) => act.filter((c) => c.tipo === t).length;
+      $('#kpis').innerHTML = `
+        <div class="kpi"><span>💵→📲 Pasado a transferencia</span><b>${pesos(a)}</b><small>${n('ef_a_tr')} ${n('ef_a_tr') === 1 ? 'vez' : 'veces'} · salió del cajón</small></div>
+        <div class="kpi"><span>📲→💵 Pasado a efectivo</span><b>${pesos(b)}</b><small>${n('tr_a_ef')} ${n('tr_a_ef') === 1 ? 'vez' : 'veces'} · entró al cajón</small></div>
+        <div class="kpi"><span>Neto</span><b>${a === b ? '$0' : a > b ? `📲 +${pesos(a - b)}` : `💵 +${pesos(b - a)}`}</b><small>${a === b ? 'quedó igual' : a > b ? 'más plata pasó a las cuentas' : 'más plata pasó al efectivo'}</small></div>`;
+      const F = [['', 'Todos'], ['ef_a_tr', '💵→📲'], ['tr_a_ef', '📲→💵'], ['anulado', '🚫 Anulados']];
+      $('#filtro').innerHTML = F.map(([id, n]) => `<button class="chip ${filtro === id ? 'on' : ''}" data-f="${id}">${n}</button>`).join('');
+      const l = filtradas();
+      $('#lista').innerHTML = l.length ? l.map((c) => {
+        const mio = d.stiv || c.por === d.yo, hist = c.cambios || [];
+        return `<div class="cambio-mov ${c.tipo} ${c.anulado ? 'anulado' : ''}">
+          <span class="ah-ico">${ICO[c.tipo]}</span>
+          <span class="ah-info"><b>${esc(c.motivo)}</b>
+            <small>${fechaCorta(c.fecha)}${c.cuenta ? ` · ${esc(c.cuenta)}` : ''} · registró <b>${esc(c.por)}</b> el ${fechaHora(c.creado)}</small>
+            ${c.nota ? `<small>📝 ${esc(c.nota)}</small>` : ''}
+            ${c.anulado ? `<small class="neg-txt">🚫 Anulado por ${esc(c.anulado.por)} el ${fechaHora(c.anulado.en)}: ${esc(c.anulado.motivo)}</small>` : ''}
+            ${hist.length ? `<details class="cm-hist"><summary>✏️ Corregido ${hist.length} ${hist.length === 1 ? 'vez' : 'veces'}</summary>${hist.map((h) => `<div>${fechaHora(h.en)} · <b>${esc(h.por)}</b>: ${h.reactivado ? `lo reactivó (estaba anulado: ${esc(h.antes.anulado)})` : Object.keys(h.despues || {}).map((k) => `${CAMPO[k] || k} ${esc(valorTxt(k, h.antes[k]))} → <b>${esc(valorTxt(k, h.despues[k]))}</b>`).join(' · ')}</div>`).join('')}</details>` : ''}
+          </span>
+          <b class="ah-val ${c.tipo === 'tr_a_ef' ? 'pos-txt' : ''}">${pesos(c.valor)}</b>
+          <span class="cm-acc">
+            ${c.comprobante ? `<button class="mini" data-ver="${c.id}">🧾 Comprobante</button>` : mio && !c.anulado ? `<label class="mini adj-btn"><input type="file" data-adj="${c.id}" accept="image/*,application/pdf" hidden>📎 Comprobante</label>` : ''}
+            ${d.stiv && !c.anulado ? `<button class="mini" data-edit="${c.id}">✏️ Corregir</button><button class="mini del-txt" data-anular="${c.id}">🚫 Anular</button>` : ''}
+            ${d.stiv && c.anulado ? `<button class="mini" data-react="${c.id}">↩️ Reactivar</button>` : ''}
+          </span>
+        </div>`;
+      }).join('') : `<p class="hint">No hay cambios ${filtro === 'anulado' ? 'anulados ' : ''}en estas fechas.</p>`;
+    }
+
+    // ---------- Registrar / corregir ----------
+    function pintarTipo() {
+      $('#mcTipo').innerHTML = Object.entries(CORTO).map(([k, n]) => `<button type="button" class="${tipoSel === k ? 'on' : ''}" data-t="${k}">${ICO[k]} ${n}</button>`).join('');
+      $('#mcTipoInfo').textContent = tipoSel === 'ef_a_tr' ? 'Sale efectivo del cajón y entra a la cuenta. En el cierre: menos efectivo, más transferencias.' : 'Sale de la cuenta y entra efectivo al cajón. En el cierre: más efectivo, menos transferencias.';
+      $('#mcMotivos').innerHTML = (d.motivos[tipoSel] || []).concat('Otro').map((m) => `<button type="button" class="chip ${$('#mcMotivo').value === m ? 'on' : ''}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
+      $('#mcCuentas').innerHTML = d.cuentas.map((m) => `<button type="button" class="chip ${$('#mcCuenta').value === m ? 'on' : ''}" data-c="${esc(m)}">${esc(m)}</button>`).join('');
+    }
+    function abrir(tipo, c = null) {
+      ed = c; tipoSel = c ? c.tipo : tipo; archivo = null;
+      $('#mcTitulo').textContent = c ? '✏️ Corregir cambio' : '💱 Registrar cambio';
+      $('#mcValor').value = c ? c.valor : ''; $('#mcMotivo').value = c ? c.motivo : ''; $('#mcCuenta').value = c ? c.cuenta || '' : '';
+      $('#mcNota').value = c ? c.nota || '' : ''; $('#mcFecha').value = c ? c.fecha : P.get('fecha') || hoy();
+      $('#mcError').textContent = ''; $('#mcFileInfo').textContent = ''; $('#mcAdjBox').hidden = !!c;
+      $('#mcRapidos').innerHTML = [20000, 50000, 100000, 200000].map((v) => `<button type="button" class="chip" data-v="${v}">${pesos(v)}</button>`).join('');
+      $('#mcGuardar').textContent = c ? '💾 Guardar corrección' : 'Guardar';
+      pintarTipo(); $('#modalCambio').classList.add('show'); setTimeout(() => $('#mcValor').focus(), 50);
+    }
+    const cerrar = () => $('#modalCambio').classList.remove('show');
+    $('#btnEfTr').addEventListener('click', () => abrir('ef_a_tr'));
+    $('#btnTrEf').addEventListener('click', () => abrir('tr_a_ef'));
+    $('#mcCancelar').addEventListener('click', cerrar);
+    $('#mcTipo').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; if (tipoSel !== b.dataset.t && (d.motivos[tipoSel] || []).includes($('#mcMotivo').value)) $('#mcMotivo').value = ''; tipoSel = b.dataset.t; pintarTipo(); });
+    $('#mcRapidos').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) $('#mcValor').value = b.dataset.v; });
+    $('#mcMotivos').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; $('#mcMotivo').value = b.dataset.m === 'Otro' ? '' : b.dataset.m; pintarTipo(); if (b.dataset.m === 'Otro') $('#mcMotivo').focus(); });
+    $('#mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; $('#mcCuenta').value = $('#mcCuenta').value === b.dataset.c ? '' : b.dataset.c; pintarTipo(); });
+    $('#mcFile').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      $('#mcFileInfo').textContent = '⏳';
+      try { archivo = await prepararArchivo(f); $('#mcFileInfo').textContent = `✅ ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name}`; } catch (err) { archivo = null; $('#mcFileInfo').textContent = ''; toast(err.message, true); }
+    });
+    $('#mcGuardar').addEventListener('click', async () => {
+      const btn = $('#mcGuardar'); btn.disabled = true;
+      const body = { tipo: tipoSel, valor: $('#mcValor').value, motivo: $('#mcMotivo').value, cuenta: $('#mcCuenta').value, nota: $('#mcNota').value, fecha: $('#mcFecha').value };
+      try {
+        if (ed) { await api('/api/cierre?r=cambios', { method: 'PUT', body: JSON.stringify({ id: ed.id, ...body }) }); toast('✅ Corregido (queda el historial)'); }
+        else {
+          const r = await api('/api/cierre?r=cambios', { method: 'POST', body: JSON.stringify(body) });
+          if (archivo) { try { await api('/api/cierre?r=cambios&adj=1', { method: 'PUT', body: JSON.stringify({ id: r.cambio.id, ...archivo }) }); } catch (err) { toast('Se guardó el cambio, pero no el comprobante: ' + err.message, true); } }
+          toast(`✅ ${ICO[tipoSel]} ${pesos(r.cambio.valor)} registrado`);
+        }
+        cerrar(); cargar();
+      } catch (err) { $('#mcError').textContent = err.message; } finally { btn.disabled = false; }
+    });
+
+    // ---------- Acciones de la lista ----------
+    const buscar = (id) => d.cambios.find((c) => c.id === id);
+    $('#lista').addEventListener('change', async (e) => {
+      const inp = e.target.closest('[data-adj]'); if (!inp) return;
+      const f = inp.files[0]; if (!f) return;
+      try { const a = await prepararArchivo(f); await api('/api/cierre?r=cambios&adj=1', { method: 'PUT', body: JSON.stringify({ id: inp.dataset.adj, ...a }) }); toast('📎 Comprobante guardado'); cargar(); } catch (err) { toast(err.message, true); }
+    });
+    $('#lista').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      try {
+        if (b.dataset.edit) return abrir(null, buscar(b.dataset.edit));
+        if (b.dataset.ver) {
+          const c = buscar(b.dataset.ver), a = await api(`/api/cierre?r=cambios&adj=1&id=${c.id}`);
+          return verArchivo(a, `🧾 ${ICO[c.tipo]} ${pesos(c.valor)}`, { sub: `${esc(c.motivo)} · ${fechaLarga(c.fecha)}`, acciones: d.stiv || c.por === d.yo ? [{ txt: '🗑 Quitar comprobante', peligro: true, fn: async () => { await api(`/api/cierre?r=cambios&adj=1&id=${c.id}`, { method: 'DELETE' }); toast('Comprobante quitado'); cargar(); } }] : [] });
+        }
+        if (b.dataset.anular) {
+          const c = buscar(b.dataset.anular);
+          const motivo = prompt(`¿Por qué anulas ${ICO[c.tipo]} ${pesos(c.valor)}? (queda registrado, no se borra)`);
+          if (!motivo?.trim()) return;
+          await api('/api/cierre?r=cambios', { method: 'PATCH', body: JSON.stringify({ id: c.id, anular: true, motivo }) }); toast('🚫 Anulado'); return cargar();
+        }
+        if (b.dataset.react) { await api('/api/cierre?r=cambios', { method: 'PATCH', body: JSON.stringify({ id: b.dataset.react, anular: false }) }); toast('↩️ Reactivado'); return cargar(); }
+      } catch (err) { toast(err.message, true); }
+    });
+    $('#filtro').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filtro = b.dataset.f; pintar(); } });
+    $('#periodos').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; periodo = b.dataset.p; [$('#desde').value, $('#hasta').value] = rango(periodo); cargar(); });
+    for (const id of ['#desde', '#hasta']) $(id).addEventListener('change', () => { periodo = ''; if ($('#desde').value && $('#hasta').value) cargar(); });
+
+    $('#descargar').addEventListener('click', () => {
+      const l = filtradas(); if (!l.length) return toast('No hay movimientos para descargar', true);
+      const q = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+      const filas = [['Jornada', 'Tipo', 'Valor', 'Motivo', 'Cuenta', 'Nota', 'Registró', 'Registrado el', 'Comprobante', 'Correcciones', 'Anulado']]
+        .concat(l.map((c) => [c.fecha, CORTO[c.tipo], c.valor, c.motivo, c.cuenta, c.nota, c.por, fechaHora(c.creado), c.comprobante ? 'Sí' : 'No', (c.cambios || []).length, c.anulado ? `${c.anulado.por}: ${c.anulado.motivo}` : '']));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map((f) => f.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+      a.download = `efectivo_transferencia_${$('#desde').value}_a_${$('#hasta').value}.csv`; a.click();
+    });
+
+    await cargar();
+    if (P.get('nuevo')) abrir(P.get('nuevo') === 'tr_a_ef' ? 'tr_a_ef' : 'ef_a_tr');
+  </script>
+</body>
+</html>

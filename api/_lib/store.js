@@ -611,6 +611,14 @@ export async function guardarHistorico(o) {
   return o;
 }
 
+// ---------- Cambios de plata: efectivo ⇄ transferencia (por sede) ----------
+// cambios:plata → lista { id, fecha (jornada), tipo: 'ef_a_tr'|'tr_a_ef', valor, motivo, cuenta, nota, por, creado, cambios: [...], anulado? }
+export async function leerCambios() {
+  const l = redis ? await redis.get(K('cambios:plata')) : M().cambiosPlata;
+  return Array.isArray(l) ? l : [];
+}
+export async function guardarCambios(l) { if (redis) await redis.set(K('cambios:plata'), l); else M().cambiosPlata = l; return l; }
+
 // ---------- Ahorro (por sede) ----------
 // ahorro:movs  → lista de movimientos manuales { id, fecha, tipo: 'entra'|'sale', valor, concepto, desde, nota, por, creado }
 // ahorro:compras → hash compraId → { valor, fecha, insumo, proveedor, factura } de compras pagadas con el ahorro

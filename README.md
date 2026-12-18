@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v107)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v108)
 
 | Ruta | Qué es |
 |---|---|
@@ -453,3 +453,10 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - **Sale de caja:** se descuenta TODO el valor en el cierre de caja de esa jornada, se haya pagado en efectivo, transferencia o las dos. Ya no fuerza el pago a efectivo; "¿Cómo se pagó?" siempre se pregunta.
 - **Ventas:** sale de la plata de ventas y nunca toca el cierre de caja, aunque se pague en efectivo.
 - Cambiar el pago ya no cambia de dónde sale. Compras viejas (sin `origenElegido`) siguen como antes (ventas + efectivo = cajón).
+
+## v108 — 💱 Efectivo ⇄ Transferencia (trazabilidad)
+- Página nueva **/cambios** (menú → Caja y dinero, permiso `cierre`): registra cuando pasas plata de efectivo a una cuenta (💵→📲) o de una cuenta a efectivo (📲→💵): valor, motivo, cuenta (Nequi, Bancolombia…), jornada, nota, comprobante (foto/PDF), quién y a qué hora.
+- Filtros por fecha y tipo, totales y neto, descarga CSV.
+- **Nada se borra:** solo Stiv corrige (queda el historial antes → después, quién y cuándo) o anula con motivo (queda tachado; se puede reactivar). El comprobante lo puede subir quien lo registró o Stiv.
+- **Cierre de caja:** sección "💱 Efectivo ⇄ Transferencia". Efectivo esperado = base + ventas efectivo − gastos − salidas del cajón − 💵→📲 + 📲→💵. Transferencias esperadas = ventas por transferencia + 💵→📲 − 📲→💵 (se guarda `esperadoTransferencia`). Si se registra un cambio después de cerrar, avisa.
+- API: `/api/cierre?r=cambios` (GET/POST/PUT/PATCH, `&adj=1` comprobante). Datos en `cambios:plata` (por sede). Lógica en `api/_lib/cambios.js` (no se agregó función nueva de Vercel).

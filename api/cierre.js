@@ -2,6 +2,7 @@ import { partesDe } from '../catalog.js';
 import { sesion } from './_lib/auth.js';
 import { saleDeCaja, montoCaja } from '../catalog.js';
 import { ahorroDelCajon } from './_lib/ahorro.js';
+import cambiosPlata, { cambiosDeJornada } from './_lib/cambios.js';
 import { ventasEntre, listar, leerCierre, guardarCierre, listarCierres, migrarVentas, comprasEntre, leerChecklist, guardarChecklist, leerMarcas, marcarCheck } from './_lib/store.js';
 import { esStiv } from '../catalog.js';
 import { inicioJornada, finJornada } from '../fechas.js';
@@ -22,7 +23,7 @@ const txt = (s, max) => String(s ?? '').trim().slice(0, max);
 async function sistema(jornada) {
   const ini = inicioJornada(jornada), fin = finJornada(jornada);
   // todo se busca al mismo tiempo (no dependen entre sí): menos espera si la base de datos está lejos
-  const [ventas, listaPedidos, comprasDia, ahorroDia] = await Promise.all([ventasEntre(ini, fin), listar(300), comprasEntre(jornada, jornada), ahorroDelCajon(jornada)]);
+  const [ventas, listaPedidos, comprasDia, ahorroDia, cambios] = await Promise.all([ventasEntre(ini, fin), listar(300), comprasEntre(jornada, jornada), ahorroDelCajon(jornada), cambiosDeJornada(jornada)]);
   const r = { n: ventas.length, total: 0, efectivo: 0, transferencia: 0, porUsuario: {} };
   for (const v of ventas) {
     const pt = partesDe(v); // una venta mixta suma a efectivo y a transferencia
@@ -38,6 +39,7 @@ async function sistema(jornada) {
   // "Sale de caja" escogido = todo el valor (da igual cómo se pagó). Compras viejas mixtas: solo la parte en efectivo
   const salidas = [...compras.map((c) => ({ insumo: c.insumo + (!c.origenElegido && c.pago === 'mixto' ? ' (parte en efectivo)' : ''), valor: montoCaja(c), por: c.registradoPor })), ...alAhorro];
   r.comprasCaja = { n: salidas.length, total: salidas.reduce((s, c) => s + c.valor, 0), lista: salidas };
+  r.cambios = cambios; // 💵⇄📲 efectivo ↔ transferencia de esa jornada
   r.pendientes = { n: pendientes.length, total: pendientes.reduce((s, p) => s + p.total, 0), clientes: [...new Set(pendientes.map((p) => p.cliente))].slice(0, 20) };
   return r;
 }
@@ -51,6 +53,7 @@ async function handler(req, res) {
 
   try {
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    if (q.r === 'cambios') return cambiosPlata(req, res, yo);
 
     // ---------- Checklist antes del cierre ----------
     if (q.r === 'checklist') {
@@ -85,7 +88,7 @@ async function handler(req, res) {
       const [cierre, actual, historial] = await Promise.all([leerCierre(q.jornada), sistema(q.jornada), listarCierres(10)]);
       const anterior = historial.find((c) => c.jornada < q.jornada) || null;
       // ¿Cambiaron las ventas después de cerrar?
-      const cambios = cierre && (cierre.sistema.total !== actual.total || cierre.sistema.efectivo !== actual.efectivo || cierre.sistema.n !== actual.n || (cierre.sistema.comprasCaja?.total || 0) !== actual.comprasCaja.total);
+      const cambios = cierre && (cierre.sistema.total !== actual.total || cierre.sistema.efectivo !== actual.efectivo || cierre.sistema.n !== actual.n || (cierre.sistema.comprasCaja?.total || 0) !== actual.comprasCaja.total || (cierre.sistema.cambios?.aTransferencia || 0) !== actual.cambios.aTransferencia || (cierre.sistema.cambios?.aEfectivo || 0) !== actual.cambios.aEfectivo);
       return res.status(200).json({ cierre, sistema: actual, baseSugerida: anterior?.baseSiguiente ?? null, cambiosDespues: !!cambios });
     }
 
@@ -109,7 +112,8 @@ async function handler(req, res) {
         .map((g) => ({ concepto: txt(g.concepto, 80) || 'Gasto', valor: entero(g.valor) })).filter((g) => g.valor > 0);
       const totalGastos = gastos.reduce((t, g) => t + g.valor, 0);
       const base = entero(b.base);
-      const esperadoEfectivo = base + s.efectivo - totalGastos - s.comprasCaja.total;
+      const esperadoEfectivo = base + s.efectivo - totalGastos - s.comprasCaja.total - s.cambios.aTransferencia + s.cambios.aEfectivo;
+      const esperadoTransferencia = s.transferencia + s.cambios.aTransferencia - s.cambios.aEfectivo;
       const transferenciasVerificadas = entero(b.transferenciasVerificadas);
       const baseSiguiente = entero(b.baseSiguiente);
 
@@ -119,7 +123,7 @@ async function handler(req, res) {
         sistema: s,
         base, conteo, contadoBilletes, efectivoReal, contado, gastos, totalGastos,
         esperadoEfectivo, difEfectivo: contado - esperadoEfectivo,
-        transferenciasVerificadas, difTransferencias: transferenciasVerificadas - s.transferencia,
+        transferenciasVerificadas, esperadoTransferencia, difTransferencias: transferenciasVerificadas - esperadoTransferencia,
         baseSiguiente, retiro: contado - baseSiguiente,
         notas: txt(b.notas, 600),
         cerradoPor: usuario, cerradoEn: Date.now(),
