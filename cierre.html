@@ -301,14 +301,15 @@
         const { cierres } = await api('/api/cierre?lista=30');
         $('#historial').innerHTML = cierres.length ? `
           <thead><tr><th>Jornada</th><th class="num">Ventas</th><th class="num">Efectivo</th><th class="num">Dif. efectivo</th><th class="num">Dif. transf.</th><th class="num">Retiro</th><th>Cerró</th></tr></thead>
-          <tbody>${cierres.map((c) => `<tr class="clic" data-j="${c.jornada}">
-            <td><b>${fechaLarga(c.jornada)}</b></td>
+          <tbody>${cierres.map((c) => `<tr class="clic ${c.notas ? 'con-obs' : ''}" data-j="${c.jornada}">
+            <td><b>${fechaLarga(c.jornada)}</b>${c.notas ? ' <span title="Tiene observación">📝</span>' : ''}</td>
             <td class="num">${pesos(c.sistema.total)}</td>
             <td class="num">${pesos(c.sistema.efectivo)}</td>
             <td class="num ${c.difEfectivo < 0 ? 'neg' : c.difEfectivo > 0 ? 'pos' : ''}">${c.difEfectivo === 0 ? '✅' : (c.difEfectivo > 0 ? '+' : '−') + pesos(Math.abs(c.difEfectivo))}</td>
             <td class="num ${c.difTransferencias < 0 ? 'neg' : c.difTransferencias > 0 ? 'pos' : ''}">${c.difTransferencias === 0 ? '✅' : (c.difTransferencias > 0 ? '+' : '−') + pesos(Math.abs(c.difTransferencias))}</td>
             <td class="num">${pesos(c.retiro)}</td>
-            <td class="hint">${esc(c.cerradoPor)}</td></tr>`).join('')}</tbody>`
+            <td class="hint">${esc(c.cerradoPor)}</td></tr>${c.notas ? `
+            <tr class="clic fila-obs" data-j="${c.jornada}"><td colspan="7"><span class="obs-hist">📝 <b>Observación:</b> ${esc(c.notas).replace(/\n/g, '<br>')}</span></td></tr>` : ''}`).join('')}</tbody>`
           : '<tr><td class="empty">Todavía no hay cierres guardados.</td></tr>';
       } catch {}
     }

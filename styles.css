@@ -1633,3 +1633,14 @@ label[hidden] { display: none !important; }
 .cm-hist div { padding: 3px 0 0 10px; }
 .check-cierre { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 10px; cursor: pointer; }
 .check-cierre input { width: 20px; height: 20px; margin-top: 2px; accent-color: #c84bff; flex: none; }
+/* Cierres anteriores: observación debajo de la fila */
+.historial tr.con-obs td { border-bottom: none; }
+.historial tr.fila-obs td { padding-top: 0; }
+.obs-hist { display: block; background: rgba(255, 214, 102, .08); border-left: 3px solid #ffd666; border-radius: 8px; padding: 8px 12px; font-size: .9rem; color: var(--ink); white-space: normal; line-height: 1.35; }
+.obs-hist b { color: #ffd666; }
+@media (max-width: 720px) {
+  /* en celular la observación queda pegada a su cierre (una sola tarjeta) */
+  table.tabla.apilar tr.con-obs { margin-bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  table.tabla.apilar tr.fila-obs { margin-top: 0; border-top: 0; border-radius: 0 0 14px 14px; padding-top: 0; }
+  table.tabla.apilar tr.con-obs td:last-child { border-bottom: 1px dashed rgba(255,255,255,.08); }
+}

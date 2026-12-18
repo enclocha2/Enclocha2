@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v109)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v110)
 
 | Ruta | Qué es |
 |---|---|
@@ -465,3 +465,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 - Cada cambio dice de qué plata es: 💰 Ventas, 💼 Presupuesto, 🐷 Ahorro u 👛 Otra plata (campo `de`), más la casilla "Cuenta en el cierre de caja" (`enCierre`). Ventas viene marcada por defecto; las otras no, porque esa plata no está en el cajón. Se puede cambiar a mano.
 - Solo los cambios con "Cuenta en el cierre" entran al cuadre. Los registros de v108 se toman como Ventas y cuentan en el cierre.
 - Filtro "Toda la plata / Ventas / …", columnas nuevas en el CSV y en el historial de correcciones.
+
+## v110 — Observaciones visibles en "Cierres anteriores"
+- Si un cierre tiene observación, sale 📝 junto a la fecha y el texto completo justo debajo de la fila (en celular, dentro de la misma tarjeta). Tocándola se abre ese cierre.
