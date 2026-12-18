@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v110)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v111)
 
 | Ruta | Qué es |
 |---|---|
@@ -468,3 +468,6 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v110 — Observaciones visibles en "Cierres anteriores"
 - Si un cierre tiene observación, sale 📝 junto a la fecha y el texto completo justo debajo de la fila (en celular, dentro de la misma tarjeta). Tocándola se abre ese cierre.
+
+## v111 — Observación como botoncito
+- En "Cierres anteriores" la observación ya no sale debajo de la fila: si el cierre tiene una, aparece un botoncito 📝 junto a la fecha que la abre en una ventanita (fecha, quién cerró y el texto). Tocarlo no cambia de jornada.

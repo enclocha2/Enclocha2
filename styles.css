@@ -1633,14 +1633,7 @@ label[hidden] { display: none !important; }
 .cm-hist div { padding: 3px 0 0 10px; }
 .check-cierre { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 10px; cursor: pointer; }
 .check-cierre input { width: 20px; height: 20px; margin-top: 2px; accent-color: #c84bff; flex: none; }
-/* Cierres anteriores: observación debajo de la fila */
-.historial tr.con-obs td { border-bottom: none; }
-.historial tr.fila-obs td { padding-top: 0; }
-.obs-hist { display: block; background: rgba(255, 214, 102, .08); border-left: 3px solid #ffd666; border-radius: 8px; padding: 8px 12px; font-size: .9rem; color: var(--ink); white-space: normal; line-height: 1.35; }
-.obs-hist b { color: #ffd666; }
-@media (max-width: 720px) {
-  /* en celular la observación queda pegada a su cierre (una sola tarjeta) */
-  table.tabla.apilar tr.con-obs { margin-bottom: 0; border-bottom: 0; border-radius: 14px 14px 0 0; }
-  table.tabla.apilar tr.fila-obs { margin-top: 0; border-top: 0; border-radius: 0 0 14px 14px; padding-top: 0; }
-  table.tabla.apilar tr.con-obs td:last-child { border-bottom: 1px dashed rgba(255,255,255,.08); }
-}
+/* Cierres anteriores: botoncito 📝 que abre la observación */
+.btn-obs { border: 1px solid rgba(255, 214, 102, .5); background: rgba(255, 214, 102, .12); border-radius: 8px; padding: 1px 7px; margin-left: 6px; font-size: .85rem; cursor: pointer; vertical-align: middle; line-height: 1.5; }
+.btn-obs:hover { background: rgba(255, 214, 102, .25); }
+.obs-texto { background: rgba(255, 214, 102, .08); border-left: 3px solid #ffd666; border-radius: 8px; padding: 10px 12px; margin: 10px 0 12px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }

@@ -296,22 +296,32 @@
     function pintarTodo() { pintarSistema(); pintarDenoms(); pintarGastos(); pintarCambios(); pintarCampos(); pintarCuadre(); }
 
     // ---------- Historial ----------
+    let obsPorJornada = {};
     async function cargarHistorial() {
       try {
         const { cierres } = await api('/api/cierre?lista=30');
+        obsPorJornada = Object.fromEntries(cierres.filter((c) => c.notas).map((c) => [c.jornada, c]));
         $('#historial').innerHTML = cierres.length ? `
           <thead><tr><th>Jornada</th><th class="num">Ventas</th><th class="num">Efectivo</th><th class="num">Dif. efectivo</th><th class="num">Dif. transf.</th><th class="num">Retiro</th><th>Cerró</th></tr></thead>
-          <tbody>${cierres.map((c) => `<tr class="clic ${c.notas ? 'con-obs' : ''}" data-j="${c.jornada}">
-            <td><b>${fechaLarga(c.jornada)}</b>${c.notas ? ' <span title="Tiene observación">📝</span>' : ''}</td>
+          <tbody>${cierres.map((c) => `<tr class="clic" data-j="${c.jornada}">
+            <td><b>${fechaLarga(c.jornada)}</b>${c.notas ? ` <button type="button" class="btn-obs" data-obs="${c.jornada}" title="Ver observación">📝</button>` : ''}</td>
             <td class="num">${pesos(c.sistema.total)}</td>
             <td class="num">${pesos(c.sistema.efectivo)}</td>
             <td class="num ${c.difEfectivo < 0 ? 'neg' : c.difEfectivo > 0 ? 'pos' : ''}">${c.difEfectivo === 0 ? '✅' : (c.difEfectivo > 0 ? '+' : '−') + pesos(Math.abs(c.difEfectivo))}</td>
             <td class="num ${c.difTransferencias < 0 ? 'neg' : c.difTransferencias > 0 ? 'pos' : ''}">${c.difTransferencias === 0 ? '✅' : (c.difTransferencias > 0 ? '+' : '−') + pesos(Math.abs(c.difTransferencias))}</td>
             <td class="num">${pesos(c.retiro)}</td>
-            <td class="hint">${esc(c.cerradoPor)}</td></tr>${c.notas ? `
-            <tr class="clic fila-obs" data-j="${c.jornada}"><td colspan="7"><span class="obs-hist">📝 <b>Observación:</b> ${esc(c.notas).replace(/\n/g, '<br>')}</span></td></tr>` : ''}`).join('')}</tbody>`
+            <td class="hint">${esc(c.cerradoPor)}</td></tr>`).join('')}</tbody>`
           : '<tr><td class="empty">Todavía no hay cierres guardados.</td></tr>';
       } catch {}
+    }
+
+    // Observación de un cierre anterior: se abre en una ventanita, sin cambiar de jornada
+    function verObservacion(c) {
+      const m = document.createElement('div'); m.className = 'modal show';
+      m.innerHTML = `<div class="box"><h3>📝 Observación</h3><p class="hint" style="margin:0">${fechaLarga(c.jornada)} · cerró ${esc(c.cerradoPor)}</p>
+        <div class="obs-texto">${esc(c.notas).replace(/\n/g, '<br>')}</div><button type="button" class="btn">Cerrar</button></div>`;
+      document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('.btn')) m.remove(); });
     }
 
     // ---------- Eventos ----------
@@ -327,6 +337,8 @@
       }
       if (b?.id === 'usarConteo') { f.efReal = null; pintarCampos(); cambio(); return; }
       if (b?.dataset.delg !== undefined) { f.gastos.splice(Number(b.dataset.delg), 1); pintarGastos(); cambio(); return; }
+      const bo = e.target.closest('[data-obs]');
+      if (bo) { const c = obsPorJornada[bo.dataset.obs]; if (c) verObservacion(c); return; }
       const tr = e.target.closest('tr.clic');
       if (tr) { jornada = tr.dataset.j; window.scrollTo({ top: 0, behavior: 'smooth' }); cargar(); }
     });
