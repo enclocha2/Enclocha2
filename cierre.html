@@ -289,7 +289,7 @@
     function pintarCambios() {
       const cm = sis.cambios || { n: 0, lista: [] };
       $('#irCambios').href = `/cambios?fecha=${jornada}&volver=cierre`;
-      $('#cambiosLista').innerHTML = cm.n ? cm.lista.map((x) => `<div class="fila"><span style="flex:1">${x.tipo === 'ef_a_tr' ? '💵→📲' : '📲→💵'} ${esc(x.motivo)}${x.cuenta ? ` <span class="hint">· ${esc(x.cuenta)}</span>` : ''} <span class="hint">· ${esc(x.por)}</span></span><b>${pesos(x.valor)}</b></div>`).join('')
+      $('#cambiosLista').innerHTML = cm.n ? cm.lista.map((x) => `<div class="fila"><span style="flex:1">${x.tipo === 'ef_a_tr' ? '💵→📲' : '📲→💵'} ${esc(x.motivo)} <span class="hint">· ${{ ventas: '💰 ventas', presupuesto: '💼 presupuesto', ahorro: '🐷 ahorro', otro: '👛 otra plata' }[x.de] || ''}</span>${x.cuenta ? ` <span class="hint">· ${esc(x.cuenta)}</span>` : ''} <span class="hint">· ${esc(x.por)}</span></span><b>${pesos(x.valor)}</b></div>`).join('')
         + `<p class="hint" style="margin:6px 0 0">💵→📲 ${pesos(cm.aTransferencia)} salieron del cajón a la cuenta · 📲→💵 ${pesos(cm.aEfectivo)} entraron al cajón desde la cuenta. Ya están en el cuadre. <a href="/cambios?fecha=${jornada}&volver=cierre">Ver detalle</a></p>`
         : '<p class="hint" style="margin:0">Ninguno este día. Si pasaste efectivo a la cuenta o sacaste efectivo de la cuenta, regístralo para que el cuadre dé bien.</p>';
     }

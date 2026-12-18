@@ -16,14 +16,17 @@ export const MOTIVOS_CAMBIO = {
   tr_a_ef: ['Saqué plata de la cuenta (cajero / corresponsal)', 'Un cliente me transfirió y le di efectivo', 'Faltaba sencillo / base para el cajón'],
 };
 export const CUENTAS_CAMBIO = ['Nequi', 'Bancolombia', 'Daviplata', 'Bre-B'];
+// ¿De qué plata es? (los registros viejos sin "de" son de ventas y cuentan en el cierre)
+export const DE_CAMBIO = { ventas: '💰 Ventas', presupuesto: '💼 Presupuesto', ahorro: '🐷 Ahorro', otro: '👛 Otra plata' };
+const cuentaEnCierre = (c) => c.enCierre !== false;
 const claveAdj = (id) => `cambio:${id}`;
 
 // Totales de una jornada para el cierre de caja (los anulados no cuentan)
 export async function cambiosDeJornada(jornada) {
-  const l = (await leerCambios()).filter((c) => c.fecha === jornada && !c.anulado);
+  const l = (await leerCambios()).filter((c) => c.fecha === jornada && !c.anulado && cuentaEnCierre(c));
   const aTransferencia = l.filter((c) => c.tipo === 'ef_a_tr').reduce((t, c) => t + c.valor, 0);
   const aEfectivo = l.filter((c) => c.tipo === 'tr_a_ef').reduce((t, c) => t + c.valor, 0);
-  return { n: l.length, aTransferencia, aEfectivo, lista: l.map((c) => ({ id: c.id, tipo: c.tipo, valor: c.valor, motivo: c.motivo, cuenta: c.cuenta, por: c.por })) };
+  return { n: l.length, aTransferencia, aEfectivo, lista: l.map((c) => ({ id: c.id, tipo: c.tipo, de: c.de || 'ventas', valor: c.valor, motivo: c.motivo, cuenta: c.cuenta, por: c.por })) };
 }
 
 function validar(b) {
@@ -34,9 +37,10 @@ function validar(b) {
   if (!FECHA.test(b.fecha || '')) throw new Error('Fecha inválida');
   const motivo = txt(b.motivo, 100);
   if (!motivo) throw new Error('Escribe el motivo del cambio');
-  return { tipo, valor, fecha: b.fecha, motivo, cuenta: txt(b.cuenta, 40), nota: txt(b.nota, 200) };
+  const de = DE_CAMBIO[b.de] ? b.de : 'ventas';
+  return { tipo, de, enCierre: b.enCierre === undefined ? de === 'ventas' : !!b.enCierre, valor, fecha: b.fecha, motivo, cuenta: txt(b.cuenta, 40), nota: txt(b.nota, 200) };
 }
-const CAMPOS = ['tipo', 'valor', 'fecha', 'motivo', 'cuenta', 'nota'];
+const CAMPOS = ['tipo', 'de', 'enCierre', 'valor', 'fecha', 'motivo', 'cuenta', 'nota'];
 
 export default async function cambios(req, res, yo) {
   const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
@@ -63,7 +67,7 @@ export default async function cambios(req, res, yo) {
       const lista = (await leerCambios()).filter((c) => c.fecha >= desde && c.fecha <= hasta)
         .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado - a.creado);
       const adjuntos = await metaAdjuntos(lista.map((c) => claveAdj(c.id)));
-      return res.status(200).json({ cambios: lista.map((c) => ({ ...c, comprobante: !!adjuntos[claveAdj(c.id)] })), tipos: TIPOS_CAMBIO, motivos: MOTIVOS_CAMBIO, cuentas: CUENTAS_CAMBIO, stiv, yo: yo.usuario });
+      return res.status(200).json({ cambios: lista.map((c) => ({ ...c, comprobante: !!adjuntos[claveAdj(c.id)] })), tipos: TIPOS_CAMBIO, de: DE_CAMBIO, motivos: MOTIVOS_CAMBIO, cuentas: CUENTAS_CAMBIO, stiv, yo: yo.usuario });
     }
 
     const b = leer(req);
@@ -81,7 +85,8 @@ export default async function cambios(req, res, yo) {
       if (i < 0) return res.status(404).json({ error: 'No se encontró ese cambio' });
       if (l[i].anulado) return res.status(400).json({ error: 'Este cambio está anulado' });
       const datos = validar(b), antes = {}, despues = {};
-      for (const k of CAMPOS) if (l[i][k] !== datos[k]) { antes[k] = l[i][k] ?? ''; despues[k] = datos[k]; }
+      const viejo = { de: 'ventas', enCierre: true, ...l[i] }; // registros viejos
+      for (const k of CAMPOS) if (viejo[k] !== datos[k]) { antes[k] = viejo[k] ?? ''; despues[k] = datos[k]; }
       if (!Object.keys(despues).length) return res.status(200).json({ cambio: l[i] });
       l[i] = { ...l[i], ...datos, cambios: [...(l[i].cambios || []), { por: yo.usuario, en: Date.now(), antes, despues }] };
       await guardarCambios(l);

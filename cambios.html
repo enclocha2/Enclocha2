@@ -57,6 +57,8 @@
       <h3 id="mcTitulo">💱 Registrar cambio</h3>
       <div class="seg-pago" id="mcTipo"></div>
       <small class="hint" id="mcTipoInfo"></small>
+      <div class="campo"><span>¿De qué plata es?</span><div class="seg-pago seg-mini" id="mcDe"></div></div>
+      <label class="check-cierre"><input type="checkbox" id="mcEnCierre"> <span><b>Cuenta en el cierre de caja</b> <small class="hint" id="mcEnCierreInfo"></small></span></label>
       <label class="campo"><span>¿Cuánto?</span><div class="precio"><span>$</span><input class="field" id="mcValor" type="number" min="1" step="any" inputmode="numeric"></div></label>
       <div class="chips" id="mcRapidos"></div>
       <div class="campo"><span>¿Por qué?</span><div class="chips" id="mcMotivos"></div><input class="field" id="mcMotivo" maxlength="100" placeholder="O escribe el motivo" style="margin-top:6px"></div>
@@ -83,10 +85,10 @@
     const P = new URLSearchParams(location.search);
     if (P.get('volver') === 'cierre') { $('#atras').href = `/cierre?jornada=${P.get('fecha') || hoy()}`; $('#atras').textContent = '← Cierre de caja'; }
     let d = null, filtro = '', periodo = P.get('fecha') ? '' : 'mes';
-    let ed = null, tipoSel = 'ef_a_tr', archivo = null;
+    let ed = null, tipoSel = 'ef_a_tr', deSel = 'ventas', archivo = null;
     const ICO = { ef_a_tr: '💵→📲', tr_a_ef: '📲→💵' };
     const CORTO = { ef_a_tr: 'Efectivo a transferencia', tr_a_ef: 'Transferencia a efectivo' };
-    const CAMPO = { tipo: 'Tipo', valor: 'Valor', fecha: 'Jornada', motivo: 'Motivo', cuenta: 'Cuenta', nota: 'Nota' };
+    const CAMPO = { tipo: 'Tipo', de: 'Plata de', enCierre: 'Cuenta en el cierre', valor: 'Valor', fecha: 'Jornada', motivo: 'Motivo', cuenta: 'Cuenta', nota: 'Nota' };
     const PER = { hoy: 'Hoy', semana: 'Esta semana', mes: 'Este mes', ant: 'Mes pasado', todo: 'Todo' };
     function rango(p) {
       const H = hoy();
@@ -97,8 +99,10 @@
     async function cargar() {
       try { d = await api(`/api/cierre?r=cambios&desde=${$('#desde').value}&hasta=${$('#hasta').value}`); pintar(); } catch (e) { toast(e.message, true); }
     }
-    const filtradas = () => d.cambios.filter((c) => (filtro === 'anulado' ? c.anulado : !filtro ? true : !c.anulado && c.tipo === filtro));
-    const valorTxt = (k, v) => (k === 'valor' ? pesos(v) : k === 'tipo' ? CORTO[v] || v : k === 'fecha' ? fechaCorta(v) : v === '' ? '(vacío)' : v);
+    const deDe = (c) => c.de || 'ventas';
+    let filtroDe = '';
+    const filtradas = () => d.cambios.filter((c) => (filtro === 'anulado' ? c.anulado : !filtro ? true : !c.anulado && c.tipo === filtro) && (!filtroDe || deDe(c) === filtroDe));
+    const valorTxt = (k, v) => (k === 'enCierre' ? (v === false ? 'No' : 'Sí') : k === 'de' ? d.de[v] || v : k === 'valor' ? pesos(v) : k === 'tipo' ? CORTO[v] || v : k === 'fecha' ? fechaCorta(v) : v === '' ? '(vacío)' : v);
 
     function pintar() {
       $('#periodos').innerHTML = Object.entries(PER).map(([k, n]) => `<button class="chip ${periodo === k ? 'on' : ''}" data-p="${k}">${n}</button>`).join('');
@@ -109,13 +113,15 @@
         <div class="kpi"><span>📲→💵 Pasado a efectivo</span><b>${pesos(b)}</b><small>${n('tr_a_ef')} ${n('tr_a_ef') === 1 ? 'vez' : 'veces'} · entró al cajón</small></div>
         <div class="kpi"><span>Neto</span><b>${a === b ? '$0' : a > b ? `📲 +${pesos(a - b)}` : `💵 +${pesos(b - a)}`}</b><small>${a === b ? 'quedó igual' : a > b ? 'más plata pasó a las cuentas' : 'más plata pasó al efectivo'}</small></div>`;
       const F = [['', 'Todos'], ['ef_a_tr', '💵→📲'], ['tr_a_ef', '📲→💵'], ['anulado', '🚫 Anulados']];
-      $('#filtro').innerHTML = F.map(([id, n]) => `<button class="chip ${filtro === id ? 'on' : ''}" data-f="${id}">${n}</button>`).join('');
+      $('#filtro').innerHTML = F.map(([id, n]) => `<button class="chip ${filtro === id ? 'on' : ''}" data-f="${id}">${n}</button>`).join('')
+        + `<select class="field" id="filtroDe" style="width:auto"><option value="">Toda la plata</option>${Object.entries(d.de).map(([k, n]) => `<option value="${k}" ${filtroDe === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
       const l = filtradas();
       $('#lista').innerHTML = l.length ? l.map((c) => {
         const mio = d.stiv || c.por === d.yo, hist = c.cambios || [];
         return `<div class="cambio-mov ${c.tipo} ${c.anulado ? 'anulado' : ''}">
           <span class="ah-ico">${ICO[c.tipo]}</span>
           <span class="ah-info"><b>${esc(c.motivo)}</b>
+            <small><b>${d.de[deDe(c)]}</b>${c.enCierre === false ? ' · no cuenta en el cierre' : ' · 🔒 cuenta en el cierre'}</small>
             <small>${fechaCorta(c.fecha)}${c.cuenta ? ` · ${esc(c.cuenta)}` : ''} · registró <b>${esc(c.por)}</b> el ${fechaHora(c.creado)}</small>
             ${c.nota ? `<small>📝 ${esc(c.nota)}</small>` : ''}
             ${c.anulado ? `<small class="neg-txt">🚫 Anulado por ${esc(c.anulado.por)} el ${fechaHora(c.anulado.en)}: ${esc(c.anulado.motivo)}</small>` : ''}
@@ -136,10 +142,14 @@
       $('#mcTipo').innerHTML = Object.entries(CORTO).map(([k, n]) => `<button type="button" class="${tipoSel === k ? 'on' : ''}" data-t="${k}">${ICO[k]} ${n}</button>`).join('');
       $('#mcTipoInfo').textContent = tipoSel === 'ef_a_tr' ? 'Sale efectivo del cajón y entra a la cuenta. En el cierre: menos efectivo, más transferencias.' : 'Sale de la cuenta y entra efectivo al cajón. En el cierre: más efectivo, menos transferencias.';
       $('#mcMotivos').innerHTML = (d.motivos[tipoSel] || []).concat('Otro').map((m) => `<button type="button" class="chip ${$('#mcMotivo').value === m ? 'on' : ''}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
+      $('#mcDe').innerHTML = Object.entries(d.de).map(([k, n]) => `<button type="button" class="${deSel === k ? 'on' : ''}" data-de="${k}">${n}</button>`).join('');
+      $('#mcEnCierreInfo').textContent = $('#mcEnCierre').checked
+        ? (tipoSel === 'ef_a_tr' ? '· el efectivo salió del cajón de esa jornada' : '· el efectivo entró al cajón de esa jornada')
+        : '· no toca el cajón (ej: plata guardada aparte)';
       $('#mcCuentas').innerHTML = d.cuentas.map((m) => `<button type="button" class="chip ${$('#mcCuenta').value === m ? 'on' : ''}" data-c="${esc(m)}">${esc(m)}</button>`).join('');
     }
     function abrir(tipo, c = null) {
-      ed = c; tipoSel = c ? c.tipo : tipo; archivo = null;
+      ed = c; tipoSel = c ? c.tipo : tipo; archivo = null; deSel = c ? deDe(c) : 'ventas'; $('#mcEnCierre').checked = c ? c.enCierre !== false : true;
       $('#mcTitulo').textContent = c ? '✏️ Corregir cambio' : '💱 Registrar cambio';
       $('#mcValor').value = c ? c.valor : ''; $('#mcMotivo').value = c ? c.motivo : ''; $('#mcCuenta').value = c ? c.cuenta || '' : '';
       $('#mcNota').value = c ? c.nota || '' : ''; $('#mcFecha').value = c ? c.fecha : P.get('fecha') || hoy();
@@ -153,6 +163,8 @@
     $('#btnTrEf').addEventListener('click', () => abrir('tr_a_ef'));
     $('#mcCancelar').addEventListener('click', cerrar);
     $('#mcTipo').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; if (tipoSel !== b.dataset.t && (d.motivos[tipoSel] || []).includes($('#mcMotivo').value)) $('#mcMotivo').value = ''; tipoSel = b.dataset.t; pintarTipo(); });
+    $('#mcDe').addEventListener('click', (e) => { const b = e.target.closest('[data-de]'); if (!b) return; deSel = b.dataset.de; $('#mcEnCierre').checked = deSel === 'ventas'; pintarTipo(); });
+    $('#mcEnCierre').addEventListener('change', pintarTipo);
     $('#mcRapidos').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) $('#mcValor').value = b.dataset.v; });
     $('#mcMotivos').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; $('#mcMotivo').value = b.dataset.m === 'Otro' ? '' : b.dataset.m; pintarTipo(); if (b.dataset.m === 'Otro') $('#mcMotivo').focus(); });
     $('#mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (!b) return; $('#mcCuenta').value = $('#mcCuenta').value === b.dataset.c ? '' : b.dataset.c; pintarTipo(); });
@@ -163,7 +175,7 @@
     });
     $('#mcGuardar').addEventListener('click', async () => {
       const btn = $('#mcGuardar'); btn.disabled = true;
-      const body = { tipo: tipoSel, valor: $('#mcValor').value, motivo: $('#mcMotivo').value, cuenta: $('#mcCuenta').value, nota: $('#mcNota').value, fecha: $('#mcFecha').value };
+      const body = { tipo: tipoSel, de: deSel, enCierre: $('#mcEnCierre').checked, valor: $('#mcValor').value, motivo: $('#mcMotivo').value, cuenta: $('#mcCuenta').value, nota: $('#mcNota').value, fecha: $('#mcFecha').value };
       try {
         if (ed) { await api('/api/cierre?r=cambios', { method: 'PUT', body: JSON.stringify({ id: ed.id, ...body }) }); toast('✅ Corregido (queda el historial)'); }
         else {
@@ -200,14 +212,15 @@
       } catch (err) { toast(err.message, true); }
     });
     $('#filtro').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filtro = b.dataset.f; pintar(); } });
+    $('#filtro').addEventListener('change', (e) => { if (e.target.id === 'filtroDe') { filtroDe = e.target.value; pintar(); } });
     $('#periodos').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; periodo = b.dataset.p; [$('#desde').value, $('#hasta').value] = rango(periodo); cargar(); });
     for (const id of ['#desde', '#hasta']) $(id).addEventListener('change', () => { periodo = ''; if ($('#desde').value && $('#hasta').value) cargar(); });
 
     $('#descargar').addEventListener('click', () => {
       const l = filtradas(); if (!l.length) return toast('No hay movimientos para descargar', true);
       const q = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
-      const filas = [['Jornada', 'Tipo', 'Valor', 'Motivo', 'Cuenta', 'Nota', 'Registró', 'Registrado el', 'Comprobante', 'Correcciones', 'Anulado']]
-        .concat(l.map((c) => [c.fecha, CORTO[c.tipo], c.valor, c.motivo, c.cuenta, c.nota, c.por, fechaHora(c.creado), c.comprobante ? 'Sí' : 'No', (c.cambios || []).length, c.anulado ? `${c.anulado.por}: ${c.anulado.motivo}` : '']));
+      const filas = [['Jornada', 'Tipo', 'Plata de', 'Cuenta en el cierre', 'Valor', 'Motivo', 'Cuenta', 'Nota', 'Registró', 'Registrado el', 'Comprobante', 'Correcciones', 'Anulado']]
+        .concat(l.map((c) => [c.fecha, CORTO[c.tipo], d.de[deDe(c)], c.enCierre === false ? 'No' : 'Sí', c.valor, c.motivo, c.cuenta, c.nota, c.por, fechaHora(c.creado), c.comprobante ? 'Sí' : 'No', (c.cambios || []).length, c.anulado ? `${c.anulado.por}: ${c.anulado.motivo}` : '']));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map((f) => f.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       a.download = `efectivo_transferencia_${$('#desde').value}_a_${$('#hasta').value}.csv`; a.click();

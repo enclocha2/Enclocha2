@@ -1631,3 +1631,5 @@ label[hidden] { display: none !important; }
 .cm-hist { font-size: .85rem; color: var(--muted); }
 .cm-hist summary { cursor: pointer; }
 .cm-hist div { padding: 3px 0 0 10px; }
+.check-cierre { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 10px; cursor: pointer; }
+.check-cierre input { width: 20px; height: 20px; margin-top: 2px; accent-color: #c84bff; flex: none; }
