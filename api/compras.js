@@ -49,6 +49,7 @@ function validar(b) {
     pago: b.origen === 'caja' ? 'caja' : PAGOS_COMPRA.some((p) => p.id === b.pago) ? b.pago : 'caja', // "sale de caja" = efectivo del cajón
     ...(b.origen !== 'caja' && b.pago === 'mixto' ? { efectivo: efectivoMixto(b, valor) } : {}),
     origen: b.origen === 'ahorro' ? 'ahorro' : b.origen === 'ventas' || b.origen === 'caja' ? 'ventas' : 'presupuesto',
+    origenElegido: ['presupuesto', 'caja', 'ventas', 'ahorro'].includes(b.origen) ? b.origen : undefined, // lo que se escogió (para mostrarlo tal cual)
     proveedor: txt(b.proveedor, 60),
     nota: txt(b.nota, 200),
   };
@@ -294,6 +295,7 @@ async function handler(req, res) {
       let resto = ef;
       for (const [i, c] of lineas.entries()) {
         const nuevo = { ...c, pago: b.pago, editadoPor: usuario, editado: Date.now() };
+        if (nuevo.origenElegido === 'caja' && b.pago !== 'caja') nuevo.origenElegido = 'ventas'; // "sale de caja" es solo efectivo
         delete nuevo.efectivo;
         if (b.pago === 'mixto') {
           const parte = i === lineas.length - 1 ? resto : Math.min(resto, Math.round((ef * c.valor) / total));
@@ -302,6 +304,28 @@ async function handler(req, res) {
         await guardarCompra(nuevo);
       }
       return res.status(200).json({ ok: true, lineas: lineas.length });
+    }
+
+    // Solo Stiv: cambiar DE DÓNDE SALE la plata de una compra ya registrada (toda la factura)
+    if (r === 'origen' && req.method === 'PUT') {
+      if (!esStiv(usuario)) return res.status(403).json({ error: 'Solo Stiv puede corregir las compras' });
+      const b = leer(req);
+      if (!['presupuesto', 'caja', 'ventas', 'ahorro'].includes(b.origen)) return res.status(400).json({ error: 'Escoge de dónde sale la plata' });
+      if (!FECHA.test(b.fecha || '')) return res.status(400).json({ error: 'Fecha inválida' });
+      const lineas = (await comprasEntre(b.fecha, b.fecha)).filter((c) => (c.factura || c.id) === b.factura);
+      if (!lineas.length) return res.status(404).json({ error: 'Compra no encontrada' });
+      if (b.origen === 'ahorro') {
+        const { saldo, listaCompras } = await saldoAhorro();
+        const libre = saldo + lineas.reduce((t, c) => t + (listaCompras[c.id]?.valor || 0), 0), tot = lineas.reduce((t, c) => t + c.valor, 0);
+        if (tot > libre) return res.status(400).json({ error: `En el ahorro solo hay $${libre.toLocaleString('es-CO')} y la compra es de $${tot.toLocaleString('es-CO')}` });
+      }
+      for (const c of lineas) {
+        const nuevo = { ...c, origen: b.origen === 'caja' ? 'ventas' : b.origen, origenElegido: b.origen, editadoPor: usuario, editado: Date.now() };
+        if (b.origen === 'caja') { nuevo.pago = 'caja'; delete nuevo.efectivo; } // "sale de caja" = efectivo del cajón
+        await guardarCompra(nuevo);
+        if (nuevo.origen === 'ahorro') await marcarCompraAhorro(nuevo); else await quitarCompraAhorro(nuevo.id);
+      }
+      return res.status(200).json({ ok: true, reparto: await repartoFactura(lineas.map((c) => ({ ...c, origen: b.origen === 'caja' ? 'ventas' : b.origen }))) });
     }
 
     if (req.method === 'GET') {

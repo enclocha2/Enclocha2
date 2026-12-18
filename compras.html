@@ -169,6 +169,15 @@
       </section>
     </div>
   </main>
+  <div class="modal" id="modalOrigen">
+    <div class="box">
+      <h3 id="coTit">🔀 ¿De dónde sale la plata?</h3>
+      <p class="hint" id="coSub" style="margin:0"></p>
+      <div class="seg-pago" id="coOpts"></div>
+      <small class="hint" id="coInfo"></small>
+      <div class="g2"><button type="button" class="btn ghost" id="coCancelar">Cancelar</button><button type="button" class="btn" id="coGuardar">💾 Guardar</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalPago">
     <div class="box">
       <h3 id="cpTit">💳 ¿Cómo se pagó?</h3>
@@ -559,10 +568,10 @@
     }
     $('#btnCancelarEdicion').addEventListener('click', limpiarForm);
 
-    const avisarReparto = (r) => {
+    const avisarReparto = (r, origen = origenSel) => {
       if (!r) return;
       if (r.pres && r.ventas) toast(`💼 ${pesos(r.pres)} con presupuesto y 💰 ${pesos(r.ventas)} con plata de ventas (se acabó el presupuesto)`, true);
-      else if (r.ventas && origenSel === 'presupuesto') toast(`💰 Ya no había presupuesto: ${pesos(r.ventas)} salen de la plata de ventas`, true);
+      else if (r.ventas && origen === 'presupuesto') toast(`💰 Ya no había presupuesto: ${pesos(r.ventas)} salen de la plata de ventas`, true);
     };
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -690,7 +699,7 @@
       const q = normalizar($('#buscar').value);
       const provDe = (c) => c.proveedorId || (c.proveedor ? 'txt:' + c.proveedor : 'barrio');
       const rp = (c) => c.reparto || { pres: 0, ventas: 0, caja: 0 };
-      const okOrigen = (c) => !filtroOrigen || (filtroOrigen === 'presupuesto' ? rp(c).pres > 0 : filtroOrigen === 'ahorro' ? (rp(c).ahorro || 0) > 0 : filtroOrigen === 'caja' ? saleDeCaja(c) : rp(c).ventas > 0);
+      const okOrigen = (c) => !filtroOrigen || (filtroOrigen === 'presupuesto' ? rp(c).pres > 0 : filtroOrigen === 'ahorro' ? (rp(c).ahorro || 0) > 0 : filtroOrigen === 'caja' ? origenVista(c) === 'caja' : rp(c).ventas > 0 && origenVista(c) !== 'caja');
       return compras.filter((c) => okOrigen(c) && (filtroCat === 'todas' || c.categoria === filtroCat) && (!filtroProv || provDe(c) === filtroProv) && (!q || normalizar(`${c.insumo} ${c.proveedor} ${c.nit || ''} ${c.nota}`).includes(q)));
     };
 
@@ -745,7 +754,7 @@
           c0.pago === 'mixto' ? `<span class="pill">💵 ${pesos(cs.reduce((t, c) => t + efectivoCompra(c), 0))} + 📲 ${pesos(cs.reduce((t, c) => t + transferCompra(c), 0))}</span>`
             : `<span class="pill">${PAGO[c0.pago]?.icono || ''} ${esc(PAGO[c0.pago]?.corto || PAGO[c0.pago]?.nombre || '')}</span>`,
           r.pres ? `<span class="pill p-pres">💼 ${r.ventas ? pesos(r.pres) : 'Presupuesto'}</span>` : '',
-          r.ventas ? `<span class="pill p-ventas">💰 ${r.pres ? pesos(r.ventas) : 'Ventas'}${cs.some(saleDeCaja) ? ' · cajón' : ''}</span>` : '',
+          r.ventas ? (origenVista(c0) === 'caja' ? `<span class="pill p-ventas">🏧 Sale de caja${r.pres ? ` ${pesos(r.ventas)}` : ''}</span>` : `<span class="pill p-ventas">💰 ${r.pres ? pesos(r.ventas) : 'Ventas'}</span>`) : '',
           r.ahorro ? '<span class="pill p-pres">🐷 Ahorro</span>' : '',
           descT ? `<span class="pill p-desc">🏷️ Descuento ${pesos(descT)}</span>` : '',
           adj ? '<span class="pill p-adj">🧾 Factura</span>' : '',
@@ -773,6 +782,7 @@
               <span class="hint">${c0.nota ? `📝 ${esc(c0.nota)} · ` : ''}Registró ${esc(c0.registradoPor)}</span>
               ${stiv ? `<button class="mini" data-edit-fact="${esc(fid)}">✏️ Editar compra completa</button>` : ''}
               ${stiv ? `<button class="mini" data-cpago="${esc(fid)}">💳 Cambiar pago</button>` : ''}
+              ${stiv ? `<button class="mini" data-corigen="${esc(fid)}">🔀 Cambiar de dónde sale</button>` : ''}
               ${adj ? `<button class="mini adj-on" data-ver-fact="${esc(fid)}">🧾 Ver factura</button>` : subir ? `<button class="mini" data-adj="${esc(fid)}">📷 Factura del proveedor</button>` : ''}
               ${adjuntos[`${fid}:pago`] ? `<button class="mini adj-on" data-ver-pago="${esc(fid)}">💸 Ver pago</button>` : subir ? `<button class="mini" data-adj-pago="${esc(fid)}">📷 Mi comprobante de pago</button>` : ''}
             </div>
@@ -799,6 +809,7 @@
       if (b.dataset.verPago) abrirFactura(b.dataset.verPago, 'pago');
       if (b.dataset.adjPago) { adjPara = b.dataset.adjPago; adjTipo = 'pago'; $('#adjFile').click(); }
       if (b.dataset.cpago) abrirCambioPago(b.dataset.cpago);
+      if (b.dataset.corigen) abrirCambioOrigen(b.dataset.corigen);
       if (b.dataset.adj) { adjPara = b.dataset.adj; adjTipo = 'factura'; $('#adjFile').click(); }
       if (b.dataset.editFact) {
         const cs = compras.filter((x) => (x.factura || x.id) === b.dataset.editFact).sort((x, y) => (x.linea || 0) - (y.linea || 0));
@@ -833,6 +844,35 @@
         try { await api(`/api/compras?id=${b.dataset.del}`, { method: 'DELETE' }); toast('Compra borrada'); cargar(); } catch (err) { toast(err.message, true); }
       }
     });
+    // ---------- Solo Stiv: cambiar de dónde sale la plata de una compra ya registrada ----------
+    let coFid = null, coSel = 'presupuesto';
+    const coLineas = () => compras.filter((c) => (c.factura || c.id) === coFid);
+    function pintarCambioOrigen() {
+      $('#coOpts').innerHTML = ORIGENES_COMPRA.filter((o) => o.id !== 'ahorro' || puede('presupuesto')).map((o) => `<button type="button" class="${coSel === o.id ? 'on' : ''}" data-co="${o.id}">${o.icono} ${o.nombre}</button>`).join('');
+      const c0 = coLineas()[0], o = ORIGENES_COMPRA.find((x) => x.id === coSel);
+      $('#coInfo').innerHTML = `${esc(o?.ayuda || '')}${coSel === 'caja' && c0 && c0.pago !== 'caja' ? '<br>⚠️ "Sale de caja" es efectivo del cajón: el pago quedará como <b>Efectivo</b>.' : ''}`;
+    }
+    function abrirCambioOrigen(fid) {
+      coFid = fid; const cs = coLineas(); if (!cs.length) return;
+      const c0 = cs[0]; coSel = origenVista(c0);
+      $('#coSub').textContent = `${cs.length === 1 ? c0.insumo : `${c0.insumo} y ${cs.length - 1} más`} · ${pesos(cs.reduce((t, c) => t + c.valor, 0))}`;
+      pintarCambioOrigen(); $('#modalOrigen').classList.add('show');
+    }
+    const cerrarCambioOrigen = () => $('#modalOrigen').classList.remove('show');
+    $('#coOpts').addEventListener('click', (e) => { const b = e.target.closest('[data-co]'); if (!b) return; coSel = b.dataset.co; pintarCambioOrigen(); });
+    $('#coCancelar').addEventListener('click', cerrarCambioOrigen);
+    $('#modalOrigen').addEventListener('click', (e) => { if (e.target.id === 'modalOrigen') cerrarCambioOrigen(); });
+    $('#coGuardar').addEventListener('click', async () => {
+      const c0 = coLineas()[0]; if (!c0) return;
+      const b = $('#coGuardar'); b.disabled = true;
+      try {
+        const r = await api('/api/compras?r=origen', { method: 'PUT', body: JSON.stringify({ factura: coFid, fecha: c0.fecha, origen: coSel }) });
+        const o = ORIGENES_COMPRA.find((x) => x.id === coSel);
+        toast(`✅ Ahora sale de: ${o.icono} ${o.nombre}`); if (coSel === 'presupuesto') avisarReparto(r.reparto, coSel); cerrarCambioOrigen(); cargar(); CD = null;
+        if (puede('presupuesto')) { presu = await bannerPresupuesto($('#presBanner'), hoy().slice(0, 7)); pintarOrigen(); }
+      } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+    });
+
     // ---------- Solo Stiv: cambiar cómo se pagó una compra ya registrada ----------
     let cpFid = null, cpPago = 'caja';
     const cpLineas = () => compras.filter((c) => (c.factura || c.id) === cpFid);

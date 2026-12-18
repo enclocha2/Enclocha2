@@ -421,7 +421,14 @@ export const origenDe = (c) => c.origen === 'ahorro' ? 'ahorro' : c.origen === '
 // Ventas + efectivo = la plata salió del cajón → se descuenta en el cierre de caja de ese día
 export const saleDeCaja = (c) => origenDe(c) === 'ventas' && (c.pago === 'caja' || (c.pago === 'mixto' && efectivoCompra(c) > 0));
 // Como se muestra: "Sale de caja" (ventas + efectivo del cajón), presupuesto, ventas o ahorro
-export const origenVista = (c) => (saleDeCaja(c) ? 'caja' : origenDe(c));
+// Como se muestra: lo que se ESCOGIÓ al registrar (origenElegido). Compras viejas: ventas + efectivo = "Sale de caja".
+// (Ventas pagada en efectivo y "Sale de caja" descuentan igual en el cierre; solo cambia cómo se llama.)
+export const origenVista = (c) => {
+  const e = c.origenElegido;
+  if (e === 'caja') return saleDeCaja(c) ? 'caja' : 'ventas';
+  if (e === 'ventas' || e === 'presupuesto' || e === 'ahorro') return e === origenDe(c) ? e : origenDe(c);
+  return saleDeCaja(c) ? 'caja' : origenDe(c);
+};
 // Reparte el presupuesto del mes entre sus compras en orden (fecha, hora de registro, línea).
 // Devuelve { [idCompra]: { pres, ventas, caja } }. El presupuesto nunca se pasa del monto.
 export function repartirPresupuesto(compras, monto) {

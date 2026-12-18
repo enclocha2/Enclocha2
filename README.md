@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v105)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v106)
 
 | Ruta | Qué es |
 |---|---|
@@ -443,3 +443,8 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v105 · Los campos de dinero aceptan cualquier valor
 - Ningún campo de dinero tiene "pasos" (de 50, 100, 500…): ya no sale el aviso "Introduce un valor válido…". Aplica a descuento, efectivo/transferencia, cierre de caja (efectivo real), abonos, cambiar precio, "Otros", domicilio y "¿con cuánto paga?". Regla: los campos de dinero usan `step="any"`.
+
+## v106 — Cambiar de dónde sale la plata de una compra
+- **Arreglo:** al editar una compra pagada en efectivo, "💰 Ventas" se seguía viendo como "🏧 Sale de caja" (las dos guardaban lo mismo). Ahora cada compra guarda lo que se escogió (`origenElegido`) y se muestra tal cual. En el cierre de caja las dos descuentan igual el efectivo del cajón.
+- **Nuevo botón (solo Stiv):** "🔀 Cambiar de dónde sale" en cada compra: Presupuesto / Sale de caja / Ventas / Ahorro, para toda la factura (`PUT /api/compras?r=origen`). Revisa el saldo del ahorro; "Sale de caja" deja el pago en efectivo.
+- Si una compra "Sale de caja" se cambia a pago por transferencia, pasa a "Ventas".
