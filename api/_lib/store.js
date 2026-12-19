@@ -611,6 +611,14 @@ export async function guardarHistorico(o) {
   return o;
 }
 
+// ---------- Deudas (préstamos) y cierres de mes (por sede) ----------
+// deudas → lista de deudas, cada una con sus abonos adentro
+export async function leerDeudas() { const l = redis ? await redis.get(K('deudas')) : M().deudas; return Array.isArray(l) ? l : []; }
+export async function guardarDeudas(l) { if (redis) await redis.set(K('deudas'), l); else M().deudas = l; return l; }
+// cierresmes → { 'YYYY-MM': cierre }
+export async function leerCierresMes() { const o = redis ? await redis.get(K('cierresmes')) : M().cierresMes; return o && typeof o === 'object' ? o : {}; }
+export async function guardarCierresMes(o) { if (redis) await redis.set(K('cierresmes'), o); else M().cierresMes = o; return o; }
+
 // ---------- Cambios de plata: efectivo ⇄ transferencia (por sede) ----------
 // cambios:plata → lista { id, fecha (jornada), tipo: 'ef_a_tr'|'tr_a_ef', valor, motivo, cuenta, nota, por, creado, cambios: [...], anulado? }
 export async function leerCambios() {

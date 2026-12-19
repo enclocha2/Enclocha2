@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <script src="/sinzoom.js"></script>
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+    <title>Enclocha 2 · Deudas</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>💳 Deudas</h1></div>
+    <div class="row"><a href="/cierremes">📅 Cierre de mes</a></div>
+  </header>
+
+  <main class="admin" style="max-width:1000px">
+    <div class="kpis" id="kpis"></div>
+    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <p class="hint" style="margin:0">Préstamos y plata que se debe. La cuota de cada mes se descuenta en el <b>cierre de mes</b>.</p>
+      <button class="btn" id="nueva" style="width:auto" hidden>➕ Nueva deuda</button>
+    </div>
+    <div id="lista"></div>
+  </main>
+
+  <!-- crear / corregir deuda (solo Stiv) -->
+  <div class="modal" id="modalDeuda">
+    <div class="box">
+      <h3 id="mdTit">➕ Nueva deuda</h3>
+      <label class="campo"><span>¿Qué es?</span><input class="field" id="dNombre" maxlength="80" placeholder="Ej: Préstamo máquina granizadora"></label>
+      <label class="campo"><span>¿A quién se le debe? <span class="hint">(opcional)</span></span><input class="field" id="dAcreedor" maxlength="80" placeholder="Ej: Bancolombia, proveedor, un familiar"></label>
+      <div class="g2">
+        <label class="campo"><span>Total de la deuda</span><div class="precio"><span>$</span><input class="field" id="dMonto" type="number" min="1" step="any" inputmode="numeric"></div></label>
+        <label class="campo"><span>Cuota mensual</span><div class="precio"><span>$</span><input class="field" id="dCuota" type="number" min="0" step="any" inputmode="numeric"></div></label>
+      </div>
+      <div class="g2">
+        <label class="campo"><span>Número de cuotas <span class="hint">(opcional)</span></span><input class="field" id="dCuotas" type="number" min="0" step="any" inputmode="numeric"></label>
+        <label class="campo"><span>Día de pago</span><input class="field" id="dDia" type="number" min="1" max="31" step="any" inputmode="numeric" value="5"></label>
+      </div>
+      <small class="hint" id="dCalc"></small>
+      <div class="g2">
+        <label class="campo"><span>Desde cuándo se paga</span><input class="field" id="dInicio" type="date"></label>
+        <label class="campo"><span>Ya pagado antes <span class="hint">(de antes de usar la app)</span></span><div class="precio"><span>$</span><input class="field" id="dAntes" type="number" min="0" step="any" inputmode="numeric" value="0"></div></label>
+      </div>
+      <label class="campo"><span>Nota <span class="hint">(opcional)</span></span><input class="field" id="dNota" maxlength="200" placeholder="Ej: tasa, número del crédito"></label>
+      <label class="check-cierre" id="dActivaBox"><input type="checkbox" id="dActiva" checked> <span><b>Activa</b> <small class="hint">· si la quitas, no se pide cuota en el cierre de mes</small></span></label>
+      <div class="error" id="mdError"></div>
+      <button class="btn" id="mdGuardar">Guardar</button>
+      <button class="btn ghost" id="mdBorrar" hidden>🗑 Borrar deuda</button>
+      <button class="btn ghost" id="mdCancelar">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- abonar -->
+  <div class="modal" id="modalAbono">
+    <div class="box">
+      <h3 id="maTit">💸 Abonar</h3>
+      <p class="hint" id="maSub" style="margin:0"></p>
+      <label class="campo"><span>¿Cuánto?</span><div class="precio"><span>$</span><input class="field" id="aValor" type="number" min="1" step="any" inputmode="numeric"></div></label>
+      <div class="chips" id="aRapidos"></div>
+      <label class="campo"><span>Fecha</span><input class="field" id="aFecha" type="date"></label>
+      <div class="campo"><span>¿Cómo se pagó?</span><div class="seg-pago" id="aMetodo"></div></div>
+      <div class="campo"><span>¿De qué plata?</span><div class="seg-pago" id="aDe"></div></div>
+      <label class="campo"><span>Nota <span class="hint">(opcional)</span></span><input class="field" id="aNota" maxlength="160" placeholder="Ej: cuota 3 de 12"></label>
+      <div class="campo"><span>Comprobante <span class="hint">(opcional)</span></span>
+        <div class="row" style="gap:8px"><label class="mini adj-btn"><input type="file" id="aFile" accept="image/*,application/pdf" hidden>📎 Adjuntar foto o PDF</label><span class="hint" id="aFileInfo"></span></div></div>
+      <div class="error" id="maError"></div>
+      <button class="btn" id="maGuardar">Guardar abono</button>
+      <button class="btn ghost" id="maCancelar">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { pesos } from '/catalog.js';
+    import { requerirSesion, api, esc, toast, verArchivo, prepararArchivo } from '/sesion.js';
+    import { hoy, fechaCorta, fechaLarga, nombreMes } from '/fechas.js';
+
+    const $ = (s) => document.querySelector(s);
+    await requerirSesion('gastos', 'presupuesto', 'reportes');
+    let d = null, ed = null, abDeuda = null, metodo = 'transferencia', de = 'ventas', archivo = null;
+    const mesTxt = (m) => (m ? `${nombreMes(m + '-01')} ${m.slice(0, 4)}` : '');
+    const API = '/api/compras?r=deudas';
+
+    async function cargar() { try { d = await api(`${API}&mes=${hoy().slice(0, 7)}`); pintar(); } catch (e) { toast(e.message, true); } }
+
+    function pintar() {
+      $('#nueva').hidden = !d.stiv;
+      const act = d.deudas.filter((x) => !x.estado.pagada);
+      const saldo = act.reduce((t, x) => t + x.estado.saldo, 0), cuota = act.reduce((t, x) => t + x.estado.cuotaMes, 0), falta = act.reduce((t, x) => t + x.estado.faltaMes, 0);
+      $('#kpis').innerHTML = `
+        <div class="kpi"><span>💳 Se debe en total</span><b>${pesos(saldo)}</b><small>${act.length} deuda${act.length === 1 ? '' : 's'} activa${act.length === 1 ? '' : 's'}</small></div>
+        <div class="kpi"><span>📅 Cuotas de este mes</span><b>${pesos(cuota)}</b><small>${mesTxt(d.mes)}</small></div>
+        <div class="kpi"><span>${falta ? '⏳ Falta pagar este mes' : '✅ Este mes'}</span><b>${falta ? pesos(falta) : 'Al día'}</b><small>${falta ? 'se descuenta igual en el cierre de mes' : 'todas las cuotas pagadas'}</small></div>`;
+      const orden = [...d.deudas].sort((a, b) => a.estado.pagada - b.estado.pagada || b.estado.saldo - a.estado.saldo);
+      $('#lista').innerHTML = orden.length ? orden.map((x) => {
+        const e = x.estado;
+        return `<section class="card deuda ${e.pagada ? 'pagada' : ''} ${x.activa === false ? 'inactiva' : ''}">
+          <div class="deuda-top">
+            <div><h2 style="margin:0">${esc(x.nombre)}</h2><small class="hint">${x.acreedor ? `A: <b>${esc(x.acreedor)}</b> · ` : ''}Total ${pesos(x.monto)}${x.cuota ? ` · cuota ${pesos(x.cuota)} el día ${x.diaPago}` : ''}${x.cuotas ? ` · ${x.cuotas} cuotas` : ''}</small></div>
+            <div class="deuda-saldo"><small>${e.pagada ? '🎉 Pagada' : 'Falta'}</small><b>${pesos(e.saldo)}</b></div>
+          </div>
+          <div class="deuda-barra"><i style="width:${e.pct}%"></i></div>
+          <div class="deuda-info">
+            <span>Pagado <b>${pesos(e.abonado)}</b> (${e.pct}%)</span>
+            ${e.cuotasFaltan ? `<span>Faltan <b>${e.cuotasFaltan}</b> cuota${e.cuotasFaltan === 1 ? '' : 's'}</span>` : ''}
+            ${e.termina ? `<span>Termina en <b>${mesTxt(e.termina)}</b></span>` : ''}
+            ${x.activa === false ? '<span>⏸ Pausada</span>' : ''}
+          </div>
+          ${!e.pagada && e.cuotaMes ? `<div class="deuda-mes ${e.faltaMes ? (e.vencida ? 'vencida' : 'falta') : 'ok'}">
+            ${e.faltaMes ? `${e.vencida ? '⚠️ Atrasada' : '📅'} Cuota de ${mesTxt(d.mes)}: falta <b>${pesos(e.faltaMes)}</b>${e.abonadoMes ? ` (ya abonaste ${pesos(e.abonadoMes)})` : ''} · se paga el ${x.diaPago}` : `✅ Cuota de ${mesTxt(d.mes)} pagada (${pesos(e.abonadoMes)})`}
+          </div>` : ''}
+          ${x.nota ? `<p class="hint" style="margin:6px 0 0">📝 ${esc(x.nota)}</p>` : ''}
+          <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+            ${d.puedeAbonar && !e.pagada ? `<button class="btn" style="width:auto" data-abonar="${x.id}">💸 Abonar</button>` : ''}
+            ${d.stiv ? `<button class="mini" data-editar="${x.id}">✏️ Editar deuda</button>` : ''}
+          </div>
+          ${(x.abonos || []).length ? `<details class="deuda-abonos" ${x.abonos.length <= 4 ? 'open' : ''}><summary>📜 Abonos (${x.abonos.length})${x.pagadoAntes ? ` · + ${pesos(x.pagadoAntes)} pagados antes` : ''}</summary>
+            ${x.abonos.map((a) => `<div class="abono-fila"><span>${fechaCorta(a.fecha)} ${a.fecha.slice(0, 4)}</span><span>${d.metodos[a.metodo] || ''} · ${d.de[a.de] || ''}${a.nota ? ` · ${esc(a.nota)}` : ''} <small class="hint">· ${esc(a.por)}</small></span><b>${pesos(a.valor)}</b>
+              <span class="cm-acc">${a.comprobante ? `<button class="mini" data-ver="${a.id}">🧾</button>` : ''}${d.stiv ? `<button class="mini del-txt" data-borrar-abono="${a.id}" title="Borrar abono">🗑</button>` : ''}</span></div>`).join('')}
+          </details>` : x.pagadoAntes ? `<p class="hint" style="margin:8px 0 0">${pesos(x.pagadoAntes)} pagados antes de usar la app. Aún no hay abonos registrados.</p>` : ''}
+        </section>`;
+      }).join('') : `<section class="card" style="text-align:center"><div style="font-size:2.5rem">💳</div><h2>No hay deudas registradas</h2><p class="hint">${d.stiv ? 'Agrega el préstamo de la máquina granizadora con "➕ Nueva deuda".' : 'Stiv puede agregarlas.'}</p></section>`;
+    }
+
+    // ---------- crear / editar deuda ----------
+    function calcDeuda() {
+      const m = Number($('#dMonto').value) || 0, c = Number($('#dCuota').value) || 0, n = Number($('#dCuotas').value) || 0, a = Number($('#dAntes').value) || 0;
+      $('#dCalc').textContent = m && c ? `Con cuota de ${pesos(c)} son ${Math.ceil((m - a) / c)} cuotas más por pagar.${n && n * c !== m ? ` (Ojo: ${n} × ${pesos(c)} = ${pesos(n * c)}, no ${pesos(m)})` : ''}` : '';
+    }
+    for (const id of ['#dMonto', '#dCuota', '#dCuotas', '#dAntes']) $(id).addEventListener('input', calcDeuda);
+    $('#dCuotas').addEventListener('change', () => { const m = Number($('#dMonto').value), n = Number($('#dCuotas').value); if (m && n && !Number($('#dCuota').value)) { $('#dCuota').value = Math.round(m / n); calcDeuda(); } });
+    function abrirDeuda(x = null) {
+      ed = x; $('#mdTit').textContent = x ? '✏️ Editar deuda' : '➕ Nueva deuda';
+      $('#dNombre').value = x?.nombre || ''; $('#dAcreedor').value = x?.acreedor || ''; $('#dMonto').value = x?.monto || ''; $('#dCuota').value = x?.cuota || '';
+      $('#dCuotas').value = x?.cuotas || ''; $('#dDia').value = x?.diaPago || 5; $('#dInicio').value = x?.inicio || hoy(); $('#dAntes').value = x?.pagadoAntes || 0;
+      $('#dNota').value = x?.nota || ''; $('#dActiva').checked = x ? x.activa !== false : true; $('#dActivaBox').hidden = !x;
+      $('#mdBorrar').hidden = !x; $('#mdError').textContent = ''; calcDeuda();
+      $('#modalDeuda').classList.add('show'); if (!x) setTimeout(() => $('#dNombre').focus(), 50);
+    }
+    $('#nueva').addEventListener('click', () => abrirDeuda());
+    $('#mdCancelar').addEventListener('click', () => $('#modalDeuda').classList.remove('show'));
+    $('#mdGuardar').addEventListener('click', async () => {
+      const body = { nombre: $('#dNombre').value, acreedor: $('#dAcreedor').value, monto: $('#dMonto').value, cuota: $('#dCuota').value, cuotas: $('#dCuotas').value,
+        diaPago: $('#dDia').value, inicio: $('#dInicio').value, pagadoAntes: $('#dAntes').value, nota: $('#dNota').value, activa: $('#dActiva').checked };
+      const b = $('#mdGuardar'); b.disabled = true;
+      try {
+        await api(API, { method: ed ? 'PUT' : 'POST', body: JSON.stringify(ed ? { id: ed.id, ...body } : body) });
+        toast(ed ? '✅ Deuda actualizada' : '✅ Deuda agregada'); $('#modalDeuda').classList.remove('show'); cargar();
+      } catch (e) { $('#mdError').textContent = e.message; } finally { b.disabled = false; }
+    });
+    $('#mdBorrar').addEventListener('click', async () => {
+      if (!confirm(`¿Borrar "${ed.nombre}" con todos sus abonos? Esto no se puede deshacer.`)) return;
+      try { await api(`${API}&id=${ed.id}`, { method: 'DELETE' }); toast('🗑 Deuda borrada'); $('#modalDeuda').classList.remove('show'); cargar(); } catch (e) { toast(e.message, true); }
+    });
+
+    // ---------- abonar ----------
+    function pintarAbono() {
+      $('#aMetodo').innerHTML = Object.entries(d.metodos).map(([k, n]) => `<button type="button" class="${metodo === k ? 'on' : ''}" data-m="${k}">${n}</button>`).join('');
+      $('#aDe').innerHTML = Object.entries(d.de).map(([k, n]) => `<button type="button" class="${de === k ? 'on' : ''}" data-de="${k}">${n}</button>`).join('');
+    }
+    function abrirAbono(x) {
+      abDeuda = x; metodo = 'transferencia'; de = 'ventas'; archivo = null;
+      const e = x.estado, sug = e.faltaMes || Math.min(x.cuota || e.saldo, e.saldo);
+      $('#maTit').textContent = `💸 Abonar a ${x.nombre}`;
+      $('#maSub').textContent = `Falta ${pesos(e.saldo)}${e.faltaMes ? ` · de la cuota de este mes faltan ${pesos(e.faltaMes)}` : ''}`;
+      $('#aValor').value = sug || ''; $('#aFecha').value = hoy(); $('#aNota').value = x.cuota && x.cuotas ? `Cuota ${Math.min(x.cuotas, e.cuotasPagadas + 1)} de ${x.cuotas}` : '';
+      $('#aRapidos').innerHTML = [...new Set([e.faltaMes, x.cuota, e.saldo].filter((v) => v > 0 && v <= e.saldo))].map((v) => `<button type="button" class="chip" data-v="${v}">${v === e.saldo ? 'Todo ' : v === e.faltaMes && v !== x.cuota ? 'Lo que falta ' : 'Cuota '}${pesos(v)}</button>`).join('');
+      $('#aFileInfo').textContent = ''; $('#maError').textContent = ''; pintarAbono();
+      $('#modalAbono').classList.add('show');
+    }
+    $('#aMetodo').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { metodo = b.dataset.m; pintarAbono(); } });
+    $('#aDe').addEventListener('click', (e) => { const b = e.target.closest('[data-de]'); if (b) { de = b.dataset.de; pintarAbono(); } });
+    $('#aRapidos').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) $('#aValor').value = b.dataset.v; });
+    $('#maCancelar').addEventListener('click', () => $('#modalAbono').classList.remove('show'));
+    $('#aFile').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { archivo = await prepararArchivo(f); $('#aFileInfo').textContent = `✅ ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name}`; } catch (err) { archivo = null; toast(err.message, true); }
+    });
+    $('#maGuardar').addEventListener('click', async () => {
+      const b = $('#maGuardar'); b.disabled = true;
+      try {
+        const r = await api(`${API}&abono=1`, { method: 'POST', body: JSON.stringify({ deudaId: abDeuda.id, valor: $('#aValor').value, fecha: $('#aFecha').value, metodo, de, nota: $('#aNota').value }) });
+        if (archivo) { try { await api(`${API}&adj=1`, { method: 'PUT', body: JSON.stringify({ id: r.abono.id, ...archivo }) }); } catch (err) { toast('Se guardó el abono, pero no el comprobante: ' + err.message, true); } }
+        toast(r.estado.pagada ? '🎉 ¡Deuda pagada!' : `✅ Abono de ${pesos(r.abono.valor)} · faltan ${pesos(r.estado.saldo)}`);
+        $('#modalAbono').classList.remove('show'); cargar();
+      } catch (e) { $('#maError').textContent = e.message; } finally { b.disabled = false; }
+    });
+
+    // ---------- acciones ----------
+    const abonoPorId = (id) => { for (const x of d.deudas) { const a = (x.abonos || []).find((y) => y.id === id); if (a) return [x, a]; } return []; };
+    $('#lista').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      try {
+        if (b.dataset.abonar) return abrirAbono(d.deudas.find((x) => x.id === b.dataset.abonar));
+        if (b.dataset.editar) return abrirDeuda(d.deudas.find((x) => x.id === b.dataset.editar));
+        if (b.dataset.ver) { const [x, a] = abonoPorId(b.dataset.ver); return verArchivo(await api(`${API}&adj=1&id=${a.id}`), `🧾 Abono ${pesos(a.valor)}`, { sub: `${esc(x.nombre)} · ${fechaLarga(a.fecha)}` }); }
+        if (b.dataset.borrarAbono) {
+          const [x, a] = abonoPorId(b.dataset.borrarAbono);
+          if (!confirm(`¿Borrar el abono de ${pesos(a.valor)} del ${fechaLarga(a.fecha)} a "${x.nombre}"?`)) return;
+          await api(`${API}&abono=${a.id}`, { method: 'DELETE' }); toast('🗑 Abono borrado'); return cargar();
+        }
+      } catch (err) { toast(err.message, true); }
+    });
+    await cargar();
+  </script>
+</body>
+</html>

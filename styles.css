@@ -1637,3 +1637,53 @@ label[hidden] { display: none !important; }
 .btn-obs { border: 1px solid rgba(255, 214, 102, .5); background: rgba(255, 214, 102, .12); border-radius: 8px; padding: 1px 7px; margin-left: 6px; font-size: .85rem; cursor: pointer; vertical-align: middle; line-height: 1.5; }
 .btn-obs:hover { background: rgba(255, 214, 102, .25); }
 .obs-texto { background: rgba(255, 214, 102, .08); border-left: 3px solid #ffd666; border-radius: 8px; padding: 10px 12px; margin: 10px 0 12px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- 💳 Deudas ---------- */
+.deuda { margin-bottom: 12px; }
+.deuda.pagada { opacity: .7; }
+.deuda.inactiva { opacity: .6; }
+.deuda-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.deuda-saldo { text-align: right; white-space: nowrap; }
+.deuda-saldo small { display: block; color: var(--muted); font-size: .8rem; }
+.deuda-saldo b { font-size: 1.5rem; }
+.deuda-barra { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; margin: 12px 0 8px; }
+.deuda-barra i { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #ff3fd1); border-radius: 6px; }
+.deuda.pagada .deuda-barra i { background: #19c37d; }
+.deuda-info { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: .9rem; color: var(--muted); }
+.deuda-info b { color: var(--ink); }
+.deuda-mes { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: .92rem; }
+.deuda-mes.falta { background: rgba(255, 214, 102, .1); border-left: 3px solid #ffd666; }
+.deuda-mes.vencida { background: rgba(255, 77, 109, .12); border-left: 3px solid #ff4d6d; }
+.deuda-mes.ok { background: rgba(25, 195, 125, .1); border-left: 3px solid #19c37d; }
+.deuda-abonos { margin-top: 12px; }
+.deuda-abonos summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.abono-fila { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px dashed rgba(255, 255, 255, .08); font-size: .9rem; }
+.abono-fila .cm-acc { display: flex; gap: 4px; }
+@media (max-width: 560px) { .abono-fila { grid-template-columns: 1fr auto auto; } .abono-fila > span:nth-child(2) { grid-column: 1 / -1; order: 3; } .abono-fila > .cm-acc { order: 2; } }
+
+/* ---------- 📅 Cierre de mes ---------- */
+.mes-nav { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.mes-nav h2 { min-width: 200px; text-align: center; }
+.aviso-mes { padding: 8px 12px; border-radius: 10px; margin-top: 6px; font-size: .92rem; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--muted); }
+.aviso-mes.ok { background: rgba(25, 195, 125, .1); border-left-color: #19c37d; }
+.aviso-mes.falta { background: rgba(255, 214, 102, .1); border-left-color: #ffd666; }
+.aviso-mes a { color: inherit; font-weight: 700; }
+.tabla-mes td { vertical-align: middle; }
+.tabla-mes tr.t td { font-weight: 800; border-top: 2px solid var(--line); }
+.tabla-mes tr.t.grande td { font-size: 1.15rem; }
+.tabla-mes tr.sub td { font-size: .85rem; color: var(--muted); padding-top: 2px; padding-bottom: 2px; padding-left: 26px; }
+.tabla-mes tr.fila-input td { background: rgba(139, 92, 246, .07); }
+.tabla-mes .precio { min-width: 130px; }
+.ok-txt { color: #19c37d; }
+@media (max-width: 720px) {
+  .tabla-mes thead { display: none; }
+  .tabla-mes, .tabla-mes tbody { display: block; }
+  .tabla-mes tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .tabla-mes td { display: block; border: 0 !important; padding: 2px 0 !important; text-align: left !important; }
+  .tabla-mes td:first-child { grid-column: 1 / -1; }
+  .tabla-mes td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+  .tabla-mes#tUtil tr { grid-template-columns: 1fr auto; }
+  .tabla-mes#tUtil td:first-child { grid-column: auto; }
+  .tabla-mes#tUtil td.num { text-align: right !important; }
+  .tabla-mes tr.sub td { padding-left: 14px !important; }
+}

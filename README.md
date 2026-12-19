@@ -1,4 +1,4 @@
-# 🍧 Enclocha 2 Granizados – App de pedidos (v111)
+# 🍧 Enclocha 2 Granizados – App de pedidos (v112)
 
 | Ruta | Qué es |
 |---|---|
@@ -471,3 +471,11 @@ Si agregas más endpoints, mételos así para no pasar de 12.
 
 ## v111 — Observación como botoncito
 - En "Cierres anteriores" la observación ya no sale debajo de la fila: si el cierre tiene una, aparece un botoncito 📝 junto a la fecha que la abre en una ventanita (fecha, quién cerró y el texto). Tocarlo no cambia de jornada.
+
+## v112 — 📅 Cierre de mes y 💳 Deudas
+- **/cierremes** (permiso `reportes`; cerrar/reabrir solo Stiv):
+  - **¿Cuánto debe haber?** en 💵 efectivo y 📲 transferencia: con cuánto empezó el mes (sale solo de lo que quedó el mes anterior) + ventas − compras pagadas (mixtas repartidas; las del ahorro y "bolsillo" no) − gastos del cajón − gastos fijos pagados − abonos a deudas ± efectivo⇄transferencia (de ventas) − lo pasado al ahorro = **debe haber**. Se escribe "lo que hay de verdad" y sale la diferencia. Aviso de lo que falta por pagar.
+  - **Resultado del mes**: ventas − compras − gastos del cajón − gastos fijos (completos, aunque falte pagarlos) − cuotas de deudas = ganancia/pérdida.
+  - Cerrar guarda la foto de los números, inicial, real, diferencia, observación (botoncito 📝), quién y cuándo. Avisa si algo cambió después y los días sin cierre de caja. Historial de meses cerrados.
+- **/deudas** (ver: `gastos`, `presupuesto` o `reportes`; abonar: `gastos`; crear/editar/borrar: solo Stiv): cada deuda con total, cuota, # cuotas, día de pago, lo pagado antes, barra de avance, cuotas que faltan, mes en que termina, cuota del mes (al día / falta / atrasada). Abonos con método, de qué plata, nota y comprobante.
+- API: `/api/compras?r=cierremes` y `?r=deudas` (sin funciones nuevas de Vercel). Datos: `cierresmes`, `deudas`.

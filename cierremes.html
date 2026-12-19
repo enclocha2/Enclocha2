@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <script src="/sinzoom.js"></script>
+  <meta name="theme-color" content="#1a0b2e" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png" />
+  <link rel="apple-touch-icon" href="/img/icon-180.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Enclocha 2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
+    <title>Enclocha 2 · Cierre de mes</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body style="visibility:hidden">
+  <header class="top">
+    <div class="row"><a href="/" class="marca" title="Menú"><img src="/img/logo.png" alt="Enclocha 2" class="logo-mini" /></a><a href="/" class="back">← Menú</a><h1>📅 Cierre de mes</h1></div>
+    <div class="row"><a href="/deudas">💳 Deudas</a><a href="/gastos">🏦 Gastos fijos</a></div>
+  </header>
+
+  <main class="admin" style="max-width:1000px">
+    <section class="card">
+      <div class="mes-nav"><button class="mini" id="mesAnt">◀</button><h2 id="mesTit" style="margin:0"></h2><button class="mini" id="mesSig">▶</button></div>
+      <div id="estado" style="margin-top:10px"></div>
+    </section>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card">
+      <h2 style="margin-top:0">💵📲 ¿Cuánto debe haber? <span class="hint">(lo que entró menos lo que salió, en efectivo y en las cuentas)</span></h2>
+      <div class="tabla-wrap"><table class="tabla tabla-mes" id="tPlata"></table></div>
+      <div id="pendiente"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0">📊 Resultado del mes <span class="hint">(¿cuánto se ganó?)</span></h2>
+      <div class="tabla-wrap"><table class="tabla tabla-mes" id="tUtil"></table></div>
+    </section>
+
+    <section class="card" id="cerrarBox" hidden>
+      <h2 style="margin-top:0">🔒 Cerrar el mes</h2>
+      <label class="campo"><span>Observación <span class="hint">(opcional)</span></span><textarea class="field" id="notas" rows="3" maxlength="1000" placeholder="Ej: faltaron $20.000 en efectivo porque…"></textarea></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn" id="cerrar" style="width:auto">🔒 Cerrar mes</button>
+        <button class="btn ghost" id="reabrir" style="width:auto" hidden>🔓 Reabrir</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0">📚 Meses cerrados</h2>
+      <div class="tabla-wrap"><table class="tabla apilar historial" id="tHist"></table></div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import { pesos } from '/catalog.js';
+    import { requerirSesion, api, esc, toast } from '/sesion.js';
+    import { hoy, nombreMes, fechaCorta, fechaHora } from '/fechas.js';
+
+    const $ = (s) => document.querySelector(s);
+    await requerirSesion('reportes');
+    const P = new URLSearchParams(location.search);
+    const sumMes = (m, n) => { const [a, b] = m.split('-').map(Number), t = a * 12 + b - 1 + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
+    const mesTxt = (m) => `${nombreMes(m + '-01')} ${m.slice(0, 4)}`;
+    const MesCap = (m) => mesTxt(m).replace(/^./, (c) => c.toUpperCase());
+    let mes = /^\d{4}-\d{2}$/.test(P.get('mes') || '') ? P.get('mes') : hoy().slice(0, 7), d = null;
+    const v = { ini: { efectivo: 0, transferencia: 0 }, real: { efectivo: '', transferencia: '' } };
+    const signo = (n) => (n > 0 ? `+${pesos(n)}` : n < 0 ? `−${pesos(-n)}` : '$0');
+    const dif = (n) => (n === 0 ? '<span class="ok-txt">✅ Cuadra</span>' : `<b class="${n > 0 ? 'pos-txt' : 'neg-txt'}">${n > 0 ? 'Sobran' : 'Faltan'} ${pesos(Math.abs(n))}</b>`);
+
+    async function cargar() {
+      $('#mesTit').textContent = MesCap(mes); $('#mesSig').disabled = mes >= hoy().slice(0, 7);
+      history.replaceState(null, '', `/cierremes?mes=${mes}`);
+      try {
+        d = await api(`/api/compras?r=cierremes&mes=${mes}`);
+        const c = d.cierre;
+        v.ini = c?.inicial ? { ...c.inicial } : d.sugerido ? { efectivo: d.sugerido.efectivo, transferencia: d.sugerido.transferencia } : { efectivo: 0, transferencia: 0 };
+        v.real = c?.real ? { ...c.real } : { efectivo: '', transferencia: '' };
+        $('#notas').value = c?.notas || '';
+        pintar();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    function pintar() {
+      const k = d.calc, c = d.cierre, p = k.plata;
+      // estado
+      const av = [];
+      if (c) av.push(`<div class="aviso-mes ok">🔒 Cerrado por <b>${esc(c.cerradoPor)}</b> el ${fechaHora(c.cerradoEn)}${c.notas ? ` <button class="btn-obs" id="verObs" title="Ver observación">📝</button>` : ''}</div>`);
+      else if (k.enCurso) av.push(`<div class="aviso-mes">⏳ El mes va en curso: los números cambian hasta que termine.</div>`);
+      else av.push(`<div class="aviso-mes falta">🔓 Este mes todavía no está cerrado.</div>`);
+      if (c && d.cambio.length) av.push(`<div class="aviso-mes falta">⚠️ Algo cambió después del cierre (${d.cambio.map((x) => ({ ventas: 'ventas', compras: 'compras', caja: 'gastos del cajón', fijos: 'gastos fijos', deudas: 'deudas', utilidad: 'utilidad' })[x] || x).join(', ')}). ${d.stiv ? 'Vuelve a cerrar para guardar los números de hoy.' : ''}</div>`);
+      if (k.sinCierre.length) av.push(`<div class="aviso-mes falta">📋 ${k.sinCierre.length} día${k.sinCierre.length === 1 ? '' : 's'} con ventas sin cierre de caja: ${k.sinCierre.map((j) => `<a href="/cierre?jornada=${j}">${fechaCorta(j)}</a>`).join(', ')}. Sus gastos del cajón no están contados.</div>`);
+      $('#estado').innerHTML = av.join('');
+
+      const gastos = k.compras.total + k.caja.total + k.fijos.total + k.deudas.total;
+      const debe = { efectivo: v.ini.efectivo + p.efectivo, transferencia: v.ini.transferencia + p.transferencia };
+      $('#kpis').innerHTML = `
+        <div class="kpi"><span>💰 Ventas</span><b>${pesos(k.ventas.total)}</b><small>${k.ventas.n} ventas · ${k.ventas.jornadas} días</small></div>
+        <div class="kpi"><span>📤 Gastos y cuotas</span><b>${pesos(gastos)}</b><small>compras, cajón, fijos y deudas</small></div>
+        <div class="kpi"><span>${k.utilidad >= 0 ? '📈' : '📉'} Utilidad</span><b class="${k.utilidad < 0 ? 'neg-txt' : ''}">${signo(k.utilidad)}</b><small>${k.margen}% de las ventas</small></div>
+        <div class="kpi"><span>🏦 Debe haber</span><b>${pesos(debe.efectivo + debe.transferencia)}</b><small>💵 ${pesos(debe.efectivo)} · 📲 ${pesos(debe.transferencia)}</small></div>`;
+
+      // ---- ¿Cuánto debe haber? ----
+      const inp = (g, col) => `<div class="precio"><span>$</span><input class="field" type="number" step="any" inputmode="numeric" data-g="${g}" data-col="${col}" value="${v[g][col]}" ${g === 'real' ? 'placeholder="Cuánto hay"' : ''}></div>`;
+      const fila = (f) => `<tr><td>${f.signo < 0 ? '− ' : f.id === 'cambios' ? '± ' : '+ '}${f.nombre}${f.hint ? ` <small class="hint">· ${esc(f.hint)}</small>` : ''}</td>
+        <td class="num" data-label="💵 Efectivo">${f.id === 'cambios' ? signo(f.efectivo) : pesos(f.efectivo)}</td><td class="num" data-label="📲 Transferencia">${f.id === 'cambios' ? signo(f.transferencia) : pesos(f.transferencia)}</td>
+        <td class="num" data-label="Total">${f.id === 'cambios' ? '—' : pesos(f.efectivo + f.transferencia)}</td></tr>`;
+      const real = v.real.efectivo !== '' || v.real.transferencia !== '';
+      const rv = { efectivo: Number(v.real.efectivo) || 0, transferencia: Number(v.real.transferencia) || 0 };
+      $('#tPlata').innerHTML = `<thead><tr><th></th><th class="num">💵 Efectivo</th><th class="num">📲 Transferencia</th><th class="num">Total</th></tr></thead><tbody>
+        <tr class="fila-input"><td>Con cuánto empezó el mes <small class="hint">${d.sugerido && !c ? `· lo que quedó en ${mesTxt(d.sugerido.de)}` : '· lo que había el día 1'}</small></td>
+          <td data-label="💵 Efectivo">${inp('ini', 'efectivo')}</td><td data-label="📲 Transferencia">${inp('ini', 'transferencia')}</td><td class="num" data-label="Total">${pesos(v.ini.efectivo + v.ini.transferencia)}</td></tr>
+        ${p.movs.map(fila).join('')}
+        <tr class="t"><td>= Debe haber ${k.enCurso ? 'hoy' : 'al final del mes'}</td><td class="num" data-label="💵 Efectivo">${pesos(debe.efectivo)}</td><td class="num" data-label="📲 Transferencia">${pesos(debe.transferencia)}</td><td class="num" data-label="Total">${pesos(debe.efectivo + debe.transferencia)}</td></tr>
+        <tr class="fila-input"><td>Lo que hay de verdad <small class="hint">· cuenta el efectivo y mira el saldo de las cuentas (opcional)</small></td>
+          <td data-label="💵 Efectivo">${inp('real', 'efectivo')}</td><td data-label="📲 Transferencia">${inp('real', 'transferencia')}</td><td class="num" data-label="Total">${real ? pesos(rv.efectivo + rv.transferencia) : '—'}</td></tr>
+        ${real ? `<tr class="t"><td>Diferencia</td><td class="num" data-label="💵 Efectivo">${dif(rv.efectivo - debe.efectivo)}</td><td class="num" data-label="📲 Transferencia">${dif(rv.transferencia - debe.transferencia)}</td><td class="num" data-label="Total">${dif(rv.efectivo + rv.transferencia - debe.efectivo - debe.transferencia)}</td></tr>` : ''}
+      </tbody>`;
+      $('#pendiente').innerHTML = p.pendiente ? `<div class="aviso-mes falta" style="margin-top:10px">⏳ Todavía falta pagar <b>${pesos(p.pendiente)}</b>${p.pendienteFijos && p.pendienteDeudas ? ` (${pesos(p.pendienteFijos)} de gastos fijos y ${pesos(p.pendienteDeudas)} de deudas)` : p.pendienteFijos ? ' de gastos fijos' : ' de cuotas de deudas'}. Cuando se pague, quedarían <b>${pesos(debe.efectivo + debe.transferencia - p.pendiente)}</b>.</div>` : '';
+
+      // ---- Resultado (utilidad) ----
+      const sub = (l) => l.map((x) => `<tr class="sub"><td>${x.t}</td><td class="num">${x.v}</td></tr>`).join('');
+      $('#tUtil').innerHTML = `<tbody>
+        <tr><td>💰 Ventas <small class="hint">· 💵 ${pesos(k.ventas.efectivo)} · 📲 ${pesos(k.ventas.transferencia)}</small></td><td class="num">${pesos(k.ventas.total)}</td></tr>
+        <tr><td>− 🛒 Compras <small class="hint">· ${k.compras.n} compras</small></td><td class="num">${pesos(k.compras.total)}</td></tr>
+        ${sub(k.compras.porCategoria.map((x) => ({ t: esc(x.nombre), v: pesos(x.total) })))}
+        <tr><td>− 🧾 Gastos del cajón <small class="hint">· anotados en los cierres diarios</small></td><td class="num">${pesos(k.caja.total)}</td></tr>
+        <tr class="t"><td>= Antes de gastos fijos</td><td class="num">${signo(k.antesDeFijos)}</td></tr>
+        <tr><td>− 🏦 Gastos fijos ${k.fijos.falta ? `<small class="hint">· ${pesos(k.fijos.falta)} sin pagar todavía, igual se descuentan</small>` : ''}</td><td class="num">${pesos(k.fijos.total)}</td></tr>
+        ${sub(k.fijos.lista.map((x) => ({ t: `${x.icono} ${esc(x.nombre)} ${x.falta ? `<small class="neg-txt">· falta ${pesos(x.falta)}</small>` : '<small class="ok-txt">· ✅ pagado</small>'}`, v: pesos(x.descuenta) })))}
+        <tr><td>− 💳 Cuotas de deudas ${k.deudas.falta ? `<small class="hint">· ${pesos(k.deudas.falta)} sin pagar todavía</small>` : ''}</td><td class="num">${pesos(k.deudas.total)}</td></tr>
+        ${sub(k.deudas.lista.map((x) => ({ t: `${esc(x.nombre)} ${x.falta ? `<small class="neg-txt">· falta ${pesos(x.falta)}</small>` : '<small class="ok-txt">· ✅ pagada</small>'} <small class="hint">· quedan ${pesos(x.saldo)}</small>`, v: pesos(x.descuenta) })))}
+        <tr class="t grande"><td>= ${k.utilidad >= 0 ? 'Ganancia del mes' : 'Pérdida del mes'}</td><td class="num ${k.utilidad < 0 ? 'neg-txt' : 'pos-txt'}">${signo(k.utilidad)}</td></tr>
+        ${k.saldoDeudas ? `<tr class="sub"><td>💳 Lo que se sigue debiendo en total (<a href="/deudas">ver deudas</a>)</td><td class="num">${pesos(k.saldoDeudas)}</td></tr>` : ''}
+      </tbody>`;
+
+      // ---- cerrar ----
+      $('#cerrarBox').hidden = !d.stiv;
+      $('#cerrar').textContent = c ? '🔒 Volver a cerrar con los números de hoy' : k.enCurso ? '🔒 Cerrar mes (aunque va en curso)' : '🔒 Cerrar mes';
+      $('#reabrir').hidden = !c;
+
+      // ---- historial ----
+      $('#tHist').innerHTML = d.historial.length ? `<thead><tr><th>Mes</th><th class="num">Ventas</th><th class="num">Utilidad</th><th class="num">Debía haber</th><th class="num">Diferencia</th><th>Cerró</th></tr></thead><tbody>
+        ${d.historial.map((h) => { const dh = h.debeHaber ? h.debeHaber.efectivo + h.debeHaber.transferencia : null, df = h.diferencia ? h.diferencia.efectivo + h.diferencia.transferencia : null;
+          return `<tr class="clic ${h.mes === mes ? 'fila-sel' : ''}" data-mes="${h.mes}"><td data-label="Mes"><b>${MesCap(h.mes)}</b>${h.notas ? ` <button type="button" class="btn-obs" data-obs="${h.mes}" title="Ver observación">📝</button>` : ''}</td>
+            <td class="num" data-label="Ventas">${pesos(h.resumen.ventas)}</td><td class="num ${h.resumen.utilidad < 0 ? 'neg-txt' : ''}" data-label="Utilidad">${signo(h.resumen.utilidad)}</td>
+            <td class="num" data-label="Debía haber">${dh === null ? '—' : pesos(dh)}</td><td class="num" data-label="Diferencia">${df === null ? '—' : df === 0 ? '✅' : `<span class="${df > 0 ? 'pos-txt' : 'neg-txt'}">${signo(df)}</span>`}</td>
+            <td class="hint" data-label="Cerró">${esc(h.cerradoPor)}</td></tr>`; }).join('')}</tbody>`
+        : '<tbody><tr><td class="hint">Todavía no se ha cerrado ningún mes.</td></tr></tbody>';
+    }
+
+    // inputs: recalcula sin perder el foco
+    $('#tPlata').addEventListener('change', (e) => {
+      const i = e.target.closest('[data-g]'); if (!i) return;
+      v[i.dataset.g][i.dataset.col] = i.dataset.g === 'ini' ? Number(i.value) || 0 : i.value === '' ? '' : Number(i.value);
+      pintar();
+    });
+    function verObs(c) {
+      const m = document.createElement('div'); m.className = 'modal show';
+      m.innerHTML = `<div class="box"><h3>📝 Observación</h3><p class="hint" style="margin:0">${MesCap(c.mes)} · cerró ${esc(c.cerradoPor)}</p><div class="obs-texto">${esc(c.notas).replace(/\n/g, '<br>')}</div><button type="button" class="btn">Cerrar</button></div>`;
+      document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('.btn')) m.remove(); });
+    }
+    $('#estado').addEventListener('click', (e) => { if (e.target.closest('#verObs')) verObs(d.cierre); });
+    $('#tHist').addEventListener('click', (e) => {
+      const o = e.target.closest('[data-obs]'); if (o) return verObs(d.historial.find((h) => h.mes === o.dataset.obs));
+      const tr = e.target.closest('tr[data-mes]'); if (tr) { mes = tr.dataset.mes; window.scrollTo({ top: 0, behavior: 'smooth' }); cargar(); }
+    });
+    $('#mesAnt').addEventListener('click', () => { mes = sumMes(mes, -1); cargar(); });
+    $('#mesSig').addEventListener('click', () => { if (mes < hoy().slice(0, 7)) { mes = sumMes(mes, 1); cargar(); } });
+    $('#cerrar').addEventListener('click', async () => {
+      const b = $('#cerrar'); b.disabled = true;
+      try { await api('/api/compras?r=cierremes', { method: 'PUT', body: JSON.stringify({ mes, notas: $('#notas').value, inicial: v.ini, real: v.real }) }); toast(`🔒 ${MesCap(mes)} cerrado`); cargar(); }
+      catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+    });
+    $('#reabrir').addEventListener('click', async () => {
+      if (!confirm(`¿Reabrir ${mesTxt(mes)}? Se borra la foto guardada de este cierre.`)) return;
+      try { await api('/api/compras?r=cierremes', { method: 'DELETE', body: JSON.stringify({ mes }) }); toast('🔓 Mes reabierto'); cargar(); } catch (e) { toast(e.message, true); }
+    });
+    await cargar();
+  </script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { sesion } from './_lib/auth.js';
 import gastosFijos from './_lib/gastosfijos.js';
+import deudas from './_lib/deudas.js';
+import cierreMes from './_lib/cierremes.js';
 import presupuesto, { presupuestoDe } from './_lib/presupuesto.js';
 import ahorro, { saldoAhorro } from './_lib/ahorro.js';
 import { guardarCompra, leerCompra, borrarCompra, comprasEntre, leerInventario, guardarInventario, moverStock, leerProveedores, guardarProveedores, guardarAdjunto, leerAdjunto, borrarAdjunto, metaAdjuntos, marcarCompraAhorro, quitarCompraAhorro, leerCostosManual, guardarCostosManual } from './_lib/store.js';
@@ -186,6 +188,8 @@ async function handler(req, res) {
   if (r === 'gastosfijos') return gastosFijos(req, res);
   if (r === 'presupuesto') return presupuesto(req, res);
   if (r === 'ahorro') return ahorro(req, res);
+  if (r === 'deudas') return deudas(req, res);
+  if (r === 'cierremes') return cierreMes(req, res);
   res.setHeader('Cache-Control', 'no-store');
   const yo = await sesion(req);
   if (!yo) return res.status(401).json({ error: 'Inicia sesión' });
